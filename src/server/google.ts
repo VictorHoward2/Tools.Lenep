@@ -1,0 +1,96 @@
+import type { Request, Snapshot } from '../core/docs.ts'
+
+const docs = 'https://docs.googleapis.com/v1/documents'
+const drive = 'https://www.googleapis.com/drive/v3/files'
+const fileFields = 'id,name,mimeType,webViewLink,trashed,appProperties,capabilities(canEdit,canCopy,canAddChildren,canTrash)'
+export const driveScope = 'https://www.googleapis.com/auth/drive.file'
+
+export type FileInfo = {
+  id: string; name: string; mimeType?: string; webViewLink?: string; trashed?: boolean
+  appProperties?: Record<string, string>
+  capabilities?: { canEdit?: boolean; canCopy?: boolean; canAddChildren?: boolean; canTrash?: boolean }
+}
+
+export class GoogleError extends Error {
+  status: number
+  reason: string
+  detail?: string
+
+  constructor(status: number, reason: string, detail?: string) {
+    super('Google API: ' + status + ' (' + reason + ')')
+    this.status = status
+    this.reason = reason
+    this.detail = detail
+  }
+}
+
+async function json<T>(url: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) })
+  } catch {
+    throw new GoogleError(503, 'connection_uncertain')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data) {
+    const reason = typeof data?.error === 'string' ? data.error :
+      data?.error?.errors?.[0]?.reason ?? data?.error?.status ?? 'unexpected_response'
+    throw new GoogleError(response.ok ? 502 : response.status, reason, data?.error?.message)
+  }
+  return data as T
+}
+
+export type OAuthToken = { access_token: string; refresh_token?: string; scope?: string; expires_in: number }
+export function exchange(parameters: Record<string, string>) {
+  return json<OAuthToken>('https://oauth2.googleapis.com/token', {
+    method: 'POST', body: new URLSearchParams(parameters),
+  })
+}
+
+export function google(token: string) {
+  function request<T>(url: string, method = 'GET', body?: unknown) {
+    return json<T>(url, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+  return {
+    profile: () => request<{ sub: string; email?: string }>('https://openidconnect.googleapis.com/v1/userinfo'),
+    get: (id: string) => request<Snapshot>(docs + '/' + encodeURIComponent(id) +
+      '?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE'),
+    batch: (id: string, revision: string, requests: Request[]) =>
+      request(docs + '/' + encodeURIComponent(id) + ':batchUpdate', 'POST', {
+        writeControl: { requiredRevisionId: revision }, requests,
+      }),
+    file: (id: string) => request<FileInfo>(drive + '/' + encodeURIComponent(id) +
+      '?supportsAllDrives=true&fields=' + fileFields),
+    create: (name: string, mimeType: string, parent?: string) =>
+      request<FileInfo>(drive + '?fields=' + fileFields, 'POST', {
+        name, mimeType, ...(parent ? { parents: [parent] } : {}),
+      }),
+    copy: (id: string, name: string, key: string, parent?: string) =>
+      request<FileInfo>(drive + '/' + encodeURIComponent(id) + '/copy?supportsAllDrives=true&fields=' +
+        fileFields, 'POST', { name, appProperties: { lenepOperation: key }, parents: [parent || 'root'] }),
+    findCopies: async (key: string) => {
+      const files: FileInfo[] = []
+      let incomplete = false
+      let page = ''
+      do {
+        const params = new URLSearchParams({
+          q: "trashed = false and appProperties has { key='lenepOperation' and value='" + key + "' }",
+          fields: 'nextPageToken,incompleteSearch,files(' + fileFields + ')',
+          ...(page ? { pageToken: page } : {}),
+        })
+        const result = await request<{ files: FileInfo[]; nextPageToken?: string; incompleteSearch?: boolean }>(
+          drive + '?' + params)
+        files.push(...result.files)
+        incomplete ||= !!result.incompleteSearch
+        page = result.nextPageToken ?? ''
+      } while (page && files.length < 2)
+      return { files, incomplete }
+    },
+  }
+}
+
+export type Google = ReturnType<typeof google>
