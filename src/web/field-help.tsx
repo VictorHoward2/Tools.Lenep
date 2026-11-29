@@ -29,6 +29,13 @@ function HelpButton({ label, help }: { label: string; help: string }) {
     if (!button) return
     const width = Math.min(288, window.innerWidth - 24)
     const height = popup.current?.offsetHeight ?? 96
+    const left = button.left - width - 6
+    const right = button.right + 6
+    const side = left >= 12 ? left : right + width <= window.innerWidth - 12 ? right : undefined
+    if (side !== undefined) {
+      setPosition({ left: side, top: Math.max(12, Math.min(button.top, window.innerHeight - height - 12)) })
+      return
+    }
     const preferred = button.bottom + 6 + height <= window.innerHeight - 12 ? button.bottom + 6 : button.top - height - 6
     setPosition({
       left: Math.max(12, Math.min(button.left, window.innerWidth - width - 12)),
@@ -80,7 +87,7 @@ function HelpButton({ label, help }: { label: string; help: string }) {
       onClick={() => { clear(); locate(); setMode(mode === 'pinned' ? 'closed' : 'pinned') }}>
       <Info aria-hidden="true" size={16}/>
     </button>
-    {visible && createPortal(<span ref={popup} id={id} role="tooltip" className="field-help-popup"
+    {visible && createPortal(<span ref={popup} id={id} role="tooltip" className="field-help-popup" data-mode={mode}
       style={position} onPointerEnter={clear} onPointerLeave={hideSoon}>{help}</span>, document.body)}
   </>
 }

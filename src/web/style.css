@@ -119,6 +119,7 @@ input::placeholder { color: #747286; }
 .field-help-popup { position: fixed; z-index: 1000; width: min(288px, calc(100vw - 24px)); padding: 10px 12px;
   background: #30294c; color: #fff; border-radius: 8px; box-shadow: 0 4px 18px #29213d32;
   font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.field-help-popup[data-mode="pinned"] { pointer-events: none; }
 #marking-panel { scroll-margin-top: 16px; }
 .empty { display: grid; justify-items: start; gap: 10px; padding: 14px 0 18px; }
 .empty svg { color: var(--violet); }
