@@ -35,6 +35,10 @@ npm run build
 NODE_ENV=production npm start
 ~~~
 
+## Triển khai lâu dài
+
+Dùng [cấu hình Render](render.yaml) để chạy web, API và worker cùng một địa chỉ HTTPS. PostgreSQL lưu riêng trên Neon. Xem [các bước triển khai và nghiệm thu](HUONG_DAN_NGHIEM_THU.md#5-triển-khai-và-nghiệm-thu-trên-địa-chỉ-cố-định).
+
 ## Kiểm thử
 
 ~~~bash

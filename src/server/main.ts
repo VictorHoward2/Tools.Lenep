@@ -12,7 +12,11 @@ import { databaseUrl, webOrigin } from './settings.ts'
 if (!databaseUrl) throw new Error('Thiếu DATABASE_URL. Xem README.md để cấu hình và chạy migration.')
 const db = database(databaseUrl)
 await db.query('SELECT 1 FROM lenep_migrations LIMIT 1')
-const app = Fastify({ logger: false, bodyLimit: 384 * 1024 })
+const app = Fastify({
+  logger: false,
+  bodyLimit: 384 * 1024,
+  trustProxy: process.env.RENDER === 'true' ? (_address, hop) => hop === 0 : false,
+})
 const localAlias = webOrigin === 'http://localhost:5173' ? 'http://127.0.0.1:5173' : webOrigin
 
 app.addHook('onRequest', async (request, reply) => {
@@ -49,12 +53,21 @@ app.setErrorHandler((error, _request, reply) => {
 
 const { requireUser } = auth(db, app)
 documentRoutes(db, app, requireUser)
+app.get('/healthz', async (_request, reply) => {
+  try {
+    await db.query('SELECT 1')
+    return { status: 'ok' }
+  } catch {
+    return reply.code(503).send({ status: 'unavailable' })
+  }
+})
 if (process.argv.includes('--serve-web')) {
   await app.register(webFiles, { root: fileURLToPath(new URL('../../dist/web/', import.meta.url)) })
 }
 const stop = startWorker(db)
 app.addHook('onClose', async () => { await stop(); await db.end() })
-const port = Number(process.env.LENEP_PORT || 8000)
-await app.listen({ port, host: '127.0.0.1' })
+const port = Number(process.env.LENEP_PORT || process.env.PORT || 8000)
+const host = process.env.LENEP_HOST || '127.0.0.1'
+await app.listen({ port, host })
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close())
 console.log('LENEP API · http://localhost:' + port)

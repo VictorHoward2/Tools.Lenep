@@ -10,8 +10,12 @@ export const clientSecret = setting('GOOGLE_CLIENT_SECRET', 'Client secret')
 export const project = setting('GOOGLE_PROJECT_NUMBER', 'Project number')
 export const pickerKey = setting('GOOGLE_PICKER_KEY', 'API key for Google Picker API')
 export const refreshTest = setting('GOOGLE_REFRESH_TOKEN', 'Refresh token')
-export const webOrigin = new URL(process.env.WEB_ORIGIN || 'http://localhost:5173').origin
-export const redirect = process.env.GOOGLE_REDIRECT_URI || 'http://localhost:8000/auth/google/callback'
+const localWebOrigin = 'http://localhost:5173'
+export const webOrigin = new URL(process.env.WEB_ORIGIN || process.env.RENDER_EXTERNAL_URL || localWebOrigin).origin
+export const redirect = process.env.GOOGLE_REDIRECT_URI || new URL(
+  '/auth/google/callback',
+  webOrigin === localWebOrigin ? 'http://localhost:8000' : webOrigin,
+).href
 export const databaseUrl = process.env.DATABASE_URL || ''
 export const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY ||
   testConfig.match(/^TOKEN_ENCRYPTION_KEY\s+(\S+)/m)?.[1] || ''

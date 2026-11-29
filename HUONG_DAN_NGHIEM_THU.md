@@ -111,3 +111,24 @@ npm run verify:v1 -- --from-test-config
 ~~~
 
 Mỗi lượt tạo tệp riêng trên Drive. Kiểm tra trường **status** trong **.lenep/google-evidence.json** và **.lenep/v1-google-evidence.json**. Khi cả hai báo **passed**, mở liên kết kết quả bằng tài khoản test có quyền. Xem [báo cáo nghiệm thu](BAO_CAO_NGHIEM_THU.md) để biết phần đã chạy và phần cần xác nhận trên trình duyệt.
+
+## 5. Triển khai và nghiệm thu trên địa chỉ cố định
+
+### Gắn dịch vụ với tài khoản của bạn
+
+1. Đưa mã LENEP lên kho GitHub riêng tư mà Render được phép đọc. Dùng kho trống khi tạo mới để có thể đưa lịch sử Git hiện tại lên. Giữ `.env`, tệp thông số, bằng chứng kiểm thử và bản sao lưu ngoài Git. [Đưa dự án cục bộ lên GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+2. Tạo một dự án PostgreSQL trên Neon Free. Trong **Connect**, lấy URL kết nối **Direct** dành cho máy chủ và đặt `sslmode=verify-full` để xác thực máy chủ PostgreSQL. Dùng một cơ sở dữ liệu mới nếu chỉ cần đưa website lên. Việc chuyển dữ liệu hiện tại cần sao lưu riêng, kèm khóa mã hóa hiện tại nếu chuyển cả kết nối Drive. [Kết nối Neon Postgres](https://neon.com/docs/connect/connect-from-any-app)
+3. Trong Render, chọn **New → Blueprint**, kết nối kho riêng tư và dùng `render.yaml` với gói **Free**. Điền URL Neon vào biến `DATABASE_URL` trên Render. Blueprint tạo `TOKEN_ENCRYPTION_KEY` và áp dụng migration lúc khởi động. Giữ khóa để các lần triển khai sau tiếp tục giải mã kết nối Drive. [Render Blueprints](https://render.com/docs/infrastructure-as-code)
+4. Khi Render báo **Live**, lấy địa chỉ HTTPS của dịch vụ. Mở trang chính và đường dẫn `/healthz`. Cần thấy trang đăng nhập LENEP và `{"status":"ok"}` tương ứng. Nếu dùng tên miền riêng, khai báo tên miền trên Render, sau đó đặt `WEB_ORIGIN` theo tên miền đó. [Tên miền riêng trên Render](https://render.com/docs/custom-domains)
+
+### Kết nối Google và kiểm tra trên điện thoại
+
+1. Trong dự án Google Cloud đã bật Docs API, Drive API và Picker API, dùng OAuth client loại **Web application**. Thêm địa chỉ HTTPS ở bước trên vào **Authorized JavaScript origins** và thêm đường dẫn `/auth/google/callback` của cùng địa chỉ vào **Authorized redirect URIs**. Giới hạn khóa Picker theo địa chỉ website và Picker API. Với chế độ OAuth **Testing**, thêm tài khoản thử đã chỉ định. Google đặt thời hạn 7 ngày cho refresh token trong chế độ này khi xin quyền Drive. [OAuth web server](https://developers.google.com/identity/protocols/oauth2/web-server) · [Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [Thời hạn token](https://developers.google.com/identity/protocols/oauth2#expiration)
+2. Điền `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PROJECT_NUMBER` và `GOOGLE_PICKER_KEY` trong **Environment** của dịch vụ Render rồi triển khai lại. LENEP suy ra redirect từ địa chỉ Render hoặc `WEB_ORIGIN`. Chỉ đặt `GOOGLE_REDIRECT_URI` nếu cần ghi đè địa chỉ được suy ra.
+3. Mở website bằng Safari hoặc Chrome, thử từ mạng di động. Đăng nhập Google, mở **Tài khoản** và chọn **Kết nối Google Drive**. Cần thấy hai trạng thái đăng nhập LENEP và kết nối Drive.
+4. Mở một Google Docs thử qua Picker, bôi đen một giá trị, lưu cấu hình, mở lại, nhập giá trị mới và tạo bản sao. Cần quay lại **Tài liệu của tôi** với liên kết kết quả. Tải lại trang và kiểm tra vẫn thấy mẫu cùng lịch sử.
+5. Nếu cần đặt lại mật khẩu qua email, điền `SMTP_URL` và `SMTP_FROM` trên Render với dịch vụ gửi thư hỗ trợ cổng phù hợp. Render Free chặn các cổng SMTP 25, 465 và 587. Dùng tài khoản thử để xác nhận nhận được liên kết và liên kết chỉ dùng được một lần. [Giới hạn Render Free](https://render.com/docs/free)
+
+Render Free có thể mất khoảng một phút để mở lại sau 15 phút không có lưu lượng. Neon Free có hạn mức tính toán hằng tháng và dung lượng lưu trữ. [Giới hạn Render Free](https://render.com/docs/free) · [Hạn mức Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project)
+
+Đã kiểm tra bản build, cấu trúc Blueprint và mô phỏng cấu hình Render với PostgreSQL cục bộ. Còn chờ triển khai thật, kết nối Neon, đăng nhập Google và thử Picker trên điện thoại ở địa chỉ mới.
