@@ -10,6 +10,15 @@ Dùng tài liệu giả và tài khoản Google thử. Đánh dấu từng mục
 4. Nếu dùng cấu hình thử sẵn có, có thể khởi động bằng **LENEP_USE_TEST_CONFIG=1 npm run dev**. Chọn **Dùng tài khoản thử** để đi thẳng vào bài tập tài liệu. Dùng luồng OAuth thông thường để nghiệm thu Picker và liên kết tài khoản.
 5. Tải lại trang khi Google Drive đã kết nối. Cần thấy **Tài liệu của tôi**. Chọn **Thêm tài liệu** để thấy ô dán liên kết và nút **Chọn từ Drive**. Khi một tài liệu đã mở, chọn **Đổi tài liệu** để hiện lại bộ chọn.
 
+### Thử bản HTTPS tạm thời trên điện thoại
+
+1. Mở link thử được gửi trong cuộc trò chuyện bằng Safari hoặc Chrome trên điện thoại. Cần thấy trang **Đăng nhập** của LENEP.
+2. Chọn **Tạo tài khoản**. Dùng một địa chỉ thử như `lenep-mobile@example.test` và một mật khẩu riêng từ 12 ký tự. Khi đăng ký xong, mở **Tài khoản** và kiểm tra địa chỉ vừa nhập.
+3. Mở **Tài liệu của tôi** và **Lịch sử cập nhật**. Với tài khoản mới, cần thấy **Chưa có tài liệu** và **Chưa có lần cập nhật**. Dùng các nút điều hướng và xoay màn hình để kiểm tra bố cục.
+4. Trong **Tài khoản**, chọn **Đăng xuất**. Cần trở về màn hình đăng nhập. Đăng nhập lại bằng tài khoản thử vừa tạo để kiểm tra phiên.
+
+Bản HTTPS dùng cơ sở dữ liệu thử tách riêng, hết hạn tối đa sau 12 giờ và cần máy chủ còn hoạt động. Đợt này đã xác nhận tải giao diện, đăng ký, đăng nhập và đăng xuất qua HTTPS, cùng biểu mẫu ở chiều rộng 390 px. Còn chờ xác nhận trên điện thoại thật. Các bài thử Google Docs, Picker và email đặt lại mật khẩu dùng môi trường đã cấu hình các dịch vụ tương ứng.
+
 ## 2. Chạy hợp đồng từ đầu đến cuối
 
 ### Kiểm tra gợi ý ở bước đánh dấu
