@@ -13,6 +13,8 @@ Dùng tài liệu giả và tài khoản Google thử. Đánh dấu từng mục
 
 ### Kiểm tra gợi ý ở bước đánh dấu
 
+Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường**, **Mã trường** và **Bắt buộc**. Giải thích xuất hiện sau một nhịp ngắn. Bấm biểu tượng để mở ngay, rồi bấm lại, bấm bên ngoài hoặc nhấn **Esc** để đóng. Dùng **Tab** và **Enter** để kiểm tra bằng bàn phím. Đổi **Nguồn giá trị** để kiểm tra chú thích ở các thiết lập xuất hiện theo từng nguồn.
+
 1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy ô tên đã điền **Số hợp đồng** và kiểu **Số nguyên**. Sửa thử tên hoặc kiểu trước khi chọn **Thêm vị trí**.
 2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
 3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen.

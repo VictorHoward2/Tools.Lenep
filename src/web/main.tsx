@@ -11,6 +11,7 @@ import type { FieldDraft, FieldInput, FieldOutput, FieldType } from '../core/fie
 import type { Language } from '../core/words.ts'
 import { api, ApiError } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
+import { FieldHelp } from './field-help.tsx'
 import { suggestField } from './mark-suggestion.ts'
 import { pick } from './picker.ts'
 import { AccountPanel, AuthPanel, docsUrl, History, JobPanel, Library } from './portal.tsx'
@@ -548,13 +549,15 @@ function App() {
             <small>{regions.length} {tr('vị trí','occurrences')}</small>
           </div></div>
           {editing && doc?.editable && activeField && <div className="mark-field-picker">
-            <label>{tr('Trường cần thiết lập', 'Field to configure')}
+            <FieldHelp label={tr('Trường cần thiết lập', 'Field to configure')}
+              help={tr('Chọn trường để sửa tên, kiểu dữ liệu và quy tắc của tất cả vị trí dùng trường đó.',
+                'Choose a field to edit the name, type and rules shared by all its occurrences.')}>
               <select value={activeField.id} onChange={event => inspectField(event.target.value)}>
                 {edit.fields.map(field => <option key={field.id} value={field.id}>
                   {field.name || field.code} · {typeLabel(field.type)}
                 </option>)}
               </select>
-            </label>
+            </FieldHelp>
           </div>}
           <div className="fields-content" ref={markingContent}>
             {!doc && <div className="empty"><Highlighter size={24}/><h3>{tr('Chọn tài liệu để bắt đầu','Choose a document to start')}</h3>
@@ -615,18 +618,24 @@ function App() {
           <strong>{selection.text}</strong>
         </div>
         {!adjusting && <>
-          {!!edit.fields.length && <label>{tr('Thêm vào', 'Add to')}<select value={adding} onChange={event => setAdding(event.target.value)}>
+          {!!edit.fields.length && <FieldHelp label={tr('Thêm vào', 'Add to')}
+            help={tr('Tạo trường mới hoặc dùng chung giá trị và quy tắc của một trường đã có.',
+              'Create a new field or share the value and rules of an existing field.')}><select value={adding} onChange={event => setAdding(event.target.value)}>
             <option value="">{tr('Tạo trường mới', 'Create a new field')}</option>
             {edit.fields.map(field => <option key={field.id} value={field.id}>{field.name} ({field.code})</option>)}
-          </select></label>}
+          </select></FieldHelp>}
           {!adding && <>
             <div className="settings-grid mark-suggestion">
-              <label>{tr('Tên trường', 'Field name')}<input value={newName}
-                onChange={event => setNewName(event.target.value)} required maxLength={80}/></label>
-              <label>{tr('Kiểu dữ liệu', 'Data type')}<select value={newType}
+              <FieldHelp label={tr('Tên trường', 'Field name')}
+                help={tr('Tên hiển thị khi nhập dữ liệu, ví dụ Số hợp đồng. Có thể sửa tên LENEP gợi ý.',
+                  'The name shown when entering values, such as Agreement number. You can change the suggested name.')}><input value={newName}
+                onChange={event => setNewName(event.target.value)} required maxLength={80}/></FieldHelp>
+              <FieldHelp label={tr('Kiểu dữ liệu', 'Data type')}
+                help={tr('Chọn văn bản, số nguyên, số thập phân hoặc ngày. Dùng văn bản cho mã và số điện thoại.',
+                  'Choose text, integer, decimal or date. Use text for codes and phone numbers.')}><select value={newType}
                 onChange={event => setNewType(event.target.value as FieldType)}>
                 {typeOptions.map(([type, vi, en]) => <option key={type} value={type}>{tr(vi, en)}</option>)}
-              </select></label>
+              </select></FieldHelp>
             </div>
             <p className="muted">{tr('Tên và kiểu được gợi ý từ vùng chọn. Bạn có thể sửa trước khi thêm.',
               'LENEP suggests a name and type from the selection. You can change both before adding it.')}</p>
@@ -673,15 +682,20 @@ function App() {
           if (positions.length) focus(positions[(positions.findIndex(item => item.id === active) + 1) % positions.length])
         }}>{field.name}<small>{positions.length} {tr('vị trí','occurrences')}</small></button>
         <small className="old-value">{field.code} · {sourceLabel(field,tr)}{old ? ' · ' + tr('Cũ: ', 'Before: ') + old : ''}</small>
-        {!field.required && <select aria-label={field.name + ' · ' + tr('Cách cập nhật', 'Update intent')} value={intent}
+        {!field.required && <FieldHelp label={tr('Cách cập nhật', 'Update intent')}
+          help={tr('Giữ nội dung cũ, gán giá trị mới hoặc để trống vị trí khi xuất bản sao.',
+            'Keep the existing content, set a new value or leave the occurrence blank when saving a copy.')}><select
+          aria-label={field.name + ' · ' + tr('Cách cập nhật', 'Update intent')} value={intent}
           onChange={event => setInput(field.id, event.target.value === 'set' ? { intent: 'set', value: '' } : {
             intent: event.target.value === 'blank' ? 'blank' : 'keep',
           })}><option value="keep">{tr('Giữ nội dung hiện tại','Keep existing content')}</option>
-          <option value="set">{tr('Gán giá trị','Set value')}</option><option value="blank">{tr('Xuất giá trị trống','Export blank')}</option></select>}
-        {intent === 'set' && field.source.kind === 'manual' && (field.type === 'date' ?
+          <option value="set">{tr('Gán giá trị','Set value')}</option><option value="blank">{tr('Xuất giá trị trống','Export blank')}</option></select></FieldHelp>}
+        {intent === 'set' && field.source.kind === 'manual' && <FieldHelp label={tr('Giá trị mới', 'New value')}
+          help={tr('Giá trị này sẽ được dùng cho tất cả vị trí liên kết với trường.',
+            'This value will be used for every occurrence linked to the field.')}>{field.type === 'date' ?
           <input type="date" aria-label={field.name} value={input} onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/> :
           <textarea rows={1} aria-label={field.name} value={input} placeholder={old || undefined} aria-invalid={invalid}
-            onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/>)}
+            onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/>}</FieldHelp>}
         {invalid && <span className="field-error">{tr('Chỉ hỗ trợ văn bản một dòng. Nội dung đã nhập vẫn được giữ.', 'Only one line is supported. Your input has been kept.')}</span>}
         {fieldError?.id === field.id && <span className="field-error" role="alert">{fieldError.message}</span>}
       </div>
@@ -701,14 +715,22 @@ function App() {
             {item.mixedStyle && item.before !== item.after && <small>{tr('Dùng kiểu chữ của ký tự đầu vùng.', 'Uses the style of the first character.')}</small>}</td></tr>)}</tbody>
       </table></div> : <p className="portal-empty">{tr('Tạo bản sao giống tài liệu hiện tại.', 'Create a copy of the current document.')}</p>}
       <div className="save-options">
-        <label><span>{tr('Hình thức lưu','Save mode')}</span><select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
+        <FieldHelp label={tr('Hình thức lưu','Save mode')}
+          help={tr('Tạo bản sao để giữ nguyên tệp nguồn hoặc ghi trực tiếp vào tài liệu đang mở.',
+            'Create a copy to preserve the source file or write directly to the open document.')}><select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
           <option value="copy" disabled={!doc.copyable}>{tr('Lưu thành tài liệu mới', 'Save as a new document')}</option>
           <option value="existing" disabled={current.hasBlank || !doc.editable || current.copyOnly}>{tr('Ghi vào tài liệu hiện có', 'Write to the existing document')}</option>
-        </select></label>
+        </select></FieldHelp>
         {mode === 'copy' ? <>
-          <label>{tr('Tên bản sao','Copy name')}<input value={title} onChange={event => setTitle(event.target.value)} maxLength={200}/></label>
-          <label>{tr('Thư mục đích','Destination folder')}<span className="inline"><input value={folder} onChange={event => setFolder(event.target.value)}
-            placeholder={tr('Drive của tôi','My Drive')}/><button className="button subtle" type="button" onClick={() => openPicker(true)}><FolderOpen size={16}/>{tr('Chọn','Choose')}</button></span></label>
+          <FieldHelp label={tr('Tên bản sao','Copy name')} help={tr('Tên hiển thị của tệp mới trên Google Drive.',
+            'The name of the new file in Google Drive.')}><input value={title} onChange={event => setTitle(event.target.value)} maxLength={200}/></FieldHelp>
+          <div className="save-folder">
+            <FieldHelp label={tr('Thư mục đích','Destination folder')}
+              help={tr('Chọn thư mục để lưu bản sao. Nếu để trống, LENEP lưu vào Drive của tôi.',
+                'Choose a folder for the copy. Leave empty to save it in My Drive.')}><input value={folder} onChange={event => setFolder(event.target.value)}
+                placeholder={tr('Drive của tôi','My Drive')}/></FieldHelp>
+            <button className="button subtle" type="button" onClick={() => openPicker(true)}><FolderOpen size={16}/>{tr('Chọn','Choose')}</button>
+          </div>
         </> : <p className="muted">{tr('Ghi trực tiếp vào','Write directly to')} <strong>{doc.title}</strong>.</p>}
       </div>
       <div className="card-foot"><small>{tr('Google Docs quyết định phân trang. Nội dung ảnh và phần API không trả về chưa được đối chiếu.',
