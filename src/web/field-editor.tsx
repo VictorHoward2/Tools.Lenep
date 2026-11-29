@@ -2,9 +2,15 @@ import type { FieldDraft, FieldType } from '../core/fields.ts'
 import type { Language } from '../core/words.ts'
 
 export type Translate = (vi: string, en: string) => string
-const typeOptions: Array<[FieldType, string, string]> = [
+export const typeOptions: Array<[FieldType, string, string]> = [
   ['string', 'Văn bản', 'Text'], ['int', 'Số nguyên', 'Integer'], ['float', 'Số thập phân', 'Decimal'], ['date', 'Ngày', 'Date'],
 ]
+const typeHelp: Record<FieldType, [string, string]> = {
+  string: ['Dùng cho tên, mã và số điện thoại. Giữ số 0 ở đầu.', 'For names, codes and phone numbers. Keeps leading zeros.'],
+  int: ['Dùng cho số không có phần lẻ, ví dụ 125.', 'For whole numbers, such as 125.'],
+  float: ['Dùng cho số có phần lẻ, ví dụ 125,50.', 'For numbers with a fractional part, such as 125.50.'],
+  date: ['Chọn định dạng khớp với ngày trong tài liệu.', 'Choose the date format used in the document.'],
+}
 const sources = {
   manual: ['Nhập thủ công', 'Manual entry'],
   reference: ['Tham chiếu trường', 'Reference a field'],
@@ -50,15 +56,20 @@ export function FieldEditor({ field, fields, onChange, tr }: {
       maxLength={80} onChange={event => update({ name: event.target.value })}/></label>
     <div className="settings-grid">
       <label>{tr('Mã trường', 'Field code')}<input value={field.code} onChange={event => update({ code: event.target.value })}/></label>
-      <label>{tr('Kiểu dữ liệu', 'Data type')}<select value={field.type} onChange={event => update({
-        type: event.target.value as FieldType, source: { kind: 'manual' }, currency: undefined, decimals: undefined,
+      <label>{tr('Kiểu dữ liệu', 'Data type')}<select value={field.type} aria-describedby="field-type-help" onChange={event => update({
+        type: event.target.value as FieldType, source: { kind: 'manual' }, currency: undefined,
+        decimals: undefined, dateFormat: undefined, grouping: undefined,
       })}>{typeOptions.map(([value, vi, en]) => <option key={value} value={value}>{tr(vi, en)}</option>)}</select></label>
     </div>
+    <p id="field-type-help" className="field-hint">{tr(...typeHelp[field.type])}</p>
     <label className="check"><input type="checkbox" checked={field.required} onChange={event => update({ required: event.target.checked })}/>
       {tr('Bắt buộc', 'Required')}</label>
     <label>{tr('Nguồn giá trị', 'Value source')}<select value={source.kind} onChange={event => changeKind(event.target.value as Kind)}>
       {kinds[field.type].map(kind => <option key={kind} value={kind}>{tr(sources[kind][0], sources[kind][1])}</option>)}
     </select></label>
+    {source.kind === 'manual' && <p className="field-hint">
+      {tr('Nhập giá trị mới ở bước Nhập dữ liệu.', 'Enter a new value in the Enter values step.')}
+    </p>}
     {(source.kind === 'reference' || source.kind === 'words' || source.kind === 'dateAdd') &&
       <label>{tr('Trường nguồn', 'Source field')}<select value={source.fieldId} onChange={event => update({ source: { ...source, fieldId: event.target.value } })}>
         <option value="">{tr('Chọn trường', 'Select a field')}</option>

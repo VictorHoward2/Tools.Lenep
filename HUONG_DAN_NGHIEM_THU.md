@@ -11,6 +11,15 @@ Dùng tài liệu giả và tài khoản Google thử. Đánh dấu từng mục
 
 ## 2. Chạy hợp đồng từ đầu đến cuối
 
+### Kiểm tra gợi ý ở bước đánh dấu
+
+1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy ô tên đã điền **Số hợp đồng** và kiểu **Số nguyên**. Sửa thử tên hoặc kiểu trước khi chọn **Thêm vị trí**.
+2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
+3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen.
+4. Chọn **Lưu cấu hình**. Cần thấy thông báo thành công và trang **Tài liệu của tôi**. Mở lại tài liệu từ danh sách để nhập dữ liệu. Sau khi lưu bản sao hoặc ghi trực tiếp thành công, cần trở về cùng trang này và thấy liên kết kết quả ở đầu trang.
+
+### Thiết lập hợp đồng thử
+
 Tạo một Google Docs riêng. Đặt đoạn sau vào tab **Hợp đồng**, thêm tab **Phụ lục** với một đoạn cố định.
 
 ~~~text
@@ -44,7 +53,7 @@ Mã một ký tự: Q
 | Cả đoạn [Giữ nguyên] | **Văn bản**, bỏ chọn **Bắt buộc**, tiền tố dấu **[**, hậu tố dấu **]** |
 
 1. Trong lúc đánh dấu, thử bôi đen ngược qua chữ đậm/thường và sửa biên một vùng. Thử xóa vùng rồi **Hoàn tác** và **Làm lại**. Nếu đánh dấu thêm vùng Unicode, hai vùng X/Y hoặc Q, nhập giá trị cho từng trường trước khi xem trước.
-2. Chọn **Lưu cấu hình**, mở lại cùng tài liệu. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Để ghi chú ở **Giữ nội dung hiện tại**.
+2. Chọn **Lưu cấu hình**, rồi mở lại tài liệu từ **Tài liệu của tôi**. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Để ghi chú ở **Giữ nội dung hiện tại**.
 3. Chọn **Xem trước**. Cần thấy hợp đồng **126**, một giá trị khách hàng áp dụng hai vị trí, hết hạn **31/01/2026**, tổng **125.30**, chữ **One hundred twenty-five US dollars and thirty cents**. Tạo lại bản xem trước với cùng lần cập nhật vẫn thấy **126**.
 4. Chọn **Lưu thành tài liệu mới** rồi mở liên kết kết quả. Xác nhận mã đối chiếu vẫn là **125**, ghi chú giữ một cặp dấu, Phụ lục nguyên vẹn và vùng hỗn hợp dùng kiểu chữ của ký tự đầu khi được thay.
 5. Chọn **Dùng kết quả cho lần tiếp theo**. Mở **Lịch sử cập nhật** và chọn **Dùng lại dữ liệu** cho lần đã lưu. Duyệt, nhập lại nếu cần rồi chọn **Ghi vào tài liệu hiện có** trên bản sao. Cần thấy đúng tên tài liệu đích và số mới **127** khi dùng cùng chuỗi mẫu. Xác nhận liên kết kết quả vẫn trỏ tới bản sao đó.
