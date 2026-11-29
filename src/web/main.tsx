@@ -74,6 +74,7 @@ function App() {
   const [library, setLibrary] = useState<LibraryDoc[]>([])
   const [history, setHistory] = useState<Job[]>([])
   const [url, setUrl] = useState('')
+  const [showDocChooser, setShowDocChooser] = useState(false)
   const [pickerExpected, setPickerExpected] = useState('')
   const [tabId, setTab] = useState('')
   const [edit, setEdit] = useState<Edit>(emptyEdit)
@@ -89,6 +90,7 @@ function App() {
   const [inspect, setInspect] = useState('')
   const [inputs, setInputs] = useState<Record<string, FieldInput>>({})
   const [preview, setPreview] = useState<Preview>()
+  const [showUnchanged, setShowUnchanged] = useState(false)
   const [job, setJob] = useState<Job>()
   const returnAfterSave = useRef<{ id: string; draftId?: string } | undefined>(undefined)
   const [busy, setBusy] = useState('')
@@ -101,11 +103,17 @@ function App() {
   const [showHelp, setShowHelp] = useState(false)
   const resetRequested = new URLSearchParams(location.hash.slice(1)).has('reset')
   const [dirty, setDirty] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false)
   const drafts = useRef<Promise<unknown>>(Promise.resolve())
   const markingContent = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    api<Session>('session', lang).then(setSession).catch((problem: Error) => setError(problem.message))
+    api<Session>('session', lang).then(async current => {
+      setSession(current)
+      if (current.user && current.account && !resetRequested && !new URLSearchParams(location.search).has('oauth')) {
+        await openLibrary()
+      }
+    }).catch((problem: Error) => setError(problem.message))
     if (new URLSearchParams(location.search).get('oauth') === 'failed') {
       setError(tr('Chưa hoàn tất OAuth Google. Hãy thử lại.', 'Google OAuth could not be completed. Please try again.'))
       window.history.replaceState(null, '', location.pathname)
@@ -134,7 +142,7 @@ function App() {
   }
 
   function saveDraft() {
-    if (!doc || !dirty) return drafts.current
+    if (!doc || !dirty) return drafts.current.catch(() => {})
     const mark = editing && doc.editable ? { revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields } : undefined
     const request = { id: doc.id, draftId: doc.draft.id, version: doc.version ?? null, mark, inputs: Object.entries(inputs) }
     drafts.current = drafts.current.catch(() => {}).then(() => api('draft', lang, request))
@@ -142,15 +150,15 @@ function App() {
   }
 
   useEffect(() => {
-    if (!dirty || !doc) return
+    if (!dirty || !doc || busy) return
     let current = true
     const timer = window.setTimeout(() => {
       void saveDraft().then(() => {
-        if (current) { setDirty(false); setNotice(tr('Đã lưu nháp', 'Draft saved')) }
+        if (current) { setDirty(false); setDraftSaved(true) }
       }).catch(failure => { if (current) problem(failure) })
     }, 500)
     return () => { current = false; window.clearTimeout(timer) }
-  }, [dirty, doc, edit, editing, inputs, lang])
+  }, [busy, dirty, doc, edit, editing, inputs, lang])
 
   useEffect(() => {
     if (!job?.active) return
@@ -192,7 +200,8 @@ function App() {
     setEdit(next); setInspect(next.fields[0]?.id ?? '')
     setEditing(!!savedMark || !item.version || !!item.missing.length)
     setSelection(undefined); setAdjusting(''); setAdding(''); setActive('')
-    setPreview(undefined); setDirty(false); setMode('copy'); setTitle(item.title + tr(' · Bản sao', ' · Copy'))
+    setPreview(undefined); setDirty(false); setDraftSaved(false); setMode('copy'); setTitle(item.title + tr(' · Bản sao', ' · Copy'))
+    setShowDocChooser(false)
     setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
     undo.current = []; redo.current = []
   }
@@ -204,9 +213,11 @@ function App() {
       const item = await api<Doc>('open', lang, { url: value.trim(), timeZone: zone, ...options })
       setNotice('')
       install(item)
+      setJob(current => current?.state === 'done' ? undefined : current)
     } catch (failure) {
       if (failure instanceof ApiError && failure.reason === 'picker_required') {
         setPickerExpected(value.match(/\/document\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? value)
+        setShowDocChooser(true)
         setView('workspace')
       }
       throw failure
@@ -354,7 +365,8 @@ function App() {
     task(tr('Đang tạo bản xem trước', 'Preparing preview'), async () => {
       await saveDraft()
       const data = await api<Preview>('preview', lang, { id: doc.id, draftId: doc.draft.id, inputs: Object.entries(inputs), copyOnly })
-      setPreview(data); setNotice(''); setMode(!doc.copyable && doc.editable && !data.hasBlank ? 'existing' : 'copy')
+      setPreview(data); setShowUnchanged(false); setShowDocChooser(false); setNotice('')
+      setMode(!doc.copyable && doc.editable && !data.hasBlank ? 'existing' : 'copy')
     })
   }
 
@@ -418,24 +430,22 @@ function App() {
 
   return <div className="app">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span>
-        <small>{tr('KHÔNG GIAN MẪU', 'TEMPLATE WORKSPACE')}</small></div></div>
-      <div className="rail">
-        <div className="nav-label">{tr('LÀM VIỆC', 'WORKSPACE')}</div>
+      <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span></div></div>
+      {session?.user && <div className="rail">
         <button className={'nav ' + (view === 'workspace' ? 'active' : '')} onClick={() => go('workspace')}><Grid2X2 size={18}/>{pageTitles.workspace}</button>
         <button className={'nav ' + (view === 'library' ? 'active' : '')} disabled={!session?.user} onClick={() => go('library')}><FolderOpen size={18}/>{pageTitles.library}</button>
         <button className={'nav ' + (view === 'history' ? 'active' : '')} disabled={!session?.user} onClick={() => go('history')}><Clock3 size={18}/>{pageTitles.history}</button>
-      </div>
+      </div>}
       <div className="rail foot">
         <button className="nav" onClick={() => setShowHelp(!showHelp)}><CircleHelp size={18}/>{tr('Hướng dẫn', 'Help')}</button>
         {session?.user && <button className={'nav ' + (view === 'account' ? 'active' : '')} onClick={() => go('account')}>
           <Settings2 size={18}/>{tr('Tài khoản', 'Account')}</button>}
-        <div className="connection"><span className={session?.account ? 'dot online' : 'dot'}/><div><strong>Google Drive</strong>
-          <small>{session?.account || tr('Chưa kết nối', 'Disconnected')}</small></div></div>
+        {session?.user && <div className="connection"><span className={session.account ? 'dot online' : 'dot'}/><div><strong>Google Drive</strong>
+          <small>{session.account || tr('Chưa kết nối', 'Disconnected')}</small></div></div>}
       </div>
     </aside>
     <main id="workspace">
-      <header className="top"><span>{tr('Không gian làm việc', 'Workspace')}<ChevronRight size={14}/><strong>{pageTitles[view]}</strong></span>
+      <header className="top">
         <div className="auth-actions">
           {session?.user && <button className="mobile-account button subtle" onClick={() => go('account')}><Settings2 size={16}/>{tr('Tài khoản', 'Account')}</button>}
           <label className="language"><span className="sr-only">{tr('Ngôn ngữ giao diện', 'Interface language')}</span>
@@ -443,10 +453,12 @@ function App() {
         </div>
       </header>
       <section className="content">
-        <div className="masthead"><div><h1>{session?.user ? pageTitles[view] : tr('Mẫu tài liệu', 'Document templates')}</h1>
-          {view === 'workspace' && <p>{tr('Đánh dấu nội dung trong Google Docs, nhập dữ liệu và duyệt bản xem trước.', 'Mark text in Google Docs, enter values and review the preview.')}</p>}</div>
-          {session?.user && view === 'workspace' && !session.account && session.configured &&
-            <a className="button subtle" href="/api/oauth/drive"><Link2 size={16}/>{tr('Kết nối Google Drive', 'Connect Google Drive')}</a>}
+        <div className="masthead">
+          <h1>{session?.user ? view === 'workspace' && !doc ? tr('Mở tài liệu', 'Open a document') : pageTitles[view] : 'LENEP'}</h1>
+          {session?.user && view === 'workspace' && doc && <button className="button subtle"
+            aria-expanded={showDocChooser} onClick={() => setShowDocChooser(value => !value)}>
+            <FolderOpen size={16}/>{showDocChooser ? tr('Đóng bộ chọn', 'Close chooser') : tr('Đổi tài liệu', 'Switch document')}
+          </button>}
         </div>
         {session?.user && <div className="mobile-nav auth-actions">
           <button className="button subtle" onClick={() => go('workspace')}>{pageTitles.workspace}</button>
@@ -475,7 +487,10 @@ function App() {
             setLibrary([]); setHistory([]); setView('workspace'); await refreshSession()
           })}/>}
         {session?.user && !resetRequested && view === 'library' && <Library docs={library} tr={tr} lang={lang}
-          add={() => task(tr('Đang mở', 'Opening'), async () => { await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false) })}
+          add={() => task(tr('Đang mở', 'Opening'), async () => {
+            await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false)
+            setPickerExpected(''); setJob(current => current?.state === 'done' ? undefined : current); setNotice('')
+          })}
           open={id => task(tr('Đang mở tài liệu', 'Opening document'), () => open(id))}
           rename={(id, name) => task(tr('Đang đổi tên', 'Renaming'), async () => {
             await api('documents/rename', lang, { id, name }); setLibrary(await api<LibraryDoc[]>('documents', lang))
@@ -489,15 +504,17 @@ function App() {
     </main>
   </div>
 
-  function workspace() {
-    return <>
-      <ol className="steps">
-        {([['choose', tr('Chọn tài liệu','Choose document')], ['mark', tr('Đánh dấu','Mark fields')], ['fill', tr('Nhập dữ liệu','Enter values')],
-          ['preview', tr('Xem trước và lưu','Review and save')]] as const).map(([key, label], index, steps) => {
-          const previous = index < steps.findIndex(([step]) => step === stage)
-          return <li key={key} className={key === stage ? 'current' : previous ? 'complete' : ''}><span>{previous ? <Check size={13}/> : index + 1}</span>{label}</li>
-        })}
-      </ol>
+  function documentChooser() {
+    if (!session?.account) return <section className="card chooser-card stack">
+      <h2>{tr('Kết nối Google Drive', 'Connect Google Drive')}</h2>
+      <p className="muted">{tr('Kết nối tài khoản có quyền mở tài liệu bạn muốn dùng.', 'Connect an account that can open the document you want to use.')}</p>
+      <div className="auth-actions">
+        {session?.configured && <a className="button primary" href="/api/oauth/drive"><Link2 size={16}/>{tr('Kết nối Google Drive', 'Connect Google Drive')}</a>}
+        {session?.testMode && <button className="button subtle" disabled={!!busy} onClick={testLogin}>{tr('Kết nối tài khoản thử', 'Connect test account')}</button>}
+        {!session?.configured && <button className="button subtle" onClick={() => go('account')}>{tr('Mở cài đặt tài khoản', 'Open account settings')}</button>}
+      </div>
+    </section>
+    return <section className="card chooser-card">
       <div className="document-bar">
         <form onSubmit={event => { event.preventDefault(); task(tr('Đang mở tài liệu', 'Opening document'), () => open(url)) }}>
           <FileText size={20}/><label className="sr-only" htmlFor="doc-link">{tr('Liên kết Google Docs', 'Google Docs URL')}</label>
@@ -508,35 +525,48 @@ function App() {
         <button type="button" className="button subtle" disabled={!!busy || !session?.account} onClick={() => openPicker(false)}>
           <FolderOpen size={17}/>{pickerExpected ? tr('Chọn đúng tệp trong Picker', 'Select the same file in Picker') : tr('Chọn từ Drive', 'Choose from Drive')}</button>
       </div>
+      {!doc && session.testMode && <button className="link-button" disabled={!!busy} onClick={() =>
+        task(tr('Đang mở hồ sơ thử', 'Opening the test fixture'), async () => {
+          const fixture = await api<{url: string}>('fixture', lang)
+          await open(fixture.url)
+        })}>{tr('Mở hồ sơ kiểm chứng', 'Open test fixture')}</button>}
+    </section>
+  }
+
+  function workspace() {
+    if (!doc) return documentChooser()
+    return <>
+      <ol className="steps">
+        {([['choose', tr('Chọn tài liệu','Choose document')], ['mark', tr('Đánh dấu','Mark fields')], ['fill', tr('Nhập dữ liệu','Enter values')],
+          ['preview', tr('Xem trước và lưu','Review and save')]] as const).map(([key, label], index, steps) => {
+          const previous = index < steps.findIndex(([step]) => step === stage)
+          return <li key={key} aria-current={key === stage ? 'step' : undefined} className={key === stage ? 'current' : previous ? 'complete' : ''}><span>{previous ? <Check size={13}/> : index + 1}</span>{label}</li>
+        })}
+      </ol>
+      {showDocChooser && documentChooser()}
       {doc?.missing.length ? <div className="notice error" role="alert">
         {tr('Vị trí cần đánh dấu lại: ', 'Occurrences to mark again: ')}{doc.missing.map(item => item.name).join(', ')}
       </div> : null}
       {preview ? previewPanel() : <div className={'columns' + (editing && doc?.editable ? ' marking-columns' : '')}>
         <section className="card doc-card">
           <div className="card-head"><div className="doc-icon"><FileText size={20}/></div><div>
-            <h2>{doc?.displayName || doc?.title || tr('Tài liệu', 'Document')}</h2>
-            <small>{doc ? tr('Bản xem nội dung Google Docs', 'Google Docs content view') : tr('Bản minh họa', 'Example')}</small>
+            <h2>{doc.displayName || doc.title}</h2>
           </div>
             {doc && <a className="icon-link" href={docsUrl(doc.id)} target="_blank" rel="noreferrer" aria-label={tr('Mở trên Google Docs','Open in Google Docs')}><ArrowUpRight size={19}/></a>}
           </div>
-          <div className="tabs" role="tablist" aria-label={tr('Các tab tài liệu', 'Document tabs')}>
-            {(doc?.tabs ?? [{ id: '', title: tr('Hợp đồng', 'Agreement'), path: '/0' }]).map(item =>
+          {doc.tabs.length > 1 && <div className="tabs" role="tablist" aria-label={tr('Các tab tài liệu', 'Document tabs')}>
+            {doc.tabs.map(item =>
               <button type="button" key={item.id} role="tab" aria-selected={item.id === tabId} className={item.id === tabId ? 'selected' : ''}
                 onClick={() => { setTab(item.id); setSelection(undefined) }}>{item.path.split('/').length > 2 ? '↳ ' : ''}{item.title}</button>)}
-          </div>
+          </div>}
           <div className="paper-wrap">
-            <div className="paper" tabIndex={doc ? 0 : undefined} onMouseUp={capture} onKeyUp={capture}>
-              {tab ? tab.blocks.map(block => <p key={block.id} data-block={block.id} data-doc-start={block.start}
+            <div className="paper" tabIndex={0} onMouseUp={capture} onKeyUp={capture}>
+              {tab?.blocks.map(block => <p key={block.id} data-block={block.id} data-doc-start={block.start}
                 data-selectable={String(block.selectable)} className={'block-' + block.kind}>
                 {renderBlock(block, regions.filter(item => item.range.tabId === tabId), active, id => {
                   const region = regions.find(item => item.id === id)
                   if (region) { setActive(id); inspectField(region.fieldId) }
-                })}</p>) : <div className="example-paper">
-                <h3>{tr('Hợp đồng dịch vụ','Service agreement')}</h3>
-                <p>{tr('Số hợp đồng','Agreement number')} <mark>125</mark></p>
-                <p>{tr('Khách hàng','Customer')} <mark>{tr('Công ty An Phát','An Phat Co.')}</mark></p>
-                <hr/><p>{tr('Chi tiết công việc nằm trong phụ lục kèm theo.', 'The scope of work is detailed in the appendix.')}</p>
-              </div>}
+                })}</p>)}
             </div>
           </div>
           {editing && selection && <a className="mark-jump" href="#marking-panel">
@@ -546,9 +576,9 @@ function App() {
         <section className="card fields-card" id="marking-panel" aria-labelledby="fields-title">
           <div className="card-head"><div className="doc-icon purple"><Highlighter size={19}/></div><div>
             <h2 id="fields-title">{editing ? tr('Đánh dấu và thiết lập', 'Mark and configure') : tr('Giá trị trường', 'Field values')}</h2>
-            <small>{regions.length} {tr('vị trí','occurrences')}</small>
+            <small>{editing ? regions.length + ' ' + tr('vị trí','occurrences') : doc.definitions.length + ' ' + tr('trường', 'fields')}</small>
           </div></div>
-          {editing && doc?.editable && activeField && <div className="mark-field-picker">
+          {editing && doc.editable && activeField && !selection && !adjusting && <div className="mark-field-picker">
             <FieldHelp label={tr('Trường cần thiết lập', 'Field to configure')}
               help={tr('Chọn trường để sửa tên, kiểu dữ liệu và quy tắc của tất cả vị trí dùng trường đó.',
                 'Choose a field to edit the name, type and rules shared by all its occurrences.')}>
@@ -560,21 +590,19 @@ function App() {
             </FieldHelp>
           </div>}
           <div className="fields-content" ref={markingContent}>
-            {!doc && <div className="empty"><Highlighter size={24}/><h3>{tr('Chọn tài liệu để bắt đầu','Choose a document to start')}</h3>
-              <p>{tr('Mở tài liệu rồi bôi đen nội dung cần thay đổi.', 'Open a document and select the text to change.')}</p>
-              {session?.testMode && (session.account ? <button className="button subtle" onClick={() => task(tr('Đang mở hồ sơ thử', 'Opening the test fixture'), async () => {
-                const fixture = await api<{url: string}>('fixture', lang); await open(fixture.url)
-              })}>{tr('Mở hồ sơ kiểm chứng', 'Open test fixture')}</button> : <button className="button subtle" onClick={testLogin}>{tr('Kết nối tài khoản thử','Connect test account')}</button>)}</div>}
-            {doc && (editing ? markPanel() : fillPanel())}
+            {editing ? markPanel() : fillPanel()}
           </div>
-          {doc && <div className="card-foot">{editing ? <>
-            {doc.editable && <small>{selection
+          {(!editing || edit.regions.length > 0 || !!(doc.version && !doc.missing.length)) && <div className="card-foot">
+            <span className="draft-status" role="status">{dirty ? tr('Đang lưu nháp…', 'Saving draft…') :
+              draftSaved ? tr('Đã lưu nháp', 'Draft saved') : ''}</span>
+            {editing ? <>
+            {doc.editable && <small>{selection || adjusting
               ? tr('Thêm hoặc hủy vùng đang chọn trước khi lưu.', 'Add or cancel the current selection before saving.')
               : tr('Lưu cấu hình sẽ ghi neo vào Google Docs.', 'Saving the template writes named ranges to Google Docs.')}</small>}
             {doc.version && !doc.missing.length && <button className="button subtle" onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
               await saveDraft(); setEditing(false); setSelection(undefined); setDirty(false)
             })}>{tr('Dùng cấu hình đã lưu', 'Use saved template')}</button>}
-            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length || !!selection} onClick={() => task(tr('Đang lưu cấu hình', 'Saving template'), async () => {
+            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length || !!selection || !!adjusting} onClick={() => task(tr('Đang lưu cấu hình', 'Saving template'), async () => {
               await saveDraft()
               const item = await api<Doc>('mark', lang, {
                 id: doc.id, draftId: doc.draft.id, revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields,
@@ -585,11 +613,16 @@ function App() {
               await openLibrary()
             })}><Save size={16}/>{tr('Lưu cấu hình', 'Save template')}</button>}
           </> : <>
-            <button className="button subtle" disabled={!doc.editable || !!busy} onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
+            <details className="disclosure fill-actions">
+              <summary>{tr('Tùy chọn', 'Options')}</summary>
+              <div className="auth-actions">
+            {doc.editable && <button className="button subtle" disabled={!!busy} onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
               await saveDraft(); setDirty(false); setEditing(true)
-            })}><Highlighter size={16}/>{tr('Đánh dấu lại', 'Edit marked fields')}</button>
+            })}><Highlighter size={16}/>{tr('Đánh dấu lại', 'Edit marked fields')}</button>}
             <button className="button subtle" disabled={!!busy} onClick={() => task(tr('Đang tạo lần cập nhật', 'Starting an update'), () =>
               open(doc.id, { newDraft: true }))}><Plus size={16}/>{tr('Lần mới', 'New update')}</button>
+              </div>
+            </details>
             <button className="button primary" disabled={!!busy || invalidInput} onClick={() => showPreview()}>
               {tr('Xem trước', 'Preview')}<ChevronRight size={16}/></button>
           </>}</div>}
@@ -609,9 +642,10 @@ function App() {
         {tr('Bôi đen giá trị bạn muốn thay đổi. Ví dụ, chọn 125 sau nhãn “Số hợp đồng”. LENEP sẽ gợi ý tên và kiểu dữ liệu.',
           'Select the value you want to change. For example, select 125 after “Agreement number”. LENEP will suggest a name and data type.')}
       </p>}
-      {adjusting && !selection && <p className="muted hint">
-        {tr('Bôi đen phạm vi mới cho vị trí đang sửa.', 'Select a new range for the occurrence.')}
-      </p>}
+      {adjusting && !selection && <div className="hint stack">
+        <p className="muted">{tr('Bôi đen phạm vi mới cho vị trí đang sửa.', 'Select a new range for the occurrence.')}</p>
+        <button className="button subtle" type="button" onClick={() => setAdjusting('')}>{tr('Hủy chỉnh phạm vi', 'Cancel range change')}</button>
+      </div>}
       {selection && <form className="add-field" onSubmit={addRegion}>
         <div className="selection-summary">
           <small>{tr('Giá trị đã bôi đen', 'Selected value')}</small>
@@ -637,8 +671,6 @@ function App() {
                 {typeOptions.map(([type, vi, en]) => <option key={type} value={type}>{tr(vi, en)}</option>)}
               </select></FieldHelp>
             </div>
-            <p className="muted">{tr('Tên và kiểu được gợi ý từ vùng chọn. Bạn có thể sửa trước khi thêm.',
-              'LENEP suggests a name and type from the selection. You can change both before adding it.')}</p>
           </>}
           {adding && <p className="muted">{tr('Vị trí mới sẽ dùng chung giá trị và quy tắc với trường đã chọn.',
             'The new occurrence will share the selected field’s value and rules.')}</p>}
@@ -650,28 +682,43 @@ function App() {
           }}>{tr('Hủy', 'Cancel')}</button>
         </div>
       </form>}
-      {activeField && <FieldEditor field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>}
-      {!!edit.regions.length && <h3 className="mark-occurrence-heading">{tr('Các vị trí đã đánh dấu', 'Marked occurrences')}</h3>}
-      <div className="auth-actions">
+      {!selection && !adjusting && <>
+      {activeField && <FieldEditor key={activeField.id} field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>}
+      {(undo.current.length > 0 || redo.current.length > 0) && <div className="auth-actions">
         <button className="button subtle" disabled={!undo.current.length} onClick={() => moveHistory('undo')}><Undo2 size={16}/>{tr('Hoàn tác','Undo')}</button>
         <button className="button subtle" disabled={!redo.current.length} onClick={() => moveHistory('redo')}><Redo2 size={16}/>{tr('Làm lại','Redo')}</button>
-      </div>
-      {edit.regions.map(region => <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
-        <button onClick={() => focus(region)}>{edit.fields.find(field => field.id === region.fieldId)?.name || region.field}</button>
-        <div className="auth-actions">
-          <button aria-label={tr('Chỉnh phạm vi', 'Adjust range')} onClick={() => { focus(region); setAdjusting(region.id); setSelection(undefined) }}><Pencil size={15}/></button>
-          {edit.regions.filter(other => other.fieldId === region.fieldId).length > 1 &&
-            <button aria-label={tr('Tách vị trí thành trường riêng', 'Unlink occurrence')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
-          <button aria-label={tr('Xóa vị trí', 'Remove occurrence')} onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+      </div>}
+      {!!edit.regions.length && <details className="disclosure">
+        <summary>{tr('Các vị trí đã đánh dấu', 'Marked occurrences')} · {edit.regions.length}</summary>
+        <div className="disclosure-body">
+          {edit.regions.map(region => <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
+            <button onClick={() => focus(region)}>{edit.fields.find(field => field.id === region.fieldId)?.name || region.field}</button>
+            <div className="auth-actions">
+              <button aria-label={tr('Chỉnh phạm vi', 'Adjust range')} onClick={() => { focus(region); setAdjusting(region.id); setSelection(undefined) }}><Pencil size={15}/></button>
+              {edit.regions.filter(other => other.fieldId === region.fieldId).length > 1 &&
+                <button aria-label={tr('Tách vị trí thành trường riêng', 'Unlink occurrence')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
+              <button aria-label={tr('Xóa vị trí', 'Remove occurrence')} onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+            </div>
+          </div>)}
         </div>
-      </div>)}
+      </details>}
+      </>}
     </>
   }
 
   function fillPanel() {
     if (!doc) return null
-    return doc.definitions.map(field => {
-      const positions = doc.fields.filter(item => item.fieldId === field.id)
+    const fields = doc.definitions
+    const occurrences = doc.fields
+    const required = fields.filter(field => field.source.kind === 'manual' && field.required)
+    const optional = fields.filter(field => field.source.kind === 'manual' && !field.required)
+    const calculated = fields.filter(field => field.source.kind !== 'manual')
+    const hasError = (group: FieldDraft[]) => group.some(field => {
+      const input = inputs[field.id]
+      return fieldError?.id === field.id || (input?.intent === 'set' && lineBreak.test(input.value))
+    })
+    function renderValue(field: FieldDraft) {
+      const positions = occurrences.filter(item => item.fieldId === field.id)
       const old = [...new Set(positions.map(item => item.text))].join(' / ')
       const current = inputs[field.id]
       const intent = current?.intent ?? (field.source.kind === 'manual' && !field.required ? 'keep' : 'set')
@@ -681,7 +728,10 @@ function App() {
         <button className="value-label" onClick={() => {
           if (positions.length) focus(positions[(positions.findIndex(item => item.id === active) + 1) % positions.length])
         }}>{field.name}<small>{positions.length} {tr('vị trí','occurrences')}</small></button>
-        <small className="old-value">{field.code} · {sourceLabel(field,tr)}{old ? ' · ' + tr('Cũ: ', 'Before: ') + old : ''}</small>
+        {(old || field.source.kind !== 'manual') && <small className="old-value">
+          {field.source.kind !== 'manual' && sourceLabel(field, tr)}
+          {old && (field.source.kind !== 'manual' ? ' · ' : '') + tr('Cũ: ', 'Before: ') + old}
+        </small>}
         {!field.required && <FieldHelp label={tr('Cách cập nhật', 'Update intent')}
           help={tr('Giữ nội dung cũ, gán giá trị mới hoặc để trống vị trí khi xuất bản sao.',
             'Keep the existing content, set a new value or leave the occurrence blank when saving a copy.')}><select
@@ -694,26 +744,47 @@ function App() {
           help={tr('Giá trị này sẽ được dùng cho tất cả vị trí liên kết với trường.',
             'This value will be used for every occurrence linked to the field.')}>{field.type === 'date' ?
           <input type="date" aria-label={field.name} value={input} onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/> :
-          <textarea rows={1} aria-label={field.name} value={input} placeholder={old || undefined} aria-invalid={invalid}
+          <textarea rows={1} aria-label={field.name} value={input} aria-invalid={invalid || fieldError?.id === field.id}
             onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/>}</FieldHelp>}
         {invalid && <span className="field-error">{tr('Chỉ hỗ trợ văn bản một dòng. Nội dung đã nhập vẫn được giữ.', 'Only one line is supported. Your input has been kept.')}</span>}
         {fieldError?.id === field.id && <span className="field-error" role="alert">{fieldError.message}</span>}
       </div>
-    })
+    }
+    return <>
+      {required.map(renderValue)}
+      {!required.length && <p className="muted">{tr('Bạn có thể xem trước ngay. Mẫu này không có trường bắt buộc nhập tay.',
+        'You can preview now. This template has no required manual inputs.')}</p>}
+      {!!optional.length && <details className="disclosure" open={hasError(optional) || undefined}>
+        <summary>{tr('Trường tùy chọn', 'Optional fields')} · {optional.length}</summary>
+        <div className="disclosure-body">{optional.map(renderValue)}</div>
+      </details>}
+      {!!calculated.length && <details className="disclosure" open={hasError(calculated) || undefined}>
+        <summary>{tr('Trường tự động', 'Automatic fields')} · {calculated.length}</summary>
+        <div className="disclosure-body">{calculated.map(renderValue)}</div>
+      </details>}
+    </>
   }
 
   function previewPanel() {
     if (!preview || !doc) return null
     const current = preview
     const outputDoc = doc
+    const changedRows = current.rows.filter(item => item.before !== item.after)
+    const unchanged = current.rows.length - changedRows.length
+    const visibleRows = showUnchanged ? current.rows : changedRows
     return <section className="card preview-card">
       <div className="card-head"><div className="doc-icon purple"><Sparkles size={19}/></div><div>
-        <h2>{tr('Xem trước thay đổi', 'Review changes')}</h2><small>{doc.title} · {tr('Ngày đã chốt','Pinned date')} {preview.today}</small></div></div>
-      {current.rows.length ? <div className="table-wrap"><table><thead><tr><th>{tr('Trường','Field')}</th><th>{tr('Trước','Before')}</th><th>{tr('Sau','After')}</th></tr></thead>
-        <tbody>{current.rows.map(item => <tr key={item.name}><th>{item.field}</th><td>{item.before}</td>
+        <h2>{tr('Xem trước thay đổi', 'Review changes')}</h2><small>{doc.title}</small></div></div>
+      <div className="review-summary">
+        <p>{changedRows.length} {tr('vị trí thay đổi', 'changed occurrences')}</p>
+        {unchanged > 0 && <label><input type="checkbox" checked={showUnchanged}
+          onChange={event => setShowUnchanged(event.target.checked)}/>{tr('Hiện vị trí giữ nguyên', 'Show unchanged occurrences')} ({unchanged})</label>}
+      </div>
+      {visibleRows.length ? <div className="table-wrap"><table><thead><tr><th>{tr('Trường','Field')}</th><th>{tr('Trước','Before')}</th><th>{tr('Sau','After')}</th></tr></thead>
+        <tbody>{visibleRows.map(item => <tr key={item.name}><th>{item.field}</th><td>{item.before}</td>
           <td><span className={item.before === item.after ? 'muted' : 'new-value'}>{item.after || tr('(trống)','(blank)')}</span>
             {item.mixedStyle && item.before !== item.after && <small>{tr('Dùng kiểu chữ của ký tự đầu vùng.', 'Uses the style of the first character.')}</small>}</td></tr>)}</tbody>
-      </table></div> : <p className="portal-empty">{tr('Tạo bản sao giống tài liệu hiện tại.', 'Create a copy of the current document.')}</p>}
+      </table></div> : <p className="portal-empty">{tr('Không có thay đổi nội dung.', 'There are no content changes.')}</p>}
       <div className="save-options">
         <FieldHelp label={tr('Hình thức lưu','Save mode')}
           help={tr('Tạo bản sao để giữ nguyên tệp nguồn hoặc ghi trực tiếp vào tài liệu đang mở.',
@@ -724,20 +795,28 @@ function App() {
         {mode === 'copy' ? <>
           <FieldHelp label={tr('Tên bản sao','Copy name')} help={tr('Tên hiển thị của tệp mới trên Google Drive.',
             'The name of the new file in Google Drive.')}><input value={title} onChange={event => setTitle(event.target.value)} maxLength={200}/></FieldHelp>
-          <div className="save-folder">
-            <FieldHelp label={tr('Thư mục đích','Destination folder')}
-              help={tr('Chọn thư mục để lưu bản sao. Nếu để trống, LENEP lưu vào Drive của tôi.',
-                'Choose a folder for the copy. Leave empty to save it in My Drive.')}><input value={folder} onChange={event => setFolder(event.target.value)}
-                placeholder={tr('Drive của tôi','My Drive')}/></FieldHelp>
-            <button className="button subtle" type="button" onClick={() => openPicker(true)}><FolderOpen size={16}/>{tr('Chọn','Choose')}</button>
-          </div>
+          <details className="disclosure save-folder-options" open={folder ? true : undefined}>
+            <summary>{folder ? tr('Đổi thư mục đích', 'Change destination folder') : tr('Chọn thư mục khác', 'Choose another folder')}</summary>
+            <div className="save-folder">
+              <FieldHelp label={tr('Thư mục đích','Destination folder')}
+                help={tr('Chọn thư mục để lưu bản sao. Nếu để trống, LENEP lưu vào Drive của tôi.',
+                  'Choose a folder for the copy. Leave empty to save it in My Drive.')}><input value={folder} onChange={event => setFolder(event.target.value)}
+                  placeholder={tr('Drive của tôi','My Drive')}/></FieldHelp>
+              <button className="button subtle" type="button" onClick={() => openPicker(true)}><FolderOpen size={16}/>{tr('Chọn','Choose')}</button>
+            </div>
+          </details>
         </> : <p className="muted">{tr('Ghi trực tiếp vào','Write directly to')} <strong>{doc.title}</strong>.</p>}
       </div>
-      <div className="card-foot"><small>{tr('Google Docs quyết định phân trang. Nội dung ảnh và phần API không trả về chưa được đối chiếu.',
-        'Google Docs controls pagination. Image bytes and content omitted by the API are outside verification.')}
-        {!doc.editable && <span>{tr(' Chế độ chỉ đọc dùng bản xem không có đề xuất sửa.', ' Read-only previews omit suggested edits.')}</span>}
-        {current.hasBlank && <span className="field-error">{tr('Xuất trống chỉ dùng được trên bản sao và vị trí sẽ cần đánh dấu lại.', 'Blank values require a copy and the occurrences must be marked again.')}</span>}</small>
-        <button className="button subtle" onClick={() => setPreview(undefined)}>{tr('Sửa dữ liệu','Edit data')}</button>
+      {current.hasBlank && <p className="review-warning">{tr('Xuất trống chỉ dùng được trên bản sao và vị trí sẽ cần đánh dấu lại.',
+        'Blank values require a copy and the occurrences must be marked again.')}</p>}
+      <div className="card-foot">
+        <details className="disclosure preview-limits">
+          <summary>{tr('Phạm vi xem trước', 'Preview scope')}</summary>
+          <small>{tr('Ngày đã chốt', 'Pinned date')} {preview.today}. {tr('Google Docs quyết định phân trang. Nội dung ảnh và phần API không trả về chưa được đối chiếu.',
+            'Google Docs controls pagination. Image bytes and content omitted by the API are outside verification.')}
+            {!doc.editable && <span>{tr(' Chế độ chỉ đọc dùng bản xem không có đề xuất sửa.', ' Read-only previews omit suggested edits.')}</span>}</small>
+        </details>
+        <button className="button subtle" onClick={() => setPreview(undefined)}>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu','Edit data')}</button>
         <button className="button primary" disabled={!!busy || (mode === 'copy' && (!title.trim() || !doc.copyable))} onClick={() =>
           task(tr('Đang xếp thao tác lưu', 'Queuing the save'), async () => {
             const status = await api<Job>('save', lang, { runId: current.id, key: current.operationKey, mode,

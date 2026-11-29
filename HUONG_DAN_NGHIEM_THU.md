@@ -8,16 +8,17 @@ Dùng tài liệu giả và tài khoản Google thử. Đánh dấu từng mục
 2. Mở [LENEP cục bộ](http://localhost:5173). Tạo tài khoản email/mật khẩu hoặc chọn **Đăng nhập với Google**.
 3. Vào **Tài khoản** và kết nối **Google Drive**. Xác nhận tên tài khoản LENEP và tài khoản Drive hiển thị riêng. Chọn **English**, xác nhận nút và thông báo giao diện đổi ngôn ngữ, rồi chuyển lại **Tiếng Việt**.
 4. Nếu dùng cấu hình thử sẵn có, có thể khởi động bằng **LENEP_USE_TEST_CONFIG=1 npm run dev**. Chọn **Dùng tài khoản thử** để đi thẳng vào bài tập tài liệu. Dùng luồng OAuth thông thường để nghiệm thu Picker và liên kết tài khoản.
+5. Tải lại trang khi Google Drive đã kết nối. Cần thấy **Tài liệu của tôi**. Chọn **Thêm tài liệu** để thấy ô dán liên kết và nút **Chọn từ Drive**. Khi một tài liệu đã mở, chọn **Đổi tài liệu** để hiện lại bộ chọn.
 
 ## 2. Chạy hợp đồng từ đầu đến cuối
 
 ### Kiểm tra gợi ý ở bước đánh dấu
 
-Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường**, **Mã trường** và **Bắt buộc**. Giải thích xuất hiện sau một nhịp ngắn. Bấm biểu tượng để mở ngay, rồi bấm lại, bấm bên ngoài hoặc nhấn **Esc** để đóng. Khi đang mở chú thích **Mã trường**, bấm ⓘ của **Bắt buộc**. Chỉ chú thích **Bắt buộc** được hiển thị và ô chọn giữ nguyên. Dùng **Tab** và **Enter** để kiểm tra bằng bàn phím. Đổi **Nguồn giá trị** để kiểm tra chú thích ở các thiết lập xuất hiện theo từng nguồn.
+Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường** và **Bắt buộc**. Giải thích xuất hiện sau một nhịp ngắn. Bấm biểu tượng để mở ngay, rồi bấm lại, bấm bên ngoài hoặc nhấn **Esc** để đóng. Mở **Mã trường và định dạng** để thấy ⓘ của **Mã trường**. Khi đang mở chú thích **Mã trường**, bấm ⓘ của **Bắt buộc**. Chỉ chú thích **Bắt buộc** được hiển thị và ô chọn giữ nguyên. Dùng **Tab** và **Enter** để kiểm tra bằng bàn phím. Đổi **Nguồn giá trị** để kiểm tra chú thích ở các thiết lập xuất hiện theo từng nguồn.
 
 1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy ô tên đã điền **Số hợp đồng** và kiểu **Số nguyên**. Sửa thử tên hoặc kiểu trước khi chọn **Thêm vị trí**.
 2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
-3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen.
+3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Mở **Các vị trí đã đánh dấu** để chỉnh phạm vi, tách hoặc xóa từng vị trí. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen.
 4. Chọn **Lưu cấu hình**. Cần thấy thông báo thành công và trang **Tài liệu của tôi**. Mở lại tài liệu từ danh sách để nhập dữ liệu. Sau khi lưu bản sao hoặc ghi trực tiếp thành công, cần trở về cùng trang này và thấy liên kết kết quả ở đầu trang.
 
 ### Thiết lập hợp đồng thử
@@ -41,7 +42,7 @@ Hai vùng kề nhau: XY
 Mã một ký tự: Q
 ~~~
 
-Đặt **Đậm** ở kiểu đậm và **Thường** ở kiểu thường. Có thể thêm một mục danh sách và một ô bảng đơn giản trong tab chính. Dán liên kết vào LENEP hoặc chọn tệp trong Picker. Nếu LENEP yêu cầu cấp quyền theo tệp, chọn đúng tệp đã dán.
+Đặt **Đậm** ở kiểu đậm và **Thường** ở kiểu thường. Có thể thêm một mục danh sách và một ô bảng đơn giản trong tab chính. Dán liên kết vào LENEP hoặc chọn tệp trong Picker. Nếu LENEP yêu cầu cấp quyền theo tệp, chọn đúng tệp đã dán. Khi thiết lập các trường dưới đây, mở **Mã trường và định dạng** để chỉnh mã, cách trình bày, tiền tố hoặc hậu tố.
 
 | Vùng chọn | Cấu hình cần đặt |
 | --- | --- |
@@ -55,11 +56,12 @@ Mã một ký tự: Q
 | Cả đoạn [Giữ nguyên] | **Văn bản**, bỏ chọn **Bắt buộc**, tiền tố dấu **[**, hậu tố dấu **]** |
 
 1. Trong lúc đánh dấu, thử bôi đen ngược qua chữ đậm/thường và sửa biên một vùng. Thử xóa vùng rồi **Hoàn tác** và **Làm lại**. Nếu đánh dấu thêm vùng Unicode, hai vùng X/Y hoặc Q, nhập giá trị cho từng trường trước khi xem trước.
-2. Chọn **Lưu cấu hình**, rồi mở lại tài liệu từ **Tài liệu của tôi**. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Để ghi chú ở **Giữ nội dung hiện tại**.
-3. Chọn **Xem trước**. Cần thấy hợp đồng **126**, một giá trị khách hàng áp dụng hai vị trí, hết hạn **31/01/2026**, tổng **125.30**, chữ **One hundred twenty-five US dollars and thirty cents**. Tạo lại bản xem trước với cùng lần cập nhật vẫn thấy **126**.
-4. Chọn **Lưu thành tài liệu mới** rồi mở liên kết kết quả. Xác nhận mã đối chiếu vẫn là **125**, ghi chú giữ một cặp dấu, Phụ lục nguyên vẹn và vùng hỗn hợp dùng kiểu chữ của ký tự đầu khi được thay.
+2. Chọn **Lưu cấu hình**, rồi mở lại ngay từ **Tài liệu của tôi**. Cần vào được bước nhập dữ liệu, với các trường bắt buộc nhập tay hiện trước. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Mở **Trường tùy chọn** và để ghi chú ở **Giữ nội dung hiện tại**. Mở **Trường tự động** để xem quy tắc đang áp dụng. **Đánh dấu lại** nằm trong **Tùy chọn**.
+3. Chọn **Xem trước**. Cần thấy hợp đồng **126**, một giá trị khách hàng áp dụng hai vị trí, hết hạn **31/01/2026**, tổng **125.30**, chữ **One hundred twenty-five US dollars and thirty cents**. Bật **Hiện vị trí giữ nguyên** để thấy thêm ghi chú, rồi tắt để quay lại danh sách chỉ có thay đổi. Tạo lại bản xem trước với cùng lần cập nhật vẫn thấy **126**.
+4. Chọn **Lưu thành tài liệu mới**. Nếu cần chọn nơi lưu, mở **Chọn thư mục khác** và chọn thư mục thử. Bấm **Tạo bản sao**. Khi thấy **Tài liệu của tôi**, mở liên kết kết quả và xác nhận mã đối chiếu vẫn là **125**, ghi chú giữ một cặp dấu, Phụ lục nguyên vẹn và vùng hỗn hợp dùng kiểu chữ của ký tự đầu khi được thay.
 5. Chọn **Dùng kết quả cho lần tiếp theo**. Mở **Lịch sử cập nhật** và chọn **Dùng lại dữ liệu** cho lần đã lưu. Duyệt, nhập lại nếu cần rồi chọn **Ghi vào tài liệu hiện có** trên bản sao. Cần thấy đúng tên tài liệu đích và số mới **127** khi dùng cùng chuỗi mẫu. Xác nhận liên kết kết quả vẫn trỏ tới bản sao đó.
-6. Bắt đầu một lần mới, chọn **Xuất giá trị trống** cho ghi chú. Bản xem trước phải khóa ghi trực tiếp. Lưu bản sao, rồi dùng bản sao làm nguồn. Cần thấy **Ghi chú** trong danh sách cần đánh dấu lại. Để thử nhiều dòng, dán hai dòng vào một trường văn bản thủ công. Cần thấy lỗi ngay và nội dung đã dán còn trong ô.
+6. Mở **Tùy chọn** → **Lần mới**, rồi vào **Trường tùy chọn** và chọn **Xuất giá trị trống** cho ghi chú. Bản xem trước phải khóa ghi trực tiếp. Lưu bản sao, rồi dùng bản sao làm nguồn. Cần thấy **Ghi chú** trong danh sách cần đánh dấu lại. Để thử nhiều dòng, dán hai dòng vào một trường văn bản thủ công. Cần thấy lỗi ngay và nội dung đã dán còn trong ô.
+7. Ở **Tài liệu của tôi**, mở nút ba chấm **Tùy chọn tài liệu** của một dòng. Cần thấy **Đổi tên hiển thị** và **Gỡ khỏi LENEP** ngay dưới dòng đó. Mở menu ở dòng khác và xác nhận menu trước tự đóng. Vào **Tài khoản** và kiểm tra ô chỉnh **Múi giờ** chỉ xuất hiện khi mở mục này.
 
 ## 3. Kiểm tra các tình huống còn lại
 
@@ -76,6 +78,13 @@ Mã một ký tự: Q
 | 12. Bảo toàn phần khung | So tab Phụ lục, chuỗi 125, ảnh, đầu/chân trang và bảng phức tạp của nguồn với bản sao. | Chữ và cấu trúc bên ngoài vùng vẫn nguyên. Văn bản dài hơn có thể làm đổi cách xuống dòng và phân trang. |
 
 Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật khẩu** với tài khoản email thử. Mở liên kết nhận được, đổi mật khẩu, đăng nhập lại và xác nhận liên kết cũ bị từ chối nếu dùng lần hai.
+
+### Kiểm tra giao diện ở chiều rộng hẹp
+
+1. Mở LENEP ở chiều rộng khoảng 390 px. Vào **Tài liệu của tôi**, **Lịch sử cập nhật** và **Tài khoản**. Các nút chính phải đọc và bấm được, toàn trang không cần cuộn ngang.
+2. Mở mẫu thử và nhập một giá trị. Cần thấy trường bắt buộc và **Xem trước**. Với điện thoại thật, thử thêm thao tác bôi đen bằng tay, bấm **Xem gợi ý trường**, rồi xác nhận tên và kiểu dữ liệu.
+
+Trong lần kiểm tra giao diện này, luồng đánh dấu, lưu cấu hình, mở lại ngay, nhập dữ liệu, lọc bản xem trước và tạo bản sao đã chạy trên trình duyệt với Google Docs thử. Các trang thư viện, lịch sử, tài khoản và nhập liệu đã được kiểm tra ở chiều rộng 390 px. Còn chờ xác nhận Picker bằng OAuth thông thường, gửi email đặt lại mật khẩu với SMTP và thao tác bôi đen trên thiết bị cảm ứng thật.
 
 ## 4. Chạy lại bằng lệnh
 

@@ -53,14 +53,11 @@ export function FieldEditor({ field, fields, onChange, tr }: {
   }
   return <fieldset className="field-settings">
     <legend>{tr('Quy tắc trường', 'Field rules')}</legend>
-    <FieldHelp label={tr('Tên trường', 'Field name')}
+    <div className="settings-grid">
+      <FieldHelp label={tr('Tên trường', 'Field name')}
       help={tr("Tên hiển thị khi nhập dữ liệu và xem trước, ví dụ Khách hàng.",
         "The name shown when entering values and reviewing changes, such as Customer.")}><input value={field.name}
       maxLength={80} onChange={event => update({ name: event.target.value })}/></FieldHelp>
-    <div className="settings-grid">
-      <FieldHelp label={tr('Mã trường', 'Field code')}
-        help={tr("Mã duy nhất dùng để tham chiếu trong công thức, ví dụ customer hoặc net. Dùng chữ cái không dấu, số và dấu gạch dưới, bắt đầu bằng chữ hoặc dấu gạch dưới.",
-          "A unique code for formulas, such as customer or net. Use letters, digits and underscores, starting with a letter or underscore.")}><input value={field.code} onChange={event => update({ code: event.target.value })}/></FieldHelp>
       <FieldHelp label={tr('Kiểu dữ liệu', 'Data type')} help={tr(...typeHelp[field.type])}><select value={field.type} onChange={event => update({
         type: event.target.value as FieldType, source: { kind: 'manual' }, currency: undefined,
         decimals: undefined, dateFormat: undefined, grouping: undefined,
@@ -74,9 +71,6 @@ export function FieldEditor({ field, fields, onChange, tr }: {
         "Choose how LENEP gets the value, such as manual entry, another field or a formula.")}><select value={source.kind} onChange={event => changeKind(event.target.value as Kind)}>
       {kinds[field.type].map(kind => <option key={kind} value={kind}>{tr(sources[kind][0], sources[kind][1])}</option>)}
     </select></FieldHelp>
-    {source.kind === 'manual' && <p className="field-hint">
-      {tr('Nhập giá trị mới ở bước Nhập dữ liệu.', 'Enter a new value in the Enter values step.')}
-    </p>}
     {(source.kind === 'reference' || source.kind === 'words' || source.kind === 'dateAdd') &&
       <FieldHelp label={tr('Trường nguồn', 'Source field')}
         help={tr("Chọn trường mà quy tắc hiện tại sẽ lấy dữ liệu từ đó.",
@@ -157,36 +151,44 @@ export function FieldEditor({ field, fields, onChange, tr }: {
         source: { ...source, capitalize: event.target.checked },
       })}/></FieldHelp>
     </>}
-    {numeric && <>
-      <div className="settings-grid">
-        <FieldHelp label={tr('Định dạng số', 'Number format')}
-          help={tr("Chọn dấu phân nhóm và dấu thập phân kiểu Việt hoặc Anh.",
-            "Choose Vietnamese or English grouping and decimal separators.")}><select value={field.locale} onChange={event => update({ locale: event.target.value as Language })}>
-          <option value="vi">1.500.000,50</option><option value="en">1,500,000.50</option></select></FieldHelp>
-        <FieldHelp label={tr('Tiền tệ', 'Currency')}
-          help={tr("Chọn cách làm tròn tiền tệ. VND dùng 0 chữ số lẻ và USD dùng 2.",
-            "Choose currency rounding. VND uses zero decimal places and USD uses two.")}><select value={field.currency ?? ''} onChange={event => update({
-          currency: (event.target.value || undefined) as FieldDraft['currency'],
-        })}><option value="">{tr('Số thường', 'Number')}</option><option value="VND">VND</option><option value="USD">USD</option></select></FieldHelp>
+    <details className="disclosure">
+      <summary>{tr('Mã trường và định dạng', 'Field code and formatting')}</summary>
+      <div className="disclosure-body">
+        <FieldHelp label={tr('Mã trường', 'Field code')}
+          help={tr("Mã duy nhất dùng để tham chiếu trong công thức, ví dụ customer hoặc net. Dùng chữ cái không dấu, số và dấu gạch dưới, bắt đầu bằng chữ hoặc dấu gạch dưới.",
+            "A unique code for formulas, such as customer or net. Use letters, digits and underscores, starting with a letter or underscore.")}><input value={field.code} onChange={event => update({ code: event.target.value })}/></FieldHelp>
+        {numeric && <>
+          <div className="settings-grid">
+            <FieldHelp label={tr('Định dạng số', 'Number format')}
+              help={tr("Chọn dấu phân nhóm và dấu thập phân kiểu Việt hoặc Anh.",
+                "Choose Vietnamese or English grouping and decimal separators.")}><select value={field.locale} onChange={event => update({ locale: event.target.value as Language })}>
+              <option value="vi">1.500.000,50</option><option value="en">1,500,000.50</option></select></FieldHelp>
+            <FieldHelp label={tr('Tiền tệ', 'Currency')}
+              help={tr("Chọn cách làm tròn tiền tệ. VND dùng 0 chữ số lẻ và USD dùng 2.",
+                "Choose currency rounding. VND uses zero decimal places and USD uses two.")}><select value={field.currency ?? ''} onChange={event => update({
+              currency: (event.target.value || undefined) as FieldDraft['currency'],
+            })}><option value="">{tr('Số thường', 'Number')}</option><option value="VND">VND</option><option value="USD">USD</option></select></FieldHelp>
+          </div>
+          {!field.currency && <FieldHelp label={tr('Số chữ số lẻ hiển thị', 'Displayed decimal places')}
+            help={tr("Đặt số chữ số sau dấu thập phân. Để trống nếu muốn hiển thị giá trị theo độ chính xác hiện có.",
+              "Set the number of digits after the decimal separator. Leave empty to display the existing precision.")}><input type="number" min="0" max="30"
+            value={field.decimals ?? ''} onChange={event => update({ decimals: event.target.value === '' ? undefined : Number(event.target.value) })}/></FieldHelp>}
+          <FieldHelp check label={tr('Phân nhóm hàng nghìn', 'Group thousands')}
+            help={tr("Thêm dấu phân cách mỗi ba chữ số, ví dụ 1.500.000.",
+              "Insert a separator every three digits, such as 1,500,000.")}><input type="checkbox" checked={field.grouping !== false} onChange={event => update({ grouping: event.target.checked })}/></FieldHelp>
+        </>}
+        {field.type === 'date' && <FieldHelp label={tr('Định dạng ngày', 'Date format')}
+        help={tr("Chọn thứ tự ngày, tháng và năm trong tài liệu đầu ra.",
+          "Choose the order of day, month and year in the output.")}><select value={field.dateFormat ?? 'iso'}
+        onChange={event => update({ dateFormat: event.target.value as FieldDraft['dateFormat'] })}>
+        <option value="iso">YYYY-MM-DD</option><option value="dmy">DD/MM/YYYY</option><option value="mdy">MM/DD/YYYY</option></select></FieldHelp>}
+        <div className="settings-grid"><FieldHelp label={tr('Tiền tố', 'Prefix')}
+        help={tr("Chữ hoặc ký hiệu đặt trước giá trị khi ghi vào tài liệu.",
+          "Text or symbols placed before the value in the document.")}><input value={field.prefix} onChange={event => update({ prefix: event.target.value })}/></FieldHelp>
+        <FieldHelp label={tr('Hậu tố', 'Suffix')}
+          help={tr("Chữ hoặc ký hiệu đặt sau giá trị, ví dụ khoảng trắng và kg.",
+            "Text or symbols placed after the value, such as a space followed by kg.")}><input value={field.suffix} onChange={event => update({ suffix: event.target.value })}/></FieldHelp></div>
       </div>
-      {!field.currency && <FieldHelp label={tr('Số chữ số lẻ hiển thị', 'Displayed decimal places')}
-        help={tr("Đặt số chữ số sau dấu thập phân. Để trống nếu muốn hiển thị giá trị theo độ chính xác hiện có.",
-          "Set the number of digits after the decimal separator. Leave empty to display the existing precision.")}><input type="number" min="0" max="30"
-        value={field.decimals ?? ''} onChange={event => update({ decimals: event.target.value === '' ? undefined : Number(event.target.value) })}/></FieldHelp>}
-      <FieldHelp check label={tr('Phân nhóm hàng nghìn', 'Group thousands')}
-        help={tr("Thêm dấu phân cách mỗi ba chữ số, ví dụ 1.500.000.",
-          "Insert a separator every three digits, such as 1,500,000.")}><input type="checkbox" checked={field.grouping !== false} onChange={event => update({ grouping: event.target.checked })}/></FieldHelp>
-    </>}
-    {field.type === 'date' && <FieldHelp label={tr('Định dạng ngày', 'Date format')}
-      help={tr("Chọn thứ tự ngày, tháng và năm trong tài liệu đầu ra.",
-        "Choose the order of day, month and year in the output.")}><select value={field.dateFormat ?? 'iso'}
-      onChange={event => update({ dateFormat: event.target.value as FieldDraft['dateFormat'] })}>
-      <option value="iso">YYYY-MM-DD</option><option value="dmy">DD/MM/YYYY</option><option value="mdy">MM/DD/YYYY</option></select></FieldHelp>}
-    <div className="settings-grid"><FieldHelp label={tr('Tiền tố', 'Prefix')}
-      help={tr("Chữ hoặc ký hiệu đặt trước giá trị khi ghi vào tài liệu.",
-        "Text or symbols placed before the value in the document.")}><input value={field.prefix} onChange={event => update({ prefix: event.target.value })}/></FieldHelp>
-      <FieldHelp label={tr('Hậu tố', 'Suffix')}
-        help={tr("Chữ hoặc ký hiệu đặt sau giá trị, ví dụ khoảng trắng và kg.",
-          "Text or symbols placed after the value, such as a space followed by kg.")}><input value={field.suffix} onChange={event => update({ suffix: event.target.value })}/></FieldHelp></div>
+    </details>
   </fieldset>
 }

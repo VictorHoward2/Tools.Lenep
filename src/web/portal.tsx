@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowUpRight, Clock3, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Clock3, Ellipsis, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
 import type { Translate } from './field-editor.tsx'
 
 export type Task = (label: string, run: () => Promise<void>) => void
@@ -51,13 +51,15 @@ export function AuthPanel({ session, tr, busy, submit, test }: {
         if (resetToken) { window.history.replaceState(null, '', location.pathname); location.reload() }
         else setMode('login')
       }}>{captions.login}</button>}
-      {mode !== 'register' && <button className="button subtle" onClick={() => setMode('register')}>{captions.register}</button>}
-      {mode !== 'forgot' && <button className="button subtle" onClick={() => setMode('forgot')}>{tr('Quên mật khẩu', 'Forgot password')}</button>}
+      {mode === 'login' && <>
+        <button className="link-button" onClick={() => setMode('register')}>{captions.register}</button>
+        <button className="link-button" onClick={() => setMode('forgot')}>{tr('Quên mật khẩu', 'Forgot password')}</button>
+      </>}
     </div>
-    <div className="auth-actions">
+    {mode === 'login' && (session.configured || session.testMode) && <div className="auth-actions sign-in-alternatives">
       {session.configured && <a className="button subtle" href="/api/oauth/login">{tr('Đăng nhập với Google', 'Sign in with Google')}</a>}
       {session.testMode && <button className="button subtle" disabled={busy} onClick={test}>{tr('Dùng tài khoản thử', 'Use test account')}</button>}
-    </div>
+    </div>}
   </section>
 }
 
@@ -82,17 +84,19 @@ export function AccountPanel({ session, tr, disconnect, logout, test, zone, setZ
       {!!session.account && <button className="button subtle" onClick={disconnect}>{tr('Ngắt kết nối', 'Disconnect')}</button>}
       {session.testMode && <button className="button subtle" onClick={test}>{tr('Kết nối tài khoản thử', 'Connect test account')}</button>}
     </div>
-    <hr/>
-    <form className="stack" onSubmit={event => {
-      event.preventDefault()
-      try { new Intl.DateTimeFormat('en', { timeZone: input }); setZone(input); setInvalid(false) }
-      catch { setInvalid(true) }
-    }}>
-      <label>{tr('Múi giờ cho lần cập nhật mới', 'Time zone for new updates')}
-        <input value={input} onChange={event => setInput(event.target.value)} aria-invalid={invalid}/></label>
-      {invalid && <span className="field-error">{tr('Múi giờ IANA không hợp lệ.', 'Invalid IANA time zone.')}</span>}
-      <button className="button subtle">{tr('Lưu múi giờ', 'Save time zone')}</button>
-    </form>
+    <details className="disclosure">
+      <summary>{tr('Múi giờ', 'Time zone')} · {zone}</summary>
+      <form className="stack disclosure-body" onSubmit={event => {
+        event.preventDefault()
+        try { new Intl.DateTimeFormat('en', { timeZone: input }); setZone(input); setInvalid(false) }
+        catch { setInvalid(true) }
+      }}>
+        <label>{tr('Múi giờ cho lần cập nhật mới', 'Time zone for new updates')}
+          <input value={input} onChange={event => setInput(event.target.value)} aria-invalid={invalid}/></label>
+        {invalid && <span className="field-error">{tr('Múi giờ IANA không hợp lệ.', 'Invalid IANA time zone.')}</span>}
+        <button className="button subtle">{tr('Lưu múi giờ', 'Save time zone')}</button>
+      </form>
+    </details>
   </section>
 }
 
@@ -114,40 +118,57 @@ export function Library({ docs, tr, lang, open, rename, remove, add }: {
   const [sort, setSort] = useState('recent')
   const [edit, setEdit] = useState('')
   const [name, setName] = useState('')
+  const [actions, setActions] = useState('')
   const format = (value: string) => new Date(value).toLocaleString(lang)
   const visible = docs.filter(item => (item.title + ' ' + (item.display_name ?? '')).toLocaleLowerCase(lang)
     .includes(query.trim().toLocaleLowerCase(lang))).sort((a, b) => sort === 'name' ?
       (a.display_name || a.title).localeCompare(b.display_name || b.title, lang) :
       b.last_used_at.localeCompare(a.last_used_at))
-  return <section className="card portal-table">
+  const addButton = <button className="button primary" onClick={add}><FolderOpen size={17}/>{tr('Thêm tài liệu', 'Add document')}</button>
+  if (!docs.length) return <section className="card library-empty stack">
+    <h2>{tr('Chưa có tài liệu', 'No documents yet')}</h2>
+    <p className="muted">{tr('Thêm một Google Docs để tạo mẫu đầu tiên.', 'Add a Google Docs file to create your first template.')}</p>
+    {addButton}
+  </section>
+  return <section className="card">
     <div className="portal-actions">
       <label className="search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)}
         aria-label={tr('Tìm tài liệu', 'Search documents')} placeholder={tr('Tìm tài liệu', 'Search documents')}/></label>
       <select aria-label={tr('Sắp xếp', 'Sort')} value={sort} onChange={event => setSort(event.target.value)}>
         <option value="recent">{tr('Dùng gần đây', 'Recently used')}</option><option value="name">{tr('Tên A–Z', 'Name A–Z')}</option></select>
-      <button className="button primary" onClick={add}><FolderOpen size={17}/>{tr('Thêm tài liệu', 'Add document')}</button>
+      {addButton}
     </div>
     {!visible.length ? <div className="portal-empty">{tr('Không có tài liệu phù hợp.', 'No matching documents.')}</div> :
-      <div className="table-wrap"><table><thead><tr><th>{tr('Tài liệu', 'Document')}</th><th>{tr('Lần dùng cuối', 'Last used')}</th>
-        <th>{tr('Cấu hình', 'Configuration')}</th><th>{tr('Truy cập', 'Access')}</th><th/></tr></thead><tbody>
-        {visible.map(item => <tr key={item.file_id}><th>
+      <ul className="portal-list">
+        {visible.map(item => <li key={item.file_id} className="portal-row"><div className="portal-entry">
           {edit === item.file_id ? <form className="auth-actions" onSubmit={event => {
             event.preventDefault(); rename(item.file_id, name); setEdit('')
-          }}><input required value={name} maxLength={120} onChange={event => setName(event.target.value)}/>
+          }}><input aria-label={tr('Tên hiển thị', 'Display name')} required value={name} maxLength={120} onChange={event => setName(event.target.value)}/>
             <button className="button subtle">{tr('Lưu', 'Save')}</button>
             <button type="button" className="button subtle" onClick={() => setEdit('')}>{tr('Hủy', 'Cancel')}</button></form> :
             <button className="link-button" onClick={() => open(item.file_id)}><FileText size={17}/>{item.display_name || item.title}</button>}
-          {item.display_name && <small>{item.title}</small>}</th>
-          <td>{format(item.last_used_at)}</td><td>{item.configured ? item.field_count + ' ' + tr('trường', 'fields') :
-            tr('Chưa cấu hình', 'Not configured')}</td><td>{access(item, tr)}</td>
-          <td><div className="auth-actions">
-            <button className="button icon-button subtle" aria-label={tr('Đổi tên hiển thị', 'Rename display name')}
-              onClick={() => { setName(item.display_name || item.title); setEdit(item.file_id) }}><Pencil size={16}/></button>
-            <button className="button icon-button subtle" aria-label={tr('Gỡ khỏi LENEP', 'Remove from LENEP')} onClick={() => {
+          {item.display_name && <small>{item.title}</small>}
+          <small>{item.configured ? item.field_count + ' ' + tr('trường', 'fields') : tr('Chưa cấu hình', 'Not configured')}
+            {' · '}{format(item.last_used_at)}</small>
+          {(!item.connected || item.access !== 'editable') && <small>{access(item, tr)}</small>}
+          </div>
+          <div className="portal-row-controls">
+            <button className="button icon-button subtle" aria-label={tr('Tùy chọn tài liệu', 'Document options')}
+              aria-expanded={actions === item.file_id} onClick={() => setActions(actions === item.file_id ? '' : item.file_id)}>
+              <Ellipsis size={18}/>
+            </button>
+          </div>
+          {actions === item.file_id && <div className="auth-actions portal-row-actions">
+            <button className="button subtle" onClick={() => { setName(item.display_name || item.title); setEdit(item.file_id); setActions('') }}>
+              <Pencil size={16}/>{tr('Đổi tên hiển thị', 'Rename display name')}
+            </button>
+            <button className="button subtle" onClick={() => {
               if (window.confirm(tr('Gỡ khỏi danh sách LENEP? Tệp trên Drive vẫn được giữ.',
-                'Remove from the LENEP list? The Drive file will be kept.'))) remove(item.file_id)
-            }}><Trash2 size={16}/></button></div></td></tr>)}
-      </tbody></table></div>}
+                'Remove from the LENEP list? The Drive file will be kept.'))) { remove(item.file_id); setActions('') }
+            }}><Trash2 size={16}/>{tr('Gỡ khỏi LENEP', 'Remove from LENEP')}</button>
+          </div>}
+        </li>)}
+      </ul>}
   </section>
 }
 
@@ -179,17 +200,21 @@ export function outcomeText(job: Job, tr: Translate) {
 export function History({ jobs, tr, lang, show, reuse }: {
   jobs: Job[]; tr: Translate; lang: string; show: (job: Job) => void; reuse: (job: Job) => void
 }) {
-  return <section className="card portal-table">
+  return <section className="card">
     {!jobs.length ? <div className="portal-empty"><Clock3 size={19}/>{tr('Chưa có lần cập nhật.', 'No updates yet.')}</div> :
-      <div className="table-wrap"><table><thead><tr><th>{tr('Lần cập nhật', 'Update')}</th><th>{tr('Thời điểm', 'Time')}</th>
-        <th>{tr('Trạng thái', 'Status')}</th><th>{tr('Số đã giữ', 'Reserved numbers')}</th><th/></tr></thead><tbody>
-        {jobs.map(job => <tr key={job.id}><th><button className="link-button" onClick={() => show(job)}>{job.title}</button>
+      <ul className="portal-list">
+        {jobs.map(job => <li className="portal-row" key={job.id}><div className="portal-entry">
+          <button className="link-button" onClick={() => show(job)}>{job.title}</button>
+          <small>{statusText(job, tr)} · {new Date(job.updatedAt).toLocaleString(lang)}</small>
+          {!!job.numbers.length && <small>{tr('Số đã giữ', 'Reserved numbers')} {job.numbers.map(item =>
+            item.number + (item.state === 'void' ? tr(' (đã bỏ)', ' (void)') : '')).join(', ')}</small>}
           {job.target && <a className="result-link" href={docsUrl(job.target)} target="_blank" rel="noreferrer">
-            {tr('Google Docs kết quả', 'Result in Google Docs')}<ArrowUpRight size={14}/></a>}</th>
-          <td>{new Date(job.updatedAt).toLocaleString(lang)}</td><td>{statusText(job, tr)}</td>
-          <td>{job.numbers.map(item => item.number + (item.state === 'void' ? tr(' (đã bỏ)', ' (void)') : '')).join(', ') || '—'}</td>
-          <td>{job.state === 'done' && <button className="button subtle" onClick={() => reuse(job)}>
-            {tr('Dùng lại dữ liệu', 'Reuse inputs')}</button>}</td></tr>)}</tbody></table></div>}
+            {tr('Mở kết quả', 'Open result')}<ArrowUpRight size={14}/></a>}
+          </div>
+          {job.state === 'done' && <button className="button subtle" onClick={() => reuse(job)}>
+            {tr('Dùng lại dữ liệu', 'Reuse inputs')}</button>}
+        </li>)}
+      </ul>}
   </section>
 }
 
