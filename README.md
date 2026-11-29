@@ -14,6 +14,8 @@ openssl rand -base64 32
 
 Điền **DATABASE_URL** và đặt chuỗi ngẫu nhiên vừa tạo vào **TOKEN_ENCRYPTION_KEY** trong tệp môi trường. Khóa phải là 32 byte mã hóa Base64 hoặc Base64URL. Dùng cùng khóa qua các lần khởi động. Sao lưu và quản lý khóa riêng với cơ sở dữ liệu để duy trì khả năng giải mã kết nối Google.
 
+Thay `LENEP_DB_USER` và `LENEP_DB_PASSWORD` bằng tài khoản PostgreSQL đã được cấp quyền trên cơ sở dữ liệu LENEP. Mã hóa phần mật khẩu theo chuẩn URL nếu có ký tự như `@`, `#` hoặc `:`. Nếu dự án đã có `DATABASE_URL` trong `_/thongso.md`, sao chép giá trị đó vào `.env`. Lỗi SCRAM `client password must be a string` thường xuất hiện khi kết nối TCP yêu cầu mật khẩu nhưng URL chưa có mật khẩu. Chạy lại `npm run db:migrate` để xác nhận có dòng **đã áp dụng migration PostgreSQL**.
+
 1. Trong Google Cloud, bật Docs API, Drive API và Picker API. Tạo OAuth client loại Web application. Với cấu hình dev, thêm JavaScript origin **http://localhost:5173** và redirect **http://localhost:8000/auth/google/callback**. Nếu ứng dụng OAuth đang ở Testing, thêm các tài khoản dùng thử.
 2. Điền **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET**, số dự án **GOOGLE_PROJECT_NUMBER** và khóa **GOOGLE_PICKER_KEY**. Giới hạn Picker API key theo API và origin. LENEP xin quyền Drive theo tệp bằng Picker. Google sign-in dùng một luồng riêng. [Thiết lập Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [OAuth web server](https://developers.google.com/identity/protocols/oauth2/web-server)
 3. Điền **SMTP_URL** và **SMTP_FROM** để gửi thư đặt lại mật khẩu. Liên kết khôi phục có hiệu lực 30 phút và dùng một lần.
