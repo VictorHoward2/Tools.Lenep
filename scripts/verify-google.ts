@@ -78,6 +78,29 @@ async function seed(gateway: Google, id: string) {
     { insertText: { location: { tabId: appendix, index: 1 }, text: 'Phụ lục cố định · 125' } },
     { insertText: { location: { tabId: child, index: 1 }, text: 'Ghi chú trong tab con.' } },
   ])
+  if (process.argv.includes('--extended-structure')) {
+    const firstRead = await gateway.get(id)
+    await gateway.batch(id, revision(firstRead), [
+      { createHeader: { type: 'DEFAULT' } },
+      { createFooter: { type: 'DEFAULT' } },
+      { insertInlineImage: { location: { tabId: appendix, index: 1 },
+        uri: 'https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png' } },
+      { insertTable: { rows: 2, columns: 2, endOfSegmentLocation: { tabId: appendix } } },
+    ])
+    const extended = await gateway.get(id)
+    const header = Object.keys(extended.tabs[0].documentTab.headers ?? {})[0]
+    const footer = Object.keys(extended.tabs[0].documentTab.footers ?? {})[0]
+    const appendixTable = extended.tabs.find(tab => tab.tabProperties.tabId === appendix)!
+      .documentTab.body.content.find(element => !!element.table)
+    assert(header && footer && appendixTable?.startIndex)
+    await gateway.batch(id, revision(extended), [
+      { insertText: { endOfSegmentLocation: { tabId: first, segmentId: header }, text: 'Đầu trang LENEP' } },
+      { insertText: { endOfSegmentLocation: { tabId: first, segmentId: footer }, text: 'Chân trang LENEP' } },
+      { mergeTableCells: { tableRange: { tableCellLocation: {
+        tableStartLocation: { index: appendixTable.startIndex, tabId: appendix }, rowIndex: 0, columnIndex: 0,
+      }, rowSpan: 1, columnSpan: 2 } } },
+    ])
+  }
   return gateway.get(id)
 }
 
@@ -197,11 +220,13 @@ async function main() {
   assert.match(bodyText, /Khách hàng: Bình Minh/)
   assert.match(bodyText, /Đại diện: Bình Minh/)
   evidence.second = { checked: verify(marked, second.result, occurrences, second.occurrences) }
-  evidence.assertions = [
+  const assertions = [
     '125 ngoài vùng giữ nguyên', 'Giá trị khách hàng đồng nhất ở 2 vị trí',
     'Văn bản và kiểu chữ ngoài vùng không đổi', 'Danh sách và bảng không đổi cấu trúc',
     'Phụ lục và tab con trùng snapshot', 'Vùng kề không ghi giữ nguyên neo ở lần 2',
   ]
+  if (process.argv.includes('--extended-structure')) assertions.push('Đầu/chân trang, ảnh nội tuyến và bảng gộp ô khớp cấu trúc API')
+  evidence.assertions = assertions
   evidence.status = 'passed'
   await record()
   console.log('Đã xác minh hai lần cập nhật trên Google Docs. Bằng chứng:', evidencePath)

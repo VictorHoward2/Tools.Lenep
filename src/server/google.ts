@@ -40,7 +40,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
-export type OAuthToken = { access_token: string; refresh_token?: string; scope?: string; expires_in: number }
+export type OAuthToken = { access_token: string; refresh_token?: string; scope?: string; expires_in: number; id_token?: string }
 export function exchange(parameters: Record<string, string>) {
   return json<OAuthToken>('https://oauth2.googleapis.com/token', {
     method: 'POST', body: new URLSearchParams(parameters),
@@ -57,8 +57,8 @@ export function google(token: string) {
   }
   return {
     profile: () => request<{ sub: string; email?: string }>('https://openidconnect.googleapis.com/v1/userinfo'),
-    get: (id: string) => request<Snapshot>(docs + '/' + encodeURIComponent(id) +
-      '?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE'),
+    get: (id: string, readOnly = false) => request<Snapshot>(docs + '/' + encodeURIComponent(id) +
+      '?includeTabsContent=true&suggestionsViewMode=' + (readOnly ? 'PREVIEW_WITHOUT_SUGGESTIONS' : 'SUGGESTIONS_INLINE')),
     batch: (id: string, revision: string, requests: Request[]) =>
       request(docs + '/' + encodeURIComponent(id) + ':batchUpdate', 'POST', {
         writeControl: { requiredRevisionId: revision }, requests,
@@ -69,9 +69,12 @@ export function google(token: string) {
       request<FileInfo>(drive + '?fields=' + fileFields, 'POST', {
         name, mimeType, ...(parent ? { parents: [parent] } : {}),
       }),
-    copy: (id: string, name: string, key: string, parent?: string) =>
+    copy: (id: string, name: string, key: string, parent?: string, operationKey?: string) =>
       request<FileInfo>(drive + '/' + encodeURIComponent(id) + '/copy?supportsAllDrives=true&fields=' +
-        fileFields, 'POST', { name, appProperties: { lenepOperation: key }, parents: [parent || 'root'] }),
+        fileFields, 'POST', {
+          name, appProperties: { lenepOperation: key, ...(operationKey ? { lenepOperationKey: operationKey } : {}) },
+          parents: [parent || 'root'],
+        }),
     findCopies: async (key: string) => {
       const files: FileInfo[] = []
       let incomplete = false
@@ -80,6 +83,7 @@ export function google(token: string) {
         const params = new URLSearchParams({
           q: "trashed = false and appProperties has { key='lenepOperation' and value='" + key + "' }",
           fields: 'nextPageToken,incompleteSearch,files(' + fileFields + ')',
+          corpora: 'user', includeItemsFromAllDrives: 'true', supportsAllDrives: 'true',
           ...(page ? { pageToken: page } : {}),
         })
         const result = await request<{ files: FileInfo[]; nextPageToken?: string; incompleteSearch?: boolean }>(

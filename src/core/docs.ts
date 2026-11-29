@@ -8,7 +8,10 @@ export interface Range {
 type Indexed = { startIndex?: number; endIndex?: number }
 type Style = Record<string, unknown>
 type Element = Indexed & {
-  textRun?: { content: string; textStyle?: Style }
+  textRun?: {
+    content: string; textStyle?: Style; suggestedTextStyleChanges?: Record<string, unknown>
+    suggestedInsertionIds?: string[]; suggestedDeletionIds?: string[]
+  }
   suggestedInsertionIds?: string[]
   suggestedDeletionIds?: string[]
 }
@@ -19,6 +22,7 @@ export type Structure = Indexed & {
     bullet?: unknown
     paragraphStyle?: Style
     positionedObjectIds?: string[]
+    suggestedParagraphStyleChanges?: Record<string, unknown>
   }
   table?: {
     tableRows: { tableCells: { content: Structure[]; tableCellStyle?: Style }[] }[]
@@ -29,6 +33,8 @@ type Anchor = { namedRangeId: string; ranges: Range[] }
 type DocumentTab = {
   body: { content: Structure[] }
   namedRanges?: Record<string, { namedRanges: Anchor[] }>
+  headers?: Record<string, { content: Structure[] }>
+  footers?: Record<string, { content: Structure[] }>
 }
 export type Tab = {
   tabProperties: { tabId: string; title: string }
@@ -44,11 +50,18 @@ export type Block = {
   selectable: boolean
 }
 type Context = { before: string; after: string }
-export type Occurrence = { id: string; field: string; tabPath: string; text: string; context: Context }
-export type Selection = { field: string; range: Range }
+export type Occurrence = { id: string; field: string; fieldId?: string; tabPath: string; text: string; context: Context; needsMark?: boolean }
+export type Selection = { field: string; fieldId?: string; range: Range }
 export type PreviewRow = { name: string; field: string; before: string; after: string; mixedStyle: boolean }
 
-export class InputError extends Error {}
+export class InputError extends Error {
+  messageEn?: string
+  fieldId?: string
+  constructor(message: string, messageEn?: string) {
+    super(message)
+    this.messageEn = messageEn
+  }
+}
 
 export function allTabs(tabs: Tab[], parent = ''): { tab: Tab; path: string }[] {
   return tabs.flatMap((tab, index) => {
@@ -79,9 +92,12 @@ export function blocksFor(tab: Tab): Block[] {
         const start = item.startIndex ?? runs[0].start
         const end = item.endIndex ?? runs.at(-1)!.end
         const selectable = safeCell && !item.paragraph.positionedObjectIds?.length &&
+          !Object.keys(item.paragraph.suggestedParagraphStyleChanges ?? {}).length &&
           runs.length === item.paragraph.elements.length &&
           item.paragraph.elements.every((element, index) =>
             !element.suggestedInsertionIds?.length && !element.suggestedDeletionIds?.length &&
+            !element.textRun?.suggestedInsertionIds?.length && !element.textRun?.suggestedDeletionIds?.length &&
+            !Object.keys(element.textRun?.suggestedTextStyleChanges ?? {}).length &&
             runs[index].text.length === runs[index].end - runs[index].start)
         blocks.push({
           id: tabId + ':' + start, tabId, start, end, runs,
@@ -108,12 +124,12 @@ const graphemes = new Intl.Segmenter('vi', { granularity: 'grapheme' })
 export function inspectRange(doc: Snapshot, input: Range) {
   const located = allTabs(doc.tabs).find(({ tab }) => tab.tabProperties.tabId === input.tabId)
   if (!located || input.segmentId || !Number.isInteger(input.startIndex) || !Number.isInteger(input.endIndex)) {
-    throw new InputError('Vùng chọn ngoài phạm vi đánh dấu.')
+    throw new InputError('Vùng chọn ngoài phạm vi đánh dấu.', "This selection is outside the supported marking area.")
   }
   const block = blocksFor(located.tab).find(candidate =>
     candidate.start <= input.startIndex && candidate.end >= input.endIndex &&
     input.startIndex < candidate.end)
-  if (!block?.selectable) throw new InputError('Hãy chọn chữ trong cùng đoạn, mục danh sách hoặc ô đơn giản.')
+  if (!block?.selectable) throw new InputError('Hãy chọn chữ trong cùng đoạn, mục danh sách hoặc ô đơn giản.', "Select text within one paragraph, list item or simple cell.")
   const raw = block.runs.map(run => run.text).join('')
   const textEnd = block.end - (raw.endsWith('\n') ? 1 : 0)
   const range = { ...input, endIndex: Math.min(input.endIndex, textEnd) }
@@ -121,14 +137,14 @@ export function inspectRange(doc: Snapshot, input: Range) {
   const end = range.endIndex - block.start
   const boundaries = new Set([raw.length, ...Array.from(graphemes.segment(raw), part => part.index)])
   if (start >= end || !boundaries.has(start) || !boundaries.has(end)) {
-    throw new InputError('Vùng chọn rỗng hoặc cắt giữa một ký tự.')
+    throw new InputError('Vùng chọn rỗng hoặc cắt giữa một ký tự.', "The selection is empty or splits a character.")
   }
   const runs = block.runs.filter(run => run.start < range.endIndex && run.end > range.startIndex)
   const style = runs[0].style
   if (runs.some(run =>
     Object.keys(run.style).some(field => !styleFields.includes(field)) ||
     (run.style.link && Object.keys(run.style.link).some(key => key !== 'url')))) {
-    throw new InputError('Vùng chọn có kiểu chữ hoặc liên kết chưa được hỗ trợ.')
+    throw new InputError('Vùng chọn có kiểu chữ hoặc liên kết chưa được hỗ trợ.', "The selection includes an unsupported style or link.")
   }
   return {
     range, text: raw.slice(start, end), style, block, tabPath: located.path,
@@ -142,20 +158,20 @@ function contextAt(text: string, start: number, end: number): Context {
 }
 
 export function createConfiguration(doc: Snapshot, inputs: Selection[], newId: () => string) {
-  if (!inputs.length || inputs.length > 80) throw new InputError('Hãy chọn từ 1 đến 80 vị trí.')
-  const recognized = inputs.map(({ field, range }) => {
+  if (!inputs.length || inputs.length > 80) throw new InputError('Hãy chọn từ 1 đến 80 vị trí.', "Choose between 1 and 80 occurrences.")
+  const recognized = inputs.map(({ field, fieldId, range }) => {
     if (typeof field !== 'string' || !field.trim() || field.length > 80) {
-      throw new InputError('Tên trường phải có từ 1 đến 80 ký tự.')
+      throw new InputError('Tên trường phải có từ 1 đến 80 ký tự.', "Use 1 to 80 characters for each field name.")
     }
-    return { field: field.trim(), ...inspectRange(doc, range) }
+    return { field: field.trim(), fieldId, ...inspectRange(doc, range) }
   }).sort((a, b) => a.range.startIndex - b.range.startIndex)
   if (new Set(recognized.map(item => item.range.tabId)).size !== 1 ||
       recognized.some((item, index) => index > 0 &&
         item.range.startIndex < recognized[index - 1].range.endIndex)) {
-    throw new InputError('Các vị trí phải thuộc cùng tab và không được chồng lấn.')
+    throw new InputError('Các vị trí phải thuộc cùng tab và không được chồng lấn.', "Occurrences must be in one tab without overlaps.")
   }
-  const occurrences = recognized.map(({ field, tabPath, text, context }) => ({
-    id: newId(), field, tabPath, text, context,
+  const occurrences = recognized.map(({ field, fieldId, tabPath, text, context }) => ({
+    id: newId(), field, ...(fieldId ? { fieldId } : {}), tabPath, text, context,
   }))
   const requests = recognized.map(({ range }, index) => createAnchor(occurrences[index].id, range))
   return { occurrences, requests }
@@ -166,20 +182,24 @@ function createAnchor(id: string, range: Range): Request {
 }
 
 export function resolve(doc: Snapshot, occurrence: Occurrence) {
+  if (occurrence.needsMark) throw new InputError('Cần đánh dấu lại trường “' + occurrence.field + '” đã xuất trống.',
+    'Mark “' + occurrence.field + '” again because it was exported blank.')
   const name = 'lenep_' + occurrence.id
   const matches = allTabs(doc.tabs).flatMap(({ tab, path }) =>
     (tab.documentTab.namedRanges?.[name]?.namedRanges ?? []).map(anchor => ({ tab, path, anchor })))
   const match = matches[0]
   if (matches.length !== 1 || match.path !== occurrence.tabPath || match.anchor.ranges.length !== 1) {
-    throw new InputError('Cần đánh dấu lại trường “' + occurrence.field + '” vì neo bị thiếu hoặc mơ hồ.')
+    throw new InputError('Cần đánh dấu lại trường “' + occurrence.field + '” vì neo bị thiếu hoặc mơ hồ.',
+      'Mark “' + occurrence.field + '” again because its range is missing or ambiguous.')
   }
   const tabId = match.tab.tabProperties.tabId
   const found = match.anchor.ranges[0]
-  if (found.tabId && found.tabId !== tabId) throw new InputError('Neo nằm ở tab khác.')
+  if (found.tabId && found.tabId !== tabId) throw new InputError('Neo nằm ở tab khác.', "The named range is in a different tab.")
   const inspected = inspectRange(doc, { ...found, tabId })
   if (inspected.range.endIndex !== found.endIndex || inspected.text !== occurrence.text ||
       ordered(inspected.context) !== ordered(occurrence.context)) {
-    throw new InputError('Nội dung, biên hoặc ngữ cảnh của neo trường “' + occurrence.field + '” đã đổi.')
+    throw new InputError('Nội dung, biên hoặc ngữ cảnh của neo trường “' + occurrence.field + '” đã đổi.',
+      'Text, boundaries or nearby context changed for “' + occurrence.field + '”.')
   }
   return { ...inspected, namedRangeId: match.anchor.namedRangeId }
 }
@@ -187,15 +207,15 @@ export function resolve(doc: Snapshot, occurrence: Occurrence) {
 export function replacementPlan(doc: Snapshot, occurrences: Occurrence[], values: Map<string, string>) {
   const entries = occurrences.map(occurrence => {
     const found = resolve(doc, occurrence)
-    const after = values.get(occurrence.field) ?? occurrence.text
-    if (!after || after.length > 2000 || /[\p{Cc}\p{Cs}\uE000-\uF8FF\u2028\u2029]/u.test(after)) {
-      throw new InputError('Giá trị thử phải có từ 1 đến 2.000 ký tự trên một dòng.')
+    const after = values.get(occurrence.fieldId ?? occurrence.field) ?? occurrence.text
+    if (after.length > 2000 || /[\p{Cc}\p{Cs}\uE000-\uF8FF\u2028\u2029]/u.test(after)) {
+      throw new InputError('Giá trị phải trên một dòng và có tối đa 2.000 ký tự.', "Use a single line with at most 2,000 characters.")
     }
     return { occurrence, ...found, after }
   }).sort((a, b) => a.range.startIndex - b.range.startIndex)
   if (entries.some((entry, index) => index > 0 &&
       entry.range.startIndex < entries[index - 1].range.endIndex)) {
-    throw new InputError('Các neo hiện đang chồng lấn.')
+    throw new InputError('Các neo hiện đang chồng lấn.', "Named ranges currently overlap.")
   }
   const changes = entries.filter(entry => entry.after !== entry.text)
   const requests: Request[] = changes.map(({ range, namedRangeId }) => ({
@@ -204,7 +224,9 @@ export function replacementPlan(doc: Snapshot, occurrences: Occurrence[], values
   for (const { range, after, style, block } of changes.toReversed()) {
     const { startIndex, tabId } = range
     const endIndex = startIndex + after.length
-    requests.push({ deleteContentRange: { range } }, {
+    requests.push({ deleteContentRange: { range } })
+    if (!after) continue
+    requests.push({
       insertText: { location: { tabId, index: startIndex }, text: after },
     }, {
       updateTextStyle: {
@@ -238,13 +260,14 @@ export function replacementPlan(doc: Snapshot, occurrences: Occurrence[], values
       const from = range.startIndex - start + blockDelta
       const to = from + after.length
       if (!boundaries.has(from) || !boundaries.has(to)) {
-        throw new InputError('Giá trị mới làm mất ranh giới ký tự của trường “' + occurrence.field + '”.')
+        throw new InputError('Giá trị mới làm mất ranh giới ký tự của trường “' + occurrence.field + '”.',
+          'The new value would split a character at the boundary of “' + occurrence.field + '”.')
       }
       const startIndex = range.startIndex + documentDelta + blockDelta
       const updated = { ...range, startIndex, endIndex: startIndex + after.length }
       expected.set(occurrence.id, updated)
-      if (text !== after) requests.push(createAnchor(occurrence.id, updated))
-      next.push({ ...occurrence, text: after, context: contextAt(paragraph, from, to) })
+      if (text !== after && after) requests.push(createAnchor(occurrence.id, updated))
+      next.push({ ...occurrence, text: after, context: contextAt(paragraph, from, to), ...(!after ? { needsMark: true } : {}) })
       blockDelta += after.length - text.length
     }
     documentDelta += blockDelta
@@ -252,7 +275,11 @@ export function replacementPlan(doc: Snapshot, occurrences: Occurrence[], values
   const rows = entries.map(({ occurrence, text, after, mixedStyle }) => ({
     name: occurrence.id, field: occurrence.field, before: text, after, mixedStyle,
   }))
-  return { requests, rows, next, expected }
+  return {
+    requests, rows, next, expected,
+    oldRanges: entries.map(entry => entry.range),
+    styles: new Map(changes.filter(entry => !!entry.after).map(entry => [entry.occurrence.id, entry.style])),
+  }
 }
 
 export function ordered(value: unknown): string {

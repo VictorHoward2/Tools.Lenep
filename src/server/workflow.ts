@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { createConfiguration, InputError, replacementPlan, resolve } from '../core/docs.ts'
-import type { Occurrence, Selection, Snapshot } from '../core/docs.ts'
+import { allTabs, createConfiguration, InputError, ordered, replacementPlan, resolve } from '../core/docs.ts'
+import type { Occurrence, Range, Selection, Snapshot } from '../core/docs.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
-import { fingerprint } from './integrity.ts'
+import { fingerprint, frameFingerprint } from './integrity.ts'
 
 export function revision(doc: Snapshot) {
-  if (!doc.revisionId) throw new InputError('Tài khoản hiện tại không có revision để ghi tài liệu.')
+  if (!doc.revisionId) throw new InputError('Tài khoản hiện tại không có revision để ghi tài liệu.', "The current account has no editable revision for this document.")
   return doc.revisionId
 }
 
-export async function mark(gateway: Google, doc: Snapshot, selections: Selection[]) {
+export async function mark(gateway: Google, doc: Snapshot, selections: Selection[], previous: Occurrence[] = []) {
   const { requests, occurrences } = createConfiguration(doc, selections, randomUUID)
-  await gateway.batch(doc.documentId, revision(doc), requests)
+  const old = new Set(previous.map(item => 'lenep_' + item.id))
+  const remove = allTabs(doc.tabs).flatMap(({tab}) => Object.keys(tab.documentTab.namedRanges ?? {})
+    .filter(name => old.has(name))
+    .map(name => ({ deleteNamedRange: { name, tabsCriteria: { tabIds: [tab.tabProperties.tabId] } } })))
+  await gateway.batch(doc.documentId, revision(doc), [...remove, ...requests])
   const marked = await gateway.get(doc.documentId)
   occurrences.forEach(occurrence => resolve(marked, occurrence))
   return { marked, occurrences }
@@ -25,9 +29,49 @@ export function buildPreview(doc: Snapshot, occurrences: Occurrence[], values: M
 
 export type Preview = ReturnType<typeof buildPreview>
 
-function assertSource(current: Snapshot, preview: Preview) {
+export function assertSource(current: Snapshot, preview: { source: Pick<Snapshot, 'revisionId'>; fingerprint: string }) {
   if (current.revisionId !== preview.source.revisionId || fingerprint(current) !== preview.fingerprint) {
-    throw new InputError('Tài liệu nguồn đã thay đổi. Hãy mở lại và tạo bản xem trước mới.')
+    throw new InputError('Tài liệu nguồn đã thay đổi. Hãy mở lại và tạo bản xem trước mới.', "The source changed. Reopen it and create a new preview.")
+  }
+}
+
+export type WriteProof = {
+  before: string
+  frame: string
+  expected: Array<[string, Range]>
+  styles: Array<[string, Record<string, unknown>]>
+  next: Occurrence[]
+}
+
+export function prepareWrite(target: Snapshot, occurrences: Occurrence[], values: Map<string, string>) {
+  const plan = replacementPlan(target, occurrences, values)
+  const proof: WriteProof = {
+    before: fingerprint(target), frame: frameFingerprint(target, plan.oldRanges),
+    expected: [...plan.expected], styles: [...plan.styles], next: plan.next,
+  }
+  return { ...plan, proof }
+}
+
+export function verifyWrite(result: Snapshot, proof: WriteProof) {
+  const expected = new Map(proof.expected)
+  const styles = new Map(proof.styles)
+  for (const occurrence of proof.next) {
+    if (occurrence.needsMark) {
+      const name = 'lenep_' + occurrence.id
+      if (allTabs(result.tabs).some(({ tab }) => !!tab.documentTab.namedRanges?.[name]?.namedRanges.length)) {
+        throw new InputError('Neo của trường xuất trống vẫn còn tồn tại.', "A named range remains where a blank value was approved.")
+      }
+      continue
+    }
+    const { range, style, mixedStyle } = resolve(result, occurrence)
+    const target = expected.get(occurrence.id)!
+    if (range.tabId !== target.tabId || range.startIndex !== target.startIndex || range.endIndex !== target.endIndex ||
+        (styles.has(occurrence.id) && (mixedStyle || ordered(style) !== ordered(styles.get(occurrence.id))))) {
+      throw new InputError('Vị trí hoặc kiểu chữ sau cập nhật khác bản đã duyệt.', "The written position or formatting differs from the approved preview.")
+    }
+  }
+  if (frameFingerprint(result, [...expected.values()]) !== proof.frame) {
+    throw new InputError('Phần khung sau khi ghi khác bản đã duyệt. Cần đối soát kết quả.', "Content outside the approved ranges changed. The result requires verification.")
   }
 }
 
@@ -35,17 +79,20 @@ export async function savePreview(gateway: Google, preview: Preview, options: {
   mode: 'copy' | 'existing'; key: string; title: string; folder?: string
   onCopy?: (id: string) => void; onCopyIntent?: () => void; onWriteIntent?: (id: string) => void
 }) {
+  if (options.mode === 'existing' && preview.next.some(item => item.needsMark)) {
+    throw new InputError('Xuất giá trị trống làm mất neo. Hãy chọn giữ nội dung hoặc lưu bản sao mới.', "A blank value would remove the named range. Keep the value or save a copy.")
+  }
   const sourceId = preview.source.documentId
   const current = await gateway.get(sourceId)
   assertSource(current, preview)
   let target = current
   if (options.mode === 'copy') {
     const file = await gateway.file(sourceId)
-    if (file.capabilities?.canCopy !== true) throw new InputError('Tài khoản không thể sao chép tệp nguồn.')
+    if (file.capabilities?.canCopy !== true) throw new InputError('Tài khoản không thể sao chép tệp nguồn.', "The connected account cannot copy the source file.")
     if (options.folder) {
       const folder = await gateway.file(options.folder)
       if (folder.mimeType !== 'application/vnd.google-apps.folder' || folder.capabilities?.canAddChildren !== true) {
-        throw new InputError('Tài khoản không thể tạo tệp trong thư mục đích.')
+        throw new InputError('Tài khoản không thể tạo tệp trong thư mục đích.', "The connected account cannot create files in the destination folder.")
       }
     }
     assertSource(await gateway.get(sourceId), preview)
@@ -57,7 +104,7 @@ export async function savePreview(gateway: Google, preview: Preview, options: {
       if (!(error instanceof GoogleError) || error.status < 500) throw error
       const search = await gateway.findCopies(options.key)
       if (search.incomplete || search.files.length !== 1) {
-        throw new InputError('Đang xác minh kết quả tạo bản sao. Không gửi lại yêu cầu lưu.')
+        throw new InputError('Đang xác minh kết quả tạo bản sao. Không gửi lại yêu cầu lưu.', "The copy is being verified. Do not resubmit the operation.")
       }
       targetId = search.files[0].id
     }
@@ -65,22 +112,16 @@ export async function savePreview(gateway: Google, preview: Preview, options: {
     target = await gateway.get(targetId)
     assertSource(await gateway.get(sourceId), preview)
     if (fingerprint(target) !== preview.fingerprint) {
-      throw new InputError('Bản sao khác bản đã xem trước. LENEP giữ bản sao để bạn kiểm tra.')
+      throw new InputError('Bản sao khác bản đã xem trước. LENEP giữ bản sao để bạn kiểm tra.', "The copy differs from the preview. LENEP kept it for review.")
     }
   }
 
-  const plan = replacementPlan(target, preview.occurrences, preview.values)
+  const plan = prepareWrite(target, preview.occurrences, preview.values)
   if (plan.requests.length) {
     options.onWriteIntent?.(target.documentId)
     await gateway.batch(target.documentId, revision(target), plan.requests)
   }
   const result = await gateway.get(target.documentId)
-  for (const occurrence of plan.next) {
-    const { range } = resolve(result, occurrence)
-    const expected = plan.expected.get(occurrence.id)!
-    if (range.startIndex !== expected.startIndex || range.endIndex !== expected.endIndex) {
-      throw new InputError('Neo sau cập nhật lệch khỏi vị trí đã duyệt.')
-    }
-  }
+  verifyWrite(result, plan.proof)
   return { result, occurrences: plan.next, copyFingerprint: fingerprint(target) }
 }

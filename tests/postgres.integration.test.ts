@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { createConfiguration } from '../src/core/docs.ts'
+import type { Snapshot } from '../src/core/docs.ts'
+import { compileFields, defaultField, ruleVersion } from '../src/core/fields.ts'
+import { database, migrate, row } from '../src/server/db.ts'
+import type { Database } from '../src/server/db.ts'
+import { GoogleError } from '../src/server/google.ts'
+import type { Google } from '../src/server/google.ts'
+import { fingerprint } from '../src/server/integrity.ts'
+import { claim, enqueue, getJob, processJob, publicStatus, resolveManually } from '../src/server/save-queue.ts'
+import type { Pin } from '../src/server/save-queue.ts'
+import { driveAccess, upsertDrive } from '../src/server/auth.ts'
+
+const url = process.env.LENEP_TEST_DATABASE_URL
+const mime = 'application/vnd.google-apps.document'
+
+function mockSnapshot(id: string, value: string, occurrence?: string, appendix = 'Phụ lục nguyên vẹn\n'): Snapshot {
+  const r = (content: string) => ({ content: [{ startIndex: 1, endIndex: content.length + 1,
+    paragraph: { elements: [{ startIndex: 1, endIndex: content.length + 1, textRun: { content } }] } }] })
+  return {
+    documentId:id, revisionId: id + ':' + value + ':' + appendix, title:'Fixture',
+    tabs: [{
+      tabProperties: {tabId:'body', title:'Hợp đồng'},
+      documentTab: {
+        body: r(value + ' | 125\n'),
+        ...(occurrence ? { namedRanges: {
+          ['lenep_' + occurrence]: { namedRanges: [{namedRangeId:'google-anchor', ranges:[{tabId:'body', startIndex:1, endIndex:1+value.length}]}] },
+        } } : {}),
+      },
+    }, { tabProperties:{tabId:'appendix',title:'Phụ lục'}, documentTab:{body:r(appendix)} }],
+  }
+}
+
+async function seed(db: Database) {
+  const user = randomUUID(), series = randomUUID(), source = 'source_' + randomUUID()
+  const field = defaultField(randomUUID(), 'Số hợp đồng', 'number_field')
+  const fields = compileFields([{ ...field, type:'int', source: {kind:'increment'} }])
+  const config = createConfiguration(mockSnapshot(source, '125'), [
+    {field:field.name, fieldId:field.id, range:{tabId:'body',startIndex:1,endIndex:4}},
+  ], randomUUID)
+  const occurrence = config.occurrences[0].id
+  const snapshot = mockSnapshot(source, '125', occurrence)
+  await db.query('INSERT INTO app_users(id,email) VALUES ($1,$2)', [user, user + '@example.invalid'])
+  await db.query('INSERT INTO documents(user_id,file_id,google_sub,series_id,title) VALUES ($1,$2,$3,$4,$5)',
+    [user, source, 'google-sub', series, 'Fixture'])
+  const version = randomUUID()
+  await db.query('INSERT INTO template_versions(id,user_id,file_id,fields,occurrences,rule_version) VALUES ($1,$2,$3,$4,$5,$6)',
+    [version, user, source, JSON.stringify(fields), JSON.stringify(config.occurrences), ruleVersion])
+  await db.query('UPDATE documents SET active_version=$3 WHERE user_id=$1 AND file_id=$2', [user,source, version])
+  async function run(previous = '125', value = '126') {
+    const draft = randomUUID(), id = randomUUID()
+    await db.query('INSERT INTO update_drafts(id,user_id,file_id,time_zone,today,template_version) VALUES ($1,$2,$3,$4,$5,$6)',
+      [draft, user, source, 'Asia/Bangkok', '2026-11-29', version])
+    const payload: Pin = { source:{revisionId:snapshot.revisionId,title:'Fixture'}, fingerprint:fingerprint(snapshot), ruleVersion,
+      today:'2026-11-29', fields, occurrences:config.occurrences, values:[[field.id,value]], inputs:[], outputs:[],
+      candidates:[[field.id,{previous,value}]] }
+    await db.query('INSERT INTO update_runs(id,draft_id,user_id,file_id,google_sub,series_id,template_version,payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [id,draft,user,source,'google-sub',series,version,JSON.stringify(payload)])
+    return id
+  }
+  return { user, source, snapshot, run, occurrence }
+}
+
+function fakeDrive(fixture: Awaited<ReturnType<typeof seed>>, effects: {
+  loseCopy?: boolean; loseWrite?: boolean; changeAppendix?: boolean; lists?: Array<'incomplete' | 'empty' | 'known'>
+}) {
+  let source = fixture.snapshot, copy: Snapshot | undefined, marker = '', copies = 0, writes = 0
+  const fileId = 'copy_' + randomUUID()
+  const metadata = () => ({ id:fileId, name:'Copy', mimeType:mime, capabilities:{canTrash:true}, appProperties:{lenepOperation: marker} })
+  return {
+    counts: () => ({ copies, writes }),
+    gateway: {
+      get: async (id: string) => id === fixture.source ? source : copy!,
+      file: async (id: string) => id === fixture.source ? { id, capabilities:{canCopy:true} } : metadata(),
+      copy: async (_id: string, _name: string, copyMarker: string) => {
+        copies++
+        marker = copyMarker
+        copy = mockSnapshot(fileId, '125', fixture.occurrence)
+        if (effects.changeAppendix) source = mockSnapshot(fixture.source, '125', fixture.occurrence, 'Phụ lục đã bị sửa\n')
+        if (effects.loseCopy) throw new GoogleError(503, 'connection_uncertain')
+        return metadata()
+      },
+      findCopies: async () => {
+        const mode = effects.lists?.shift() ?? 'known'
+        return { incomplete:mode==='incomplete', files:mode === 'known' && copy ? [metadata()] : [] }
+      },
+      batch: async (target: string) => {
+        writes++
+        copy = mockSnapshot(target, '126', fixture.occurrence)
+        if (effects.loseWrite) throw new GoogleError(503, 'connection_uncertain')
+        return {}
+      },
+    } as unknown as Google,
+  }
+}
+
+async function ready(db: Database, id: string) {
+  await db.query("UPDATE save_operations SET next_at=now()-interval '1 second',lease_until=NULL WHERE id=$1", [id])
+  const task = await claim(db)
+  assert.equal(task?.id, id)
+  return task!
+}
+
+async function withDb(run: (db: Database) => Promise<void>) {
+  const db = database(url!)
+  try { await migrate(db); await run(db) }
+  finally { await db.end() }
+}
+
+test('PostgreSQL: idempotency và hai phiên tranh cùng 126', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const runId = await fixture.run(), nextRun = await fixture.run()
+  const key = randomUUID()
+  const intent = {runId, mode:'copy' as const,title:'Copy'}
+  const jobs = await Promise.allSettled([
+    enqueue(db, fixture.user, key, intent), enqueue(db, fixture.user, randomUUID(), { ...intent, runId: nextRun }),
+  ])
+  assert.equal(jobs.filter(job => job.status === 'fulfilled').length, 1)
+  assert.match(String(jobs.find(job => job.status === 'rejected')?.reason), /Số dự kiến/)
+  const winner = jobs.find(job => job.status === 'fulfilled')!.value
+  const again = await enqueue(db, fixture.user, winner.operation_key, winner.intent)
+  assert.equal(again.id, winner.id)
+  await assert.rejects(enqueue(db, fixture.user, winner.operation_key, { ...winner.intent, title:'Different' }), /ý định/)
+  const active = await row<{count:string}>(db,'SELECT count(*) FROM number_reservations WHERE user_id=$1 AND number=126', [fixture.user])
+  assert.equal(active?.count,'1')
+  await db.query("UPDATE save_operations SET next_at=now()+interval '1 year' WHERE id=$1", [winner.id])
+}))
+
+test('PostgreSQL: mất phản hồi copy và Docs; worker mới đối soát và chốt 126 đúng một lần', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const job = await enqueue(db, fixture.user, randomUUID(), {runId:await fixture.run(),mode:'copy',title:'Copy'})
+  const remote = fakeDrive(fixture, { loseCopy:true, loseWrite:true, lists:['incomplete','empty','known'] })
+  const resolve = async () => remote.gateway
+  await processJob(db, await ready(db,job.id), resolve)
+  const restarted = database(url!)
+  try {
+    for (let check=0; check<2; check++) {
+      const claimed = await ready(restarted,job.id)
+      const status = await publicStatus(restarted, claimed)
+      assert.equal(status.state,'copy_sent')
+      assert.equal(status.numbers[0].state,'reserved')
+      await processJob(restarted, claimed, resolve)
+      const next = await row<{seconds:number}>(restarted,
+        'SELECT extract(epoch FROM next_at-updated_at)::integer AS seconds FROM save_operations WHERE id=$1', [job.id])
+      assert.equal(next?.seconds, 2 ** (check + 2))
+    }
+    await processJob(restarted, await ready(restarted,job.id), resolve)
+    assert.equal((await getJob(restarted,fixture.user,job.id))?.phase,'write_sent')
+    await processJob(restarted, await ready(restarted,job.id), resolve)
+    const done = (await getJob(restarted,fixture.user,job.id))!
+    assert.equal(done.phase,'done')
+    assert.deepEqual(remote.counts(),{copies:1,writes:1})
+    assert.equal((await publicStatus(restarted,done)).numbers[0].state,'committed')
+  } finally { await restarted.end() }
+}))
+
+test('PostgreSQL: Phụ lục đổi lúc copy, giữ bản sao; void 126 và dành 127', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const job = await enqueue(db, fixture.user, randomUUID(), {runId:await fixture.run(),mode:'copy',title:'Copy'})
+  const remote = fakeDrive(fixture, { changeAppendix:true })
+  await processJob(db,await ready(db,job.id),async () => remote.gateway)
+  const conflict = (await getJob(db,fixture.user,job.id))!
+  assert.equal(conflict.phase,'verify_manual')
+  assert.equal(conflict.outcome,'copy_conflict_kept')
+  assert(conflict.target_id)
+  assert.deepEqual(remote.counts(),{copies:1,writes:0})
+  const cancelled = await resolveManually(db,fixture.user,job.id,'void')
+  assert.equal((await publicStatus(db,cancelled)).numbers[0].state,'void')
+  const rebased = await enqueue(db,fixture.user,randomUUID(),{runId:await fixture.run('126','127'),mode:'copy',title:'Copy'})
+  assert.equal((await publicStatus(db,rebased)).numbers[0].number,'127')
+  await db.query("UPDATE save_operations SET next_at=now()+interval '1 year' WHERE id=$1", [rebased.id])
+}))
+
+test('PostgreSQL: hết hạn lease không giải phóng số; worker cũ không gửi copy', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const job = await enqueue(db,fixture.user,randomUUID(),{runId:await fixture.run(),mode:'copy',title:'Copy'})
+  const formerly = await ready(db,job.id)
+  const current = await ready(db,job.id)
+  assert.notEqual(formerly.lease_version,current.lease_version)
+  const remote = fakeDrive(fixture,{})
+  await processJob(db,formerly,async () => remote.gateway)
+  assert.deepEqual(remote.counts(),{copies:0,writes:0})
+  assert.equal((await publicStatus(db,current)).numbers[0].state,'reserved')
+  await processJob(db,current,async () => remote.gateway)
+  assert.equal((await getJob(db,fixture.user,job.id))?.phase,'done')
+}))
+
+test('PostgreSQL: hết lượt tìm sẽ chờ thủ công và khi tiếp tục không sao chép lại', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const job = await enqueue(db,fixture.user,randomUUID(),{runId:await fixture.run(),mode:'copy',title:'Copy'})
+  const remote = fakeDrive(fixture,{loseCopy:true,lists:Array.from({length:6}, ()=>'empty' as const)})
+  for (let i=0;i<7;i++) await processJob(db,await ready(db,job.id),async () => remote.gateway)
+  const manual = (await getJob(db,fixture.user,job.id))!
+  assert.equal(manual.phase,'verify_manual')
+  assert.equal(manual.resume_phase,'copy_sent')
+  assert.equal((await publicStatus(db,manual)).numbers[0].state,'reserved')
+  const resumed = await resolveManually(db,fixture.user,job.id,'resume')
+  assert.equal(resumed.phase,'copy_sent')
+  await processJob(db,await ready(db,job.id),async () => remote.gateway)
+  assert.deepEqual(remote.counts(),{copies:1,writes:1})
+  assert.equal((await getJob(db,fixture.user,job.id))?.phase,'done')
+}))
+
+test('PostgreSQL: không đoán đích nếu tìm được nhiều bản sao', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const job = await enqueue(db,fixture.user,randomUUID(),{runId:await fixture.run(),mode:'copy',title:'Copy'})
+  const remote = fakeDrive(fixture,{loseCopy:true})
+  const first = await ready(db,job.id)
+  await processJob(db, first, async () => remote.gateway)
+  remote.gateway.findCopies = async () => ({
+    incomplete:false, files:[{id:'copy-left',name:'Copy'}, {id:'copy-right',name:'Copy'}],
+  })
+  await processJob(db, await ready(db,job.id), async () => remote.gateway)
+  const status = await publicStatus(db, (await getJob(db,fixture.user,job.id))!)
+  assert.equal(status.state,'verify_manual')
+  assert.deepEqual(status.alternatives,['copy-left','copy-right'])
+  assert.deepEqual(remote.counts(),{copies:1,writes:0})
+}))
+
+test('PostgreSQL: token mã hóa, làm mới giữ refresh token cũ, thu hồi yêu cầu kết nối lại',
+  { skip: !url || !process.env.TOKEN_ENCRYPTION_KEY }, async () => withDb(async db => {
+    const user = randomUUID()
+    const subject = randomUUID()
+    await db.query('INSERT INTO app_users(id) VALUES ($1)',[user])
+    const original = 'test-refresh-token-' + randomUUID()
+    await upsertDrive(db,user,{sub:subject},{access_token:'initial-access-value',refresh_token:original,expires_in:0})
+    const stored = await row<{secret:string}>(db,'SELECT secret FROM drive_connections WHERE user_id=$1',[user])
+    assert(stored?.secret)
+    assert(!stored.secret.includes(original))
+    assert(!stored.secret.includes('initial-access-value'))
+    let requests = 0
+    const refresh = async (parameters: Record<string, string>) => {
+      assert.equal(parameters.refresh_token,original)
+      requests++
+      return {access_token:'renewed-' + requests,expires_in:0}
+    }
+    assert.equal((await driveAccess(db,user,subject,refresh)).access,'renewed-1')
+    assert.equal((await driveAccess(db,user,subject,refresh)).access,'renewed-2')
+    await assert.rejects(driveAccess(db,user,'different-account',refresh),/kết nối lại/)
+    await assert.rejects(driveAccess(db,user,subject,async () => { throw new GoogleError(400,'invalid_grant') }),/kết nối lại/)
+    assert.equal((await row<{revoked:boolean}>(db,'SELECT revoked FROM drive_connections WHERE user_id=$1',[user]))?.revoked,true)
+    await assert.rejects(driveAccess(db,user,subject,refresh),/kết nối lại/)
+    assert.equal(requests,2)
+  }))

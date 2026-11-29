@@ -1,25 +1,38 @@
 {
   "name": "lenep",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:api": "node --env-file-if-exists=.env --watch src/server/main.ts",
     "dev:web": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.ts",
-    "verify:google": "node --env-file-if-exists=.env scripts/verify-google.ts"
+    "verify:google": "node --env-file-if-exists=.env scripts/verify-google.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "test:db": "node --test tests/postgres.integration.test.ts",
+    "verify:v1": "node --env-file-if-exists=.env scripts/verify-v1.ts",
+    "start": "node --env-file-if-exists=.env src/server/main.ts --serve-web"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "decimal.js": "^10.6.0",
     "fastify": "^5.6.0",
+    "google-auth-library": "^11.3.4",
     "lucide-react": "^0.550.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "typescript": "^5.9.0",

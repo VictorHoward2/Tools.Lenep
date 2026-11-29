@@ -1,28 +1,58 @@
 # LENEP
 
-Bản kiểm chứng cục bộ của mốc 2 cho quy trình đánh dấu và cập nhật Google Docs. Xem [kế hoạch](KE_HOACH_PHAT_TRIEN.md) và [báo cáo mốc 2](BAO_CAO_MOC_2.md).
+LENEP lưu cấu hình đánh dấu trên Google Docs. Người dùng nhập giá trị, duyệt kết quả tại từng vị trí rồi ghi trực tiếp hoặc tạo bản sao. Xem [kế hoạch](KE_HOACH_PHAT_TRIEN.md), [báo cáo nghiệm thu](BAO_CAO_NGHIEM_THU.md) và [hướng dẫn tự xác nhận](HUONG_DAN_NGHIEM_THU.md).
 
-## Chạy cục bộ
+## Cấu hình và chạy
 
-Yêu cầu Node.js 24 trở lên.
+Yêu cầu Node.js 24 trở lên và PostgreSQL. Tạo cơ sở dữ liệu trống tên lenep hoặc dùng cơ sở dữ liệu LENEP sẵn có.
 
-```bash
+~~~bash
 npm ci
+cp .env.example .env
+openssl rand -base64 32
+~~~
+
+Điền **DATABASE_URL** và đặt chuỗi ngẫu nhiên vừa tạo vào **TOKEN_ENCRYPTION_KEY** trong tệp môi trường. Khóa phải là 32 byte mã hóa Base64 hoặc Base64URL. Dùng cùng khóa qua các lần khởi động. Sao lưu và quản lý khóa riêng với cơ sở dữ liệu để duy trì khả năng giải mã kết nối Google.
+
+1. Trong Google Cloud, bật Docs API, Drive API và Picker API. Tạo OAuth client loại Web application. Với cấu hình dev, thêm JavaScript origin **http://localhost:5173** và redirect **http://localhost:8000/auth/google/callback**. Nếu ứng dụng OAuth đang ở Testing, thêm các tài khoản dùng thử.
+2. Điền **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET**, số dự án **GOOGLE_PROJECT_NUMBER** và khóa **GOOGLE_PICKER_KEY**. Giới hạn Picker API key theo API và origin. LENEP xin quyền Drive theo tệp bằng Picker. Google sign-in dùng một luồng riêng. [Thiết lập Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [OAuth web server](https://developers.google.com/identity/protocols/oauth2/web-server)
+3. Điền **SMTP_URL** và **SMTP_FROM** để gửi thư đặt lại mật khẩu. Liên kết khôi phục có hiệu lực 30 phút và dùng một lần.
+4. Chạy bản phát triển.
+
+~~~bash
+npm run db:migrate
 npm run dev
-```
+~~~
 
-Mở [LENEP cục bộ](http://localhost:5173). Giao diện chạy cổng 5173, API chạy cổng 8000. Thiết lập OAuth bằng cách sao chép `.env.example` thành `.env` rồi điền giá trị ở máy cục bộ.
+Mở [LENEP cục bộ](http://localhost:5173). API và worker chạy ở cổng 8000. Lệnh migrate có thể chạy lại để áp dụng các migration mới.
 
-- Trong Google Cloud, bật Google Docs API, Drive API và Picker API. Cấu hình OAuth loại Web application với redirect khớp `GOOGLE_REDIRECT_URI`. Thiết lập origin cho Picker và giới hạn API key theo origin. Picker App ID dùng số dự án, đặt tại `GOOGLE_PROJECT_NUMBER`. [Cấu hình Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker)
-- Sau khi kết nối, dán URL hoặc chọn tệp trong Picker. Bôi đen chữ, nhập tên trường và thêm vị trí. Dùng lại cùng tên để một đầu vào điều khiển nhiều vị trí. Lưu cấu hình, nhập thay đổi, xem trước rồi lưu bản sao. Dùng kết quả làm nguồn để cập nhật lần thứ hai.
-- Với cấu hình thử đã chuẩn bị ở `_/thongso.md`, có thể chạy `LENEP_USE_TEST_CONFIG=1 npm run dev` và chọn **Dùng tài khoản thử**. Tùy chọn chỉ dành cho tiến trình cục bộ. Khi thử thao tác lưu, dùng dữ liệu giả và tệp được phép ghi.
+Để chạy bản build cùng origin, đặt **WEB_ORIGIN** và redirect OAuth theo địa chỉ thực. Với máy cục bộ có thể dùng **http://localhost:8000**. Khi vận hành qua mạng, đưa Fastify phía sau reverse proxy HTTPS.
+
+~~~bash
+npm run build
+NODE_ENV=production npm start
+~~~
 
 ## Kiểm thử
 
-```bash
+~~~bash
 npm test
 npm run build
-npm run verify:google
-```
+LENEP_TEST_DATABASE_URL='<URL-cơ-sở-dữ-liệu-kiểm-thử-riêng>' TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)" npm run test:db
+~~~
 
-`verify:google` dùng OAuth của tài khoản thử, tạo fixture và bản sao trên Drive rồi kiểm tra cả hai lần ghi qua API. Dùng `npm run verify:google -- --from-test-config` để đọc thông số thử hiện có trên máy. Thêm `--reuse-folder` để dùng lại thư mục kiểm chứng từ báo cáo lần trước. Mỗi lần chạy tạo một cặp tài liệu mới. Bằng chứng chứa liên kết riêng tư và các giá trị giả, lưu tại `.lenep/google-evidence.json`. Các tệp môi trường thật, thông số thử và dữ liệu cục bộ đều đã được loại khỏi Git qua `.gitignore`.
+Các kiểm tra PostgreSQL tự áp dụng migration lên cơ sở dữ liệu thử. Kiểm thử trực tiếp trên Google tạo mẫu và bản sao có dữ liệu giả. Với tài liệu thông số thử đã đặt sẵn ở **_/thongso.md**, chạy bản dev với **LENEP_USE_TEST_CONFIG=1** rồi chạy các lệnh sau ở terminal khác.
+
+~~~bash
+npm run verify:google -- --from-test-config --extended-structure
+npm run verify:v1 -- --from-test-config
+~~~
+
+Khi đã có thư mục fixture, thêm **--reuse-folder** cho **verify:google** để dùng lại. Với biến môi trường thay cho tệp thông số, đặt **GOOGLE_REFRESH_TOKEN** và **TEST_FOLDER_ID**. **verify:v1** dùng thư mục từ bằng chứng mốc 2 hoặc **LENEP_VERIFY_FOLDER_ID**. Bằng chứng và liên kết riêng tư được lưu trong **.lenep/**.
+
+## Quy tắc v1
+
+- Các phép tính sử dụng Decimal với 50 chữ số có nghĩa, làm tròn nửa ra xa 0. Biểu thức tối đa 512 ký tự, độ lồng 32 và trị tuyệt đối số mũ tối đa 250. Mã có số 0 đầu dùng kiểu văn bản. Với đầu vào số thập phân nên dùng dạng chuẩn **1500000.50** hoặc dấu theo đúng định dạng trường. Phép tính sử dụng giá trị số trước khi trình bày.
+- Giá trị tiền đọc thành chữ dùng cùng độ làm tròn với trường tiền đã chọn. VND dùng 0 chữ số lẻ và USD dùng 2. Định dạng từng trường và ngôn ngữ đọc số có thể khác ngôn ngữ giao diện.
+- LENEP giữ ngày đã chốt theo múi giờ của lần cập nhật. Xem trước nhiều lần trong cùng lần cập nhật giữ số dự kiến, trừ khi một phiên khác đã giữ số đó và cần tạo lại bản xem trước.
+- Phiên web, mẫu, nháp, kết quả và thao tác lưu nằm trong PostgreSQL. Token Google được mã hóa bằng AES-256-GCM và khóa môi trường. Các tệp thông số thử, môi trường thật và bằng chứng riêng tư nằm ngoài Git.

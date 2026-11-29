@@ -2,7 +2,7 @@
 
 LENEP giúp người dùng đánh dấu các vị trí cần điền trong Google Docs, định nghĩa quy tắc cho từng trường và dùng lại mẫu cho các lần cập nhật sau. Ca nghiệm thu xuyên suốt là hợp đồng nhiều tab, trong đó một vị trí `125` tăng thành `126`, vị trí `125` còn lại giữ nguyên, tên khách hàng đổi ở hai chỗ, ngày hết hạn và tiền bằng chữ được tính tự động, rồi người dùng mở được bản sao trên Google Docs.
 
-Đặc tả sản phẩm nằm trong [`_/yeucau.md`](_/yeucau.md). Đã chạy hai lượt cập nhật qua API Google Docs thật với fixture hợp đồng giả. Kết quả và phần còn chờ kiểm chứng trực tiếp nằm trong [báo cáo mốc 2](BAO_CAO_MOC_2.md).
+Đặc tả sản phẩm nằm trong [`_/yeucau.md`](_/yeucau.md). Mốc 3 đã có mã nguồn, migration và luồng kiểm chứng v1 với Google Docs thật. Xem [báo cáo nghiệm thu](BAO_CAO_NGHIEM_THU.md) và [hướng dẫn tự xác nhận](HUONG_DAN_NGHIEM_THU.md) để kiểm tra phần còn chờ trên trình duyệt.
 
 ## Mốc thực hiện
 

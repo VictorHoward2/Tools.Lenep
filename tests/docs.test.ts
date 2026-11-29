@@ -77,9 +77,12 @@ test('Dấu vân tay bỏ ID sao chép nhưng phát hiện thay đổi ở tab p
   copy.documentId = 'copy'
   copy.revisionId = 'different-revision'
   copy.tabs[0].tabProperties.tabId = 'copy-tab'
-  const anchor = copy.tabs[0].documentTab.namedRanges!.lenep_1.namedRanges[0]
-  anchor.namedRangeId = 'copy-anchor'
-  anchor.ranges[0].tabId = 'copy-tab'
+  for (const [name, anchors] of Object.entries(copy.tabs[0].documentTab.namedRanges!)) {
+    for (const anchor of anchors.namedRanges) {
+      anchor.namedRangeId = 'copy-' + name
+      anchor.ranges[0].tabId = 'copy-tab'
+    }
+  }
   assert.equal(fingerprint(copy), fingerprint(snapshot))
   copy.tabs[1] = tab('tab-2', 'Phụ lục', 'Điều khoản khác\n')
   assert.notEqual(fingerprint(copy), fingerprint(snapshot))

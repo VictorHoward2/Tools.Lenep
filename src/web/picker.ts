@@ -1,6 +1,6 @@
 type PickerResponse = { action: string; docs?: { id: string }[] }
 type PickerBuilder = {
-  addView(view: string): PickerBuilder
+  addView(view: string | PickerView): PickerBuilder
   setOAuthToken(token: string): PickerBuilder
   setDeveloperKey(key: string): PickerBuilder
   setAppId(id: string): PickerBuilder
@@ -8,9 +8,14 @@ type PickerBuilder = {
   setCallback(callback: (data: PickerResponse) => void): PickerBuilder
   build(): { setVisible(visible: boolean): void }
 }
+type PickerView = {
+  setIncludeFolders(value: boolean): PickerView
+  setSelectFolderEnabled(value: boolean): PickerView
+  setMimeTypes(mime: string): PickerView
+}
 type PickerWindow = Window & {
   gapi?: { load(name: string, callback: () => void): void }
-  google?: { picker: { PickerBuilder: new () => PickerBuilder; ViewId: { DOCUMENTS: string } } }
+  google?: { picker: { PickerBuilder: new () => PickerBuilder; DocsView: new () => PickerView; ViewId: { DOCUMENTS: string } } }
 }
 
 let loading: Promise<void> | undefined
@@ -27,11 +32,16 @@ function ready() {
   }).catch(error => { loading = undefined; throw error })
 }
 
-export async function pick(options: { accessToken: string; pickerKey: string; project: string }) {
-  await ready()
+export async function pick(options: { accessToken: string; pickerKey: string; project: string },
+  mode: 'document' | 'folder' = 'document', language: 'vi' | 'en' = 'vi') {
+  try { await ready() } catch {
+    throw new Error(language === 'en' ? 'Google Picker could not be loaded.' : 'Không tải được Google Picker.')
+  }
   const picker = (window as PickerWindow).google!.picker
   return new Promise<string | undefined>(resolve => {
-    new picker.PickerBuilder().addView(picker.ViewId.DOCUMENTS)
+    const view = mode === 'folder' ? new picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true)
+      .setMimeTypes('application/vnd.google-apps.folder') : picker.ViewId.DOCUMENTS
+    new picker.PickerBuilder().addView(view)
       .setOAuthToken(options.accessToken).setDeveloperKey(options.pickerKey)
       .setAppId(options.project).setOrigin(location.origin)
       .setCallback(data => {

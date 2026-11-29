@@ -68,7 +68,8 @@ h1 { font-size: clamp(2rem, 3.4vw, 2.7rem); line-height: 1.2; letter-spacing: -.
 .document-bar { display: flex; gap: 10px; flex-wrap: wrap; background: white; border: 1px solid var(--border); padding: 10px; border-radius: 11px; margin-bottom: 18px; }
 .document-bar form { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 225px; }
 .document-bar form > svg { margin-left: 5px; color: var(--violet); flex: none; }
-input, select { background: white; border: 1px solid #d9d7e4; border-radius: 8px; color: #29263e; padding: 9px 11px; width: 100%; min-width: 0; }
+input, select, textarea { font: inherit; background: white; border: 1px solid #d9d7e4; border-radius: 8px; color: #29263e; padding: 9px 11px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 40px; }
 input::placeholder { color: #747286; }
 .document-bar input { background: #fafafd; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(250px, 1fr); gap: 16px; align-items: start; }
@@ -127,6 +128,39 @@ td small { display: block; color: var(--muted); margin-top: 3px; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; clip: rect(0,0,0,0); overflow: hidden; white-space: nowrap; }
+.language select { width: auto; font-size: .87rem; background: #faf9ff; }
+.auth-panel, .account-panel { max-width: 580px; padding: clamp(16px, 4vw, 30px); }
+.auth-panel h2, .account-panel h2 { font-size: 1.16rem; margin-bottom: 8px; }
+.auth-panel form { margin: 16px 0; }
+.auth-actions, .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inline { flex-wrap: nowrap; }
+.auth-actions select, .portal-actions select { width: auto; }
+.auth-actions + .auth-actions { margin-top: 10px; }
+.stack { display: grid; gap: 10px; }
+.stack label, .field-settings label, .add-field label { display: grid; gap: 5px; font-size: .89rem; font-weight: 600; }
+.account-panel hr { border: none; border-top: 1px solid var(--border); width: 100%; }
+.mobile-nav, .mobile-account { display: none; }
+.portal-actions { padding: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.portal-actions .search { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--violet); min-width: 180px; }
+.portal-table th small { display: block; color: var(--muted); margin-top: 6px; font-weight: 400; }
+.portal-table .icon-button { min-height: 35px; padding: 5px 8px; }
+.portal-empty { display: flex; gap: 8px; align-items: center; padding: 20px 18px; color: var(--muted); }
+.result-link { font-size: .84rem; font-weight: 500; display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.link-button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; text-align: left;
+  padding: 0; font-weight: 700; color: var(--violet-dark); }
+.link-button:hover { text-decoration: underline; }
+.field-settings { min-width: 0; display: grid; gap: 10px; border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+.field-settings legend { color: var(--violet-dark); font-size: .9rem; font-weight: 700; padding: 0 5px; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.field-settings .check { display: flex; align-items: center; flex-wrap: wrap; }
+.check input { width: auto; margin: 0 4px 0 0; }
+.field-error { color: #8e3040; display: block; font-size: .86rem; margin-top: 3px; }
+.old-value { color: var(--muted); overflow-wrap: anywhere; }
+.value + .value { border-top: 1px solid var(--border); padding-top: 10px; }
+.job strong, .job small { display: block; }
+.job small { font-size: .83rem; margin-top: 4px; }
+.job { justify-content: space-between; }
+textarea[aria-invalid="true"] { border-color: #aa374c; }
 @media (max-width: 970px) {
   .app { grid-template-columns: 163px minmax(0, 1fr); }
   .sidebar { padding-inline: 10px; }
@@ -143,6 +177,8 @@ td small { display: block; color: var(--muted); margin-top: 3px; }
   .content { padding-top: 19px; }
   .columns { grid-template-columns: 1fr; }
   .paper { min-height: 310px; }
+  .mobile-nav { display: flex; margin-bottom: 14px; }
+  .mobile-account { display: inline-flex; }
 }
 @media (max-width: 510px) {
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
