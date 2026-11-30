@@ -514,13 +514,16 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
         <tbody>{visible.map(row => {
           const result = reviews.get(row.id), job = statuses.get(row.id)
           const field = draft.fields.find(field => field.id === result?.fieldId)
+          const outcome = job && outcomeText(job, tr)
           return <tr key={row.id} className={selected === row.id ? 'batch-selected' : ''}>
             <th>{draft.rows.indexOf(row) + 1}</th>
             <td><button className="link-button" onClick={() => { setSelected(row.id); setActiveJob(row.id) }}>
               {result?.title || result?.key || cellText(row.cells[0]) || '—'}</button>
               {job?.numbers.length ? <small> · {job.numbers.map(item => item.number).join(', ')}</small> : null}</td>
-            <td>{job ? <>{batch.paused && job.state === 'queued' ? tr('Tạm dừng', 'Paused') : statusText(job, tr)} · {outcomeText(job, tr)} {job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">
-              {tr('Mở kết quả', 'Open result')}</a>}</> : result?.error ?
+            <td>{job ? <>{batch.paused && job.state === 'queued' ? tr('Tạm dừng', 'Paused') : statusText(job, tr)}
+              {outcome && <> · {outcome}</>}
+              {!job.active && job.target && <> · <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">
+                {job.state === 'done' ? tr('Mở kết quả', 'Open result') : tr('Mở tệp để kiểm tra', 'Open file for review')}</a></>}</> : result?.error ?
               <span role="status">{field ? field.name + ' · ' : ''}{lang === 'en' ? result.errorEn || result.error : result.error}</span> :
               row.skip ? tr('Không xuất', 'Excluded') : tr('Hợp lệ', 'Valid')}
               {retried.has(row.id) && <small className="muted"> · {tr('Đã chuyển sang nháp mới', 'Moved to a new draft')}</small>}
@@ -538,7 +541,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
             {position.mixedStyle && <small> · {tr('Dùng kiểu chữ ký tự đầu', 'Uses first character style')}</small>}</td>
         </tr>)}</tbody>
       </table></div> : null}
-      {currentJob && <JobPanel job={currentJob} tr={tr} close={() => setActiveJob('')}
+      {currentJob && <JobPanel job={currentJob} tr={tr} showTarget={!currentJob.active} close={() => setActiveJob('')}
         closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')} resolve={(action, target) => void run(async () => {
         await api('save/' + currentJob.id + '/resolve', lang, { action, target })
         setBatch(await api(path + '/' + batch.id, lang))

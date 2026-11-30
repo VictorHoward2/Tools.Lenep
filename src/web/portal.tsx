@@ -222,9 +222,9 @@ export function History({ jobs, tr, lang, show, reuse }: {
   </section>
 }
 
-export function JobPanel({ job, tr, resolve, adopt, close, closeLabel }: {
+export function JobPanel({ job, tr, resolve, adopt, close, closeLabel, showTarget = true }: {
   job: Job; tr: Translate; resolve: (action: 'resume' | 'void', target?: string) => void; adopt?: () => void
-  close?: () => void; closeLabel?: string
+  close?: () => void; closeLabel?: string; showTarget?: boolean
 }) {
   const [chosen, setChosen] = useState('')
   useEffect(() => setChosen(job.target ?? (job.alternatives.length === 1 ? job.alternatives[0] : '')), [job.id, job.target, job.alternatives.join(',')])
@@ -235,7 +235,7 @@ export function JobPanel({ job, tr, resolve, adopt, close, closeLabel }: {
         {job.numbers.length ? ' · ' + tr('Số', 'Number') + ' ' + job.numbers.map(item => item.number).join(', ') : ''}</small>
     </div>
     {close && <button className="button subtle job-close" aria-label={closeLabel} onClick={close}>{tr('Đóng', 'Close')}</button>}
-    {job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>}
+    {showTarget && job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>}
     {job.state === 'done' && adopt && <button className="button subtle" onClick={adopt}>{tr('Dùng kết quả cho lần tiếp theo', 'Use result for the next update')}</button>}
     {job.state === 'verify_manual' && <div className="auth-actions">
       {job.alternatives.length > 1 && job.alternatives.map((file, index) =>
