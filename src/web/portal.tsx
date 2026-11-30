@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowUpRight, Clock3, Ellipsis, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
+import type { Role } from './admin-panel.tsx'
 import type { Translate } from './field-editor.tsx'
 
 export type Task = (label: string, run: () => Promise<void>) => void
 export type Session = {
   user: {email: string | null; local: boolean; google: boolean} | null
-  account: string; driveState: string; configured: boolean; testMode: boolean; premium: boolean
+  account: string; driveState: string; configured: boolean; testMode: boolean; premium: boolean; adminRole?: Role | null
 }
 export type Reservation = { field_id: string; number: string; state: 'reserved' | 'committed' | 'void' }
 export type Job = {

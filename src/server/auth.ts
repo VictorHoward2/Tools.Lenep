@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer'
 import { InputError } from '../core/docs.ts'
 import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
+import { roleOf } from './admin-access.ts'
 import { hasPremium } from './entitlements.ts'
 import { driveScope, exchange, google, GoogleError } from './google.ts'
 import type { OAuthToken } from './google.ts'
@@ -176,7 +177,7 @@ export function auth(db: Database, app: FastifyInstance) {
       user: user ? { email: user.email, local: user.local, google: user.google } : null,
       account: drive && !drive.revoked ? (drive.email ?? 'Google') : '',
       driveState: drive?.revoked ? 'revoked' : drive ? 'connected' : 'disconnected',
-      configured: !!(clientId && clientSecret), testMode, premium: !!user && await hasPremium(db, user.id),
+      configured: !!(clientId && clientSecret), testMode, premium: !!user && await hasPremium(db, user.id), adminRole: user ? await roleOf(db, user.id) : null,
     }
   })
 

@@ -15,6 +15,7 @@ import type { Suggestion } from './auto-mark.ts'
 import { AutoMarkPanel } from './auto-mark-panel.tsx'
 import type { MarkChoice } from './auto-mark-panel.tsx'
 import { BatchPanel } from './batch-panel.tsx'
+import { AdminPanel } from './admin-panel.tsx'
 import { BillingPanel } from './billing-panel.tsx'
 import { api, ApiError } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
@@ -41,7 +42,7 @@ type Doc = {
 }
 type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[] }
 type Edit = { regions: Region[]; fields: FieldDraft[] }
-type View = 'workspace' | 'library' | 'history' | 'account' | 'batches' | 'billing'
+type View = 'workspace' | 'library' | 'history' | 'account' | 'batches' | 'billing' | 'admin'
 type Pane = 'document' | 'fields'
 const emptyEdit: Edit = { regions: [], fields: [] }
 const lineBreak = /[\r\n\v\f\u0085\u2028\u2029]/
@@ -82,7 +83,8 @@ function App() {
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok')
   const [session, setSession] = useState<Session>()
   const billingReturn = new URLSearchParams(location.search).get('billing') ?? ''
-  const [view, setView] = useState<View>(() => billingReturn ? 'billing' : 'workspace')
+  const adminRoute = location.pathname === '/admin'
+  const [view, setView] = useState<View>(() => adminRoute ? 'admin' : billingReturn ? 'billing' : 'workspace')
   const [doc, setDoc] = useState<Doc>()
   const [library, setLibrary] = useState<LibraryDoc[]>([])
   const [history, setHistory] = useState<Job[]>([])
@@ -133,7 +135,7 @@ function App() {
   useEffect(() => {
     api<Session>('session', lang).then(async current => {
       setSession(current)
-      if (current.user && current.account && !resetRequested && !billingReturn && !new URLSearchParams(location.search).has('oauth')) {
+      if (current.user && current.account && !resetRequested && !billingReturn && !adminRoute && !new URLSearchParams(location.search).has('oauth')) {
         await openLibrary()
       }
     }).catch((problem: Error) => setError(problem.message))
@@ -572,9 +574,12 @@ function App() {
 
   const pageTitles: Record<View, string> = {
     workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
-    history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), account: tr('Tài khoản và kết nối', 'Account and connections'),
+    history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), admin: tr('Quản trị LENEP', 'LENEP admin'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
   const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span></div></div>
+
+  if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
+    logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>
 
   return <div className="app">
     <aside className="sidebar">
@@ -596,6 +601,9 @@ function App() {
       <header className="top">
         <div className="mobile-brand">{brand}</div>
         <div className="auth-actions">
+          {session?.adminRole && <button className="button subtle" onClick={() => task(tr('Đang mở quản trị', 'Opening admin'), async () => {
+            await saveDraft(); location.assign('/admin')
+          })}>{tr('Quản trị', 'Admin')}</button>}
           <button className="button subtle" onClick={() => go('billing')}>{tr('Bảng giá', 'Plans')}</button>
           <label className="language"><span className="sr-only">{tr('Ngôn ngữ giao diện', 'Interface language')}</span>
             <select value={lang} onChange={event => setLang(event.target.value as Language)}><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>

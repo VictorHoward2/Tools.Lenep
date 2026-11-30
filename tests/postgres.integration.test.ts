@@ -382,3 +382,82 @@ test('PostgreSQL: thanh toán Premium đối chiếu đúng tiền, chống webh
       for (const [name, value] of old) if (value === undefined) delete process.env[name]; else process.env[name] = value
     }
   }))
+
+test('PostgreSQL: quản trị phân quyền, chống cấp kỳ lặp và lọc dữ liệu hỗ trợ', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { adminRoutes } = await import('../src/server/admin.ts')
+    const { AdminError } = await import('../src/server/admin-access.ts')
+    const { InputError } = await import('../src/core/docs.ts')
+    const fixture = await seed(db)
+    const operator = randomUUID(), finance = randomUUID(), support = randomUUID()
+    for (const id of [operator, finance, support]) await db.query('INSERT INTO app_users(id,email) VALUES($1,$2)', [id, id + '@example.invalid'])
+    await db.query("INSERT INTO admin_roles(user_id,role) VALUES($1,'owner'),($2,'finance'),($3,'support')", [operator, finance, support])
+    const app = Fastify()
+    let payment = { id: 'gateway-admin-fixture', orderCode: 0, amount: 10_000, amountPaid: 8_000, amountRemaining: 2_000, status: 'PAID' }
+    adminRoutes(db, app, async request => ({
+      id: String(request.headers['x-test-account'] ?? fixture.user), email: null, local: true, google: false,
+      authenticated_at: new Date(Date.now() - (request.headers['x-stale'] ? 20 * 60_000 : 0)),
+    }), { create: async () => payment, lookup: async () => payment, validWebhook: () => true })
+    app.setErrorHandler((error, _req, reply) => reply.code(error instanceof AdminError ? error.status : error instanceof InputError ? 409 : 500)
+      .send({ error: error instanceof Error ? error.message : String(error) }))
+    const path = '/api/admin/'
+    async function get(url: string, actor = operator, status = 200) {
+      const reply = await app.inject({ method: 'GET', url: path + url, headers: { 'x-test-account': actor } })
+      assert.equal(reply.statusCode, status, reply.body)
+      return reply.json()
+    }
+    async function post(url: string, actor: string, payload: object, status = 200, stale = false) {
+      const reply = await app.inject({ method: 'POST', url: path + url, payload,
+        headers: { 'x-test-account': actor, ...(stale ? { 'x-stale': '1' } : {}) } })
+      assert.equal(reply.statusCode, status, reply.body)
+      return reply.json()
+    }
+    try {
+      await get('overview', fixture.user, 403)
+      assert.equal((await get('overview')).role, 'owner')
+      for (const section of ['orders','accounts','batches','audit']) assert.equal((await get(section)).page, 1)
+      const grantPath = 'accounts/' + fixture.user + '/grant'
+      const grant = { days: 7, quota: 20, reason: 'Fixture', request: randomUUID(), confirm: true }
+      await post(grantPath, support, grant, 403)
+      await post(grantPath, operator, grant, 403, true)
+      const [one, two] = await Promise.all([post(grantPath, operator, grant), post(grantPath, operator, grant)])
+      assert.equal(one.period.id, two.period.id)
+      await post(grantPath, operator, { ...grant, quota: 21 }, 409)
+      const history = await get('accounts/' + fixture.user)
+      assert.equal(history.periods.length, 1)
+      const revokePath = 'accounts/' + fixture.user + '/periods/' + one.period.id + '/revoke'
+      await post(revokePath, operator, { reason: 'Fixture revoke', request: randomUUID(), confirm: true })
+      assert.ok((await get('accounts/' + fixture.user)).periods[0].revoked_at)
+      const bill = (await row<{ id: string; order_code: number }>(db, `INSERT INTO billing_orders
+        (id,user_id,plan,amount,term_days,quota,state,expires_at) VALUES($1,$2,'premium',10000,30,30,'review',now()+interval '1 hour')
+        RETURNING id,order_code`, [randomUUID(), fixture.user]))!
+      payment = { ...payment, orderCode: bill.order_code }
+      const route = 'orders/' + bill.order_code
+      assert.equal((await post(route + '/check', finance, {})).eligible, false)
+      const accept = { action: 'accept', reason: 'Checked exact payment', state: 'review', confirm: true }
+      await post(route + '/resolve', support, accept, 403)
+      await post(route + '/resolve', finance, accept, 409)
+      payment = { ...payment, amountPaid: 10_000, amountRemaining: 0 }
+      await Promise.all([post(route + '/resolve', finance, accept), post(route + '/resolve', finance, accept)])
+      const paid = await get(route)
+      assert.equal(paid.order.state, 'paid')
+      assert.equal(paid.events.filter((entry: { action: string }) => entry.action === 'operator_accepted').length, 1)
+      assert.equal((await get(route, support)).events[0].detail, '')
+      assert.ok(paid.period.id)
+      await post(route + '/resolve', finance, { action: 'refund', state: 'paid', reference: 'BANK-FIXTURE', reason: 'Returned', confirm: true })
+      assert.ok((await get(route)).period.revoked_at)
+      const batch = randomUUID()
+      await db.query('INSERT INTO document_batches(id,user_id,file_id,draft,day) VALUES($1,$2,$3,$4,$5)',
+        [batch, fixture.user, fixture.source, JSON.stringify({ privatePayload: 'never exposed' }), '2026-11-30'])
+      await post('batches/' + batch + '/note', support, { request: randomUUID(), note: 'Check Drive' })
+      const batchDetails = await get('batches/' + batch, support)
+      assert.equal(batchDetails.notes[0].detail, 'Check Drive')
+      assert.doesNotMatch(JSON.stringify(batchDetails), /privatePayload|never exposed/)
+      assert.ok((await get('audit?actor=' + finance)).items.length)
+      const supportAudit = await get('audit', support)
+      assert.ok(supportAudit.items.every((entry: { entity_kind: string }) => entry.entity_kind === 'batch'))
+      await post('accounts/' + support + '/role', operator, { role: 'none', reason: 'Transfer', request: randomUUID(), confirm: true })
+      await get('overview', support, 403)
+    } finally { await app.close() }
+  }))

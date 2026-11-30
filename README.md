@@ -74,3 +74,13 @@ Chạy `npm run db:migrate` để áp dụng migration cho lô tài liệu. Đ�
 Chạy `npm run db:migrate` để tạo bảng quyền có kỳ hạn, đơn hàng và lượt sử dụng. **Bảng giá** và **Gói của tôi** xuất hiện trong ứng dụng. Để kiểm tra hạn mức thực tế, bỏ quyền thử của tài khoản đã được cấp một kỳ trong PostgreSQL.
 
 Trước khi bật `LENEP_CHECKOUT_ENABLED=1`, cấu hình **LENEP_PREMIUM_PRICE_VND**, **LENEP_PREMIUM_TERM_DAYS**, **LENEP_PREMIUM_QUOTA**, tên đơn vị bán, email hỗ trợ, URL HTTPS cho điều khoản, riêng tư và hoàn tiền, cùng ba khóa payOS trong `.env.example`. Dùng kênh payOS và DB tách riêng cho các môi trường. Đăng ký webhook **/api/billing/payos/webhook** trên miền HTTPS thực. Dùng SMTP đã cấu hình để gửi email xác nhận và nhắc hạn. [Nghiệm thu bán gói](HUONG_DAN_NGHIEM_THU.md#7-nghiệm-thu-bán-gói-premium)
+
+## Quản trị LENEP
+
+Sau khi chạy `npm run db:migrate`, dùng một tài khoản LENEP riêng cho quản trị. Lấy ID của tài khoản đó từ bảng `app_users`, đặt `LENEP_BILLING_OPERATOR` theo tên người thực hiện và chạy trên môi trường tương ứng.
+
+~~~bash
+npm run billing:admin -- set-role ID_TAI_KHOAN owner "Cap chu he thong dau tien"
+~~~
+
+Mở **Quản trị** từ LENEP hoặc truy cập **/admin**. Chủ hệ thống có thể quản lý vai trò của các tài khoản khác. Thao tác thay đổi cần phiên đăng nhập trong 10 phút gần nhất. [Nghiệm thu quản trị](HUONG_DAN_NGHIEM_THU.md#8-nghiệm-thu-trang-quản-trị)

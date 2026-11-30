@@ -2,6 +2,8 @@ import Fastify from 'fastify'
 import webFiles from '@fastify/static'
 import { fileURLToPath } from 'node:url'
 import { InputError } from '../core/docs.ts'
+import { adminRoutes } from './admin.ts'
+import { AdminError } from './admin-access.ts'
 import { auth, AuthError } from './auth.ts'
 import { batchRoutes } from './batches.ts'
 import { billingRoutes, startBillingWorker } from './billing.ts'
@@ -32,6 +34,7 @@ app.addHook('onRequest', async (request, reply) => {
 })
 
 app.setErrorHandler((error, _request, reply) => {
+  if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message, errorEn: error.messageEn })
   if (error instanceof AuthError) return reply.code(401).send({
     error: error.message, errorEn: error.messageEn ?? 'Sign in again or reconnect the correct Google Drive account.',
   })
@@ -57,6 +60,7 @@ const { requireUser } = auth(db, app)
 documentRoutes(db, app, requireUser)
 batchRoutes(db, app, requireUser)
 billingRoutes(db, app, requireUser)
+adminRoutes(db, app, requireUser)
 app.get('/healthz', async (_request, reply) => {
   try {
     await db.query('SELECT 1')
@@ -67,6 +71,7 @@ app.get('/healthz', async (_request, reply) => {
 })
 if (process.argv.includes('--serve-web')) {
   await app.register(webFiles, { root: fileURLToPath(new URL('../../dist/web/', import.meta.url)) })
+  app.get('/admin', async (_request, reply) => reply.sendFile('index.html'))
 }
 const stop = startWorker(db)
 const stopBilling = startBillingWorker(db)

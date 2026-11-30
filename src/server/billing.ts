@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify'
 import nodemailer from 'nodemailer'
 import { InputError } from '../core/docs.ts'
 import type { auth } from './auth.ts'
+import { auditAdmin, checkAdmin } from './admin-access.ts'
+import type { AdminIdentity } from './admin-access.ts'
 import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
 import { uuid } from './documents.ts'
@@ -61,13 +63,18 @@ async function audit(db: Query, order: Order, action: string, detail: string) {
     [order.user_id, order.id, action, detail])
 }
 
-export async function reconcilePayment(db: Database, orderId: string, link: PaymentLink, acceptLate = false) {
+type Operator = { actor?: AdminIdentity; note: string; expected?: string }
+export async function reconcilePayment(db: Database, orderId: string, link: PaymentLink, acceptLate = false, operator?: Operator) {
   return tx(db, async client => {
+    if (operator?.actor) await checkAdmin(client, operator.actor, ['owner', 'finance'], true, true)
     const owner = await row<{ user_id: string }>(client, 'SELECT user_id FROM billing_orders WHERE id=$1', [orderId])
     if (!owner) return undefined
     await client.query('SELECT id FROM app_users WHERE id=$1 FOR UPDATE', [owner.user_id])
     const order = await row<Order>(client, select + ' WHERE id=$1 FOR UPDATE', [orderId])
     if (!order || order.state === 'paid' || order.state === 'refunded') return order
+    if (operator?.expected && order.state !== operator.expected) {
+      throw new InputError('Đơn đã đổi. Mở lại trước khi xác nhận.', 'The order changed. Reopen it first.')
+    }
     const matching = link.orderCode === order.order_code && link.amount === order.amount &&
       (!link.currency || link.currency === 'VND') && typeof link.id === 'string' && !!link.id &&
       (!order.provider_id || order.provider_id === link.id)
@@ -75,9 +82,10 @@ export async function reconcilePayment(db: Database, orderId: string, link: Paym
     const late = order.state === 'cancelled' ||
       (link.settledAt ? link.settledAt > order.expires_at : order.state === 'expired' || order.expires_at <= new Date())
     let state: State = order.state
+    let period: string | undefined
     if (!matching || link.status === 'PAID' && (!full || !acceptLate && (late || order.state === 'review'))) state = 'review'
     else if (full) {
-      await grantPeriod(client, order.user_id, order.term_days, order.quota, order.id)
+      period = await grantPeriod(client, order.user_id, order.term_days, order.quota, order.id)
       state = 'paid'
     } else if (order.state !== 'review') {
       if (link.amountPaid > 0) state = 'review'
@@ -85,7 +93,11 @@ export async function reconcilePayment(db: Database, orderId: string, link: Paym
       else if (late || link.status === 'EXPIRED') state = 'expired'
       else if (link.status === 'PENDING') state = 'pending'
     }
-    if (state !== order.state) await audit(client, order, state, matching ? 'payos:' + link.status : 'payos:order_mismatch')
+    if (operator && state === 'paid') await auditAdmin(client, {
+      user: order.user_id, actor: operator.actor?.id, order: order.id, kind: 'order', key: String(order.order_code),
+      action: 'operator_accepted', detail: operator.note, before: { state: order.state }, after: { state, period },
+    })
+    if (state !== order.state && !operator) await audit(client, order, state, matching ? 'payos:' + link.status : 'payos:order_mismatch')
     return row<Order>(client, `UPDATE billing_orders SET state=$2,provider_id=COALESCE(provider_id,$3),
       checkout_url=COALESCE($4,checkout_url),paid_at=CASE WHEN $2='paid' THEN now() ELSE paid_at END,
       updated_at=now(),check_after=now()+interval '3 minutes' WHERE id=$1 RETURNING *`,
@@ -109,24 +121,40 @@ async function advanceOrder(db: Database, order: Order, provider: PaymentProvide
     check_after=now()+interval '3 minutes' WHERE id=$1 RETURNING *`, [order.id]))!
 }
 
-export async function manualPaymentReview(db: Database, code: number, action: 'accept' | 'refund', note: string) {
+export function paymentEvidence(order: Order, link?: PaymentLink) {
+  const eligible = !!link && link.status === 'PAID' && link.amountPaid === order.amount && link.amountRemaining === 0 &&
+    link.orderCode === order.order_code && link.amount === order.amount && (!link.currency || link.currency === 'VND') &&
+    !!link.id && (!order.provider_id || order.provider_id === link.id)
+  return { eligible, status: link?.status ?? null, amountPaid: link?.amountPaid ?? null,
+    providerId: link?.id ?? null, settledAt: link?.settledAt ?? null }
+}
+
+export async function manualPaymentReview(db: Database, code: number, action: 'accept' | 'refund', note: string,
+  options: { provider?: PaymentProvider; actor?: AdminIdentity; reference?: string; expected?: string } = {}) {
   const order = await row<Order>(db, select + ' WHERE order_code=$1', [code])
-  if (!order) throw new Error('Không tìm thấy đơn hàng.')
+  if (!order) throw new InputError('Không tìm thấy đơn hàng.', 'Order not found.')
   if (action === 'accept') {
-    const link = await paymentProvider()?.lookup(code)
-    if (!link || link.status !== 'PAID' || link.amountPaid !== order.amount || link.amountRemaining !== 0 ||
-        link.orderCode !== code || link.amount !== order.amount || link.currency && link.currency !== 'VND' ||
-        order.provider_id && order.provider_id !== link.id) throw new Error('Cổng thanh toán chưa xác nhận đủ tiền và đúng đơn.')
-    const result = await reconcilePayment(db, order.id, link, true)
-    if (result?.state !== 'paid') throw new Error('Đơn không thể cấp quyền.')
-    await audit(db, result, 'operator_accepted', note)
+    if (order.state === 'paid') return
+    if (options.expected && order.state !== options.expected) throw new InputError('Đơn đã đổi. Mở lại trước khi xác nhận.', 'The order changed. Reopen it first.')
+    const link = await (options.provider ?? paymentProvider())?.lookup(code)
+    if (!link || !paymentEvidence(order, link).eligible) throw new InputError(
+      'Cổng thanh toán chưa xác nhận đủ tiền và đúng đơn.', 'The gateway has not confirmed the matching order and full amount.')
+    const result = await reconcilePayment(db, order.id, link, true, { actor: options.actor, note, expected: options.expected })
+    if (result?.state !== 'paid') throw new InputError('Đơn không thể cấp quyền.', 'The order cannot grant access.')
   } else {
     await tx(db, async client => {
+      if (options.actor) await checkAdmin(client, options.actor, ['owner', 'finance'], true, true)
+      await client.query('SELECT id FROM app_users WHERE id=$1 FOR UPDATE', [order.user_id])
       const current = await row<Order>(client, select + ' WHERE id=$1 FOR UPDATE', [order.id])
-      if (!current || !['paid', 'review'].includes(current.state)) throw new Error('Trạng thái đơn không phù hợp để ghi nhận hoàn tiền.')
-      await client.query('UPDATE premium_periods SET revoked_at=now() WHERE order_id=$1 AND revoked_at IS NULL', [current.id])
+      if (current?.state === 'refunded') return
+      if (!current || !['paid', 'review'].includes(current.state) || options.expected && current.state !== options.expected) {
+        throw new InputError('Đơn đã đổi hoặc chưa thể ghi nhận hoàn tiền.', 'The order changed or cannot be marked as refunded.')
+      }
+      const period = await row<{ id: string }>(client, 'UPDATE premium_periods SET revoked_at=now() WHERE order_id=$1 AND revoked_at IS NULL RETURNING id', [current.id])
       await client.query("UPDATE billing_orders SET state='refunded',updated_at=now() WHERE id=$1", [current.id])
-      await audit(client, current, 'operator_refunded', note)
+      await auditAdmin(client, { user: current.user_id, actor: options.actor?.id, order: current.id, kind: 'order', key: String(code),
+        action: 'operator_refunded', detail: note, before: { state: current.state },
+        after: { state: 'refunded', period: period?.id, reference: options.reference } })
     })
   }
 }

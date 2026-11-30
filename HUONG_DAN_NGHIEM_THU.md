@@ -184,3 +184,12 @@ Bản đầu giới hạn 100 dòng và 80 cột mỗi lô. CSV nhận UTF-8. **
 6. Nghiệm thu một khách từ thanh toán đến xuất lô thật bằng Google Docs thử. Trước khi mở công khai, xác nhận hóa đơn, hỗ trợ, đối soát, sao lưu và khôi phục với người phụ trách. Để dừng nhận đơn mới, đặt `LENEP_CHECKOUT_ENABLED=0` rồi khởi động lại. Giữ cấu hình cổng để tiếp tục xác minh đơn đã tạo.
 
 Giá, chính sách chính thức, thông tin thương nhân, giao dịch thật và phát hành hóa đơn cần chủ thể bán cung cấp. Bộ kiểm thử trong kho mã dùng payOS mô phỏng và PostgreSQL thử. [Kế hoạch mở bán](KE_HOACH_THUONG_MAI.md) · [Tài liệu payOS](https://payos.vn/docs/api/)
+
+## 8. Nghiệm thu trang quản trị
+
+1. Chạy migration trên môi trường thử. Tạo bốn tài khoản giả. Dùng `billing:admin set-role` theo README để cấp vai trò chủ hệ thống, rồi cấp **Tài chính** và **Hỗ trợ** trong mục **Tài khoản**. Tài khoản còn lại giữ vai trò khách. Chủ hệ thống thấy liên kết **Quản trị**. Tài khoản khách khi mở `/admin` phải thấy thông báo thiếu quyền và API quản trị trả 403.
+2. Đăng nhập bằng chủ hệ thống, chọn tài khoản khách rồi cấp **7 ngày, 20 lượt** với lý do. Mở **Gói của tôi** của khách để đối chiếu ngày và số lượt. Giữ nguyên cùng yêu cầu rồi thử gửi lại. Cần có một kỳ và một mục nhật ký. Sau đó thu hồi kỳ thử. Kỳ từ đơn hàng được xử lý qua **Đơn hàng**.
+3. Đăng nhập bằng Tài chính. Mở đơn thử cần đối soát. Kiểm tra trường hợp payOS trả sai số tiền, rồi kiểm tra giao dịch đúng tiền đã chuẩn bị. Nút cấp kỳ chỉ hoạt động khi bằng chứng đủ điều kiện. Mở cùng đơn ở hai phiên và xác nhận gần nhau. Cần có đúng một kỳ. Với giao dịch đã hoàn qua kênh thử, nhập mã tham chiếu và lý do rồi kiểm tra kỳ gắn với đơn bị thu hồi. Đăng nhập bằng Hỗ trợ và kiểm tra thao tác tài chính bị từ chối.
+4. Mở lô giả có dòng dừng vì Drive hoặc đang xác minh. Cần thấy mã lô, mã thao tác, trạng thái, mã lỗi và trạng thái lượt. Thêm ghi chú hỗ trợ rồi đối chiếu trong **Nhật ký**. Chi tiết lô chỉ có thông tin vận hành cần hỗ trợ.
+5. Giữ một phiên quản trị lâu hơn 10 phút rồi thử cấp kỳ. Cần thấy hướng dẫn đăng nhập lại. Sau khi đăng nhập lại, kiểm tra thao tác đã xác nhận được ghi với ID người thực hiện. Trên điện thoại, mở một dòng, đóng chi tiết và kiểm tra bộ lọc hoặc trang danh sách vẫn giữ.
+6. Trước khi dùng trên môi trường thật, kiểm tra vai trò của từng người vận hành và dùng giao dịch thử đã được phép để kiểm tra đối soát payOS. [Thiết kế quản trị](THIET_KE_QUAN_TRI.md) · [Nghiệm thu thanh toán](#7-nghiệm-thu-bán-gói-premium)
