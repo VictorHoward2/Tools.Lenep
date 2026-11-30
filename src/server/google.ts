@@ -33,8 +33,11 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
+    const details = data?.error?.details
+    const info = Array.isArray(details) ? details.find(item =>
+      item?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' && typeof item.reason === 'string') : undefined
     const reason = typeof data?.error === 'string' ? data.error :
-      data?.error?.errors?.[0]?.reason ?? data?.error?.status ?? 'unexpected_response'
+      data?.error?.errors?.[0]?.reason ?? info?.reason ?? data?.error?.status ?? 'unexpected_response'
     throw new GoogleError(response.ok ? 502 : response.status, reason, data?.error?.message)
   }
   return data as T

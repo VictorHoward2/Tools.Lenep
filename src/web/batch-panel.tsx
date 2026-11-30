@@ -13,10 +13,11 @@ import './batch.css'
 type Summary = { id: string; title: string; file_id: string; updated_at: string; started: boolean }
 type Batch = Omit<Summary, 'started'> & {
   draft: BatchDraft; paused: boolean; revision: number; review: BatchReview | null; jobs: { id: string; status: Job }[] | null
+  retried: string[]
 }
 type Sheet = { id: string; title: string; tabs: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }[]; cells?: Cell[][] }
 type Props = { file: string; lang: Language; zone: string; tr: Translate; premium: boolean; upgrade: () => void }
-type Csv = { text: string; delimiter: string; header: boolean; start?: { row: number; column: number } }
+type Csv = { text: string; delimiter: string; header: boolean; upload?: boolean; start?: { row: number; column: number } }
 
 function letter(index: number) {
   let label = ''
@@ -26,7 +27,7 @@ function letter(index: number) {
 
 function csvDelimiter(text: string) {
   const sample = text.slice(0, 20000)
-  const counts = new Map([['\t', 0], [',', 0], [';', 0]])
+  const counts = new Map([[',', 0], ['\t', 0], [';', 0]])
   let quoted = false
   for (const char of sample) {
     if (char === '"') quoted = !quoted
@@ -53,14 +54,19 @@ function importGrid(draft: BatchDraft, grid: Cell[][], source: 'csv' | 'sheets',
     const id = cellText(row.cells[oldIndex]).trim()
     if (id) previous.set(id, previous.has(id) ? undefined : row)
   }
-  const used = new Set<string>()
-  const rows = grid.slice(Number(header)).filter(row => row.some(cell => cellText(cell).trim() || typeof cell !== 'string' && cell.error))
-    .map(cells => {
-      const old = newIndex < 0 ? undefined : previous.get(cellText(cells[newIndex]).trim())
-      const id = old && !used.has(old.id) ? old.id : crypto.randomUUID()
-      used.add(id)
-      return { id, cells: columns.map((_, i) => cells[i] ?? ''), skip: old?.skip }
-    })
+  const dataRows = grid.slice(Number(header)).filter(row => row.some(cell => cellText(cell).trim() || typeof cell !== 'string' && cell.error))
+  const counts = new Map<string, number>()
+  if (newIndex >= 0) {
+    for (const cells of dataRows) {
+      const value = cellText(cells[newIndex]).trim()
+      if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+    }
+  }
+  const rows = dataRows.map(cells => {
+    const value = newIndex < 0 ? '' : cellText(cells[newIndex]).trim()
+    const old = counts.get(value) === 1 ? previous.get(value) : undefined
+    return { id: old?.id ?? crypto.randomUUID(), cells: columns.map((_, i) => cells[i] ?? ''), skip: old?.skip }
+  })
   const bindings: BatchDraft['bindings'] = {}, aliases = { ...draft.aliases }
   for (const field of draft.fields.filter(field => field.source.kind === 'manual')) {
     const current = draft.bindings[field.id] ?? {}
@@ -185,14 +191,15 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
   function applyCsv(candidate: Csv) {
     if (!draft) return
     const grid = parseCsv(candidate.text, candidate.delimiter)
-    if (!candidate.start && draft.source === 'web' && candidate.header && candidate.delimiter === '\t') {
+    if (!candidate.upload && !candidate.start && draft.source === 'web' && candidate.header && candidate.delimiter === '\t') {
       const headings = grid[0] ?? []
       const targets = headings.map(name => matchingColumn(name, draft.columns) ?? draft.fields
         .filter(field => field.source.kind === 'manual' && columnLabel(field.code) === columnLabel(name))
         .find(field => draft.columns.some(column => column.id === field.id))?.id)
-      const mapped = targets.filter(Boolean)
-      if (!mapped.length || new Set(mapped).size !== mapped.length || grid.length - 1 > maxBatchRows) throw new Error(tr(
-        'Kiểm tra các tiêu đề khi dán vào bảng LENEP.', 'Check the headings when pasting into the LENEP table.'))
+      if (targets.some(target => !target) || new Set(targets).size !== targets.length || grid.some(row => row.length !== headings.length)) {
+        throw new Error(tr('Tiêu đề khi dán phải khớp với các cột LENEP và mỗi dòng phải có đủ số cột.',
+          'Pasted headings must match LENEP columns and each row must have the same number of cells.'))
+      }
       edit({ ...draft, rows: grid.slice(1).map(values => ({
         id: crypto.randomUUID(), cells: draft.columns.map(column => values[targets.indexOf(column.id)] ?? ''),
       })) })
@@ -256,8 +263,14 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
   const manual = draft.fields.filter(field => field.source.kind === 'manual')
   const automatic = draft.fields.filter(field => field.source.kind !== 'manual')
   const currentJob = activeJob ? statuses.get(activeJob) : undefined
-  const canRetry = errors > 0 || batch.paused || batch.jobs?.some(({ status }) =>
-    ['conflict', 'void'].includes(status.state) && !status.target && ['cannot_copy', 'cannot_add_to_folder', 'source_conflict'].includes(status.outcome ?? ''))
+  const retried = new Set(batch.retried)
+  const canRetry = batch.jobs && draft.rows.some(row => {
+    if (retried.has(row.id)) return false
+    const job = statuses.get(row.id)
+    if (!job) return !row.skip
+    return batch.paused && job.state === 'queued' || ['conflict', 'void'].includes(job.state) && !job.target &&
+      ['cannot_copy', 'cannot_add_to_folder', 'source_conflict'].includes(job.outcome ?? '')
+  })
 
   function table(editable: boolean) {
     if (!draft) return null
@@ -273,6 +286,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
               aria-label={tr('Dòng', 'Row') + ' ' + (i + 1) + ' · ' + draft.columns[c].name}
               value={cellText(cell)} onChange={event => setCell(row.id, c, event.target.value)}/>
             : editable ? <textarea rows={1} aria-label={tr('Dòng', 'Row') + ' ' + (i + 1) + ' · ' + draft.columns[c].name}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             value={cellText(cell)} onChange={event => setCell(row.id, c, event.target.value)}
             onPaste={event => {
               const text = event.clipboardData.getData('text/plain')
@@ -330,7 +344,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
           void run(async () => {
             if (file.size > 350 * 1024) throw new Error(tr('Tệp CSV quá lớn.', 'The CSV file is too large.'))
             const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-            setCsv({ text, header: true, delimiter: csvDelimiter(text) })
+            setCsv({ text, header: true, upload: true, delimiter: csvDelimiter(text) })
           })
         }}/></label>
       </div>
@@ -443,6 +457,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
                 </select>
               </label>
               {binding.constant !== undefined && !binding.column && <input aria-label={field.name + ' · ' + tr('Giá trị chung', 'Constant value')}
+                autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 value={binding.constant} onChange={event => editBinding(field.id, { constant: event.target.value })}/>}
               {columnIndex >= 0 && <small>{tr('Giá trị mẫu', 'Sample value')} · {cellText(chosen?.cells[columnIndex]) || '—'}</small>}
               {field.type === 'date' && <label>{tr('Định dạng ngày nhập', 'Input date format')}<select value={binding.date ?? 'iso'}
@@ -508,6 +523,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
               {tr('Mở kết quả', 'Open result')}</a>}</> : result?.error ?
               <span role="status">{field ? field.name + ' · ' : ''}{lang === 'en' ? result.errorEn || result.error : result.error}</span> :
               row.skip ? tr('Không xuất', 'Excluded') : tr('Hợp lệ', 'Valid')}
+              {retried.has(row.id) && <small className="muted"> · {tr('Đã chuyển sang nháp mới', 'Moved to a new draft')}</small>}
               {!batch.jobs && <label className="match-choice"><input type="checkbox" checked={!row.skip} onChange={event => {
                 edit({ ...draft, rows: draft.rows.map(item => item.id === row.id ? { ...item, skip: !event.target.checked } : item) })
               }}/>{tr('Chọn xuất', 'Include')}</label>}

@@ -22,6 +22,7 @@ export const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY ||
 
 const premiumAccounts = new Set((process.env.LENEP_PREMIUM_ACCOUNTS ?? '').split(',')
   .map(value => value.trim().toLowerCase()).filter(Boolean))
+export const premiumPilotOpen = () => process.env.LENEP_PREMIUM_ALL === '1'
 export function premiumEnabled(user: { id: string }) {
-  return process.env.LENEP_PREMIUM_ALL === '1' || premiumAccounts.has(user.id)
+  return premiumPilotOpen() || premiumAccounts.has(user.id)
 }

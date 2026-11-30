@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { matchingColumn, normalizedInput, parseCsv, sheetDate } from '../src/core/batch.ts'
 import type { Block } from '../src/core/docs.ts'
+import { google, GoogleError } from '../src/server/google.ts'
 import { scanMarks } from '../src/web/auto-mark.ts'
 
 test('Gợi ý giữ biên UTF-16, kiểu định danh, ngữ cảnh và vùng đã có', () => {
@@ -49,4 +50,17 @@ test('CSV, số theo ngôn ngữ, ngày Sheets và tiêu đề trùng', () => {
   assert.throws(() => normalizedInput({ text: '#REF!', error: true }, { type: 'string' }, {}))
   assert.equal(matchingColumn('Ngày ký', [{ id: '1', name: 'Ngay ky' }]), '1')
   assert.equal(matchingColumn('Ngày ký', [{ id: '1', name: 'Ngay ky' }, { id: '2', name: 'Ngày ký' }]), undefined)
+})
+
+test('Google Sheets phân biệt API bị tắt với thiếu quyền đọc tệp', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ error: {
+    status: 'PERMISSION_DENIED',
+    details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED' }],
+  } }, { status: 403 }))
+  const gateway = google('fixture')
+  await assert.rejects(gateway.spreadsheet('fixture'), error => error instanceof GoogleError && error.reason === 'SERVICE_DISABLED')
+  fetch.mock.mockImplementation(async () => Response.json({ error: {
+    status: 'PERMISSION_DENIED', errors: [{ reason: 'appNotAuthorizedToFile' }],
+  } }, { status: 403 }))
+  await assert.rejects(gateway.spreadsheet('fixture'), error => error instanceof GoogleError && error.reason === 'appNotAuthorizedToFile')
 })

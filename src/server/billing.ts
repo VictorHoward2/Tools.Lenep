@@ -11,7 +11,7 @@ import { uuid } from './documents.ts'
 import { grantPeriod, subscription } from './entitlements.ts'
 import { paymentProvider } from './payos.ts'
 import type { PaymentLink, PaymentProvider } from './payos.ts'
-import { webOrigin } from './settings.ts'
+import { premiumPilotOpen, webOrigin } from './settings.ts'
 
 type State = 'creating' | 'pending' | 'paid' | 'cancelled' | 'expired' | 'review' | 'refunded'
 export type Order = {
@@ -41,7 +41,7 @@ function policies() {
 }
 
 function checkoutEnabled(provider?: PaymentProvider) {
-  return !!provider && process.env.LENEP_CHECKOUT_ENABLED === '1' && Object.values(policies()).every(Boolean)
+  return !premiumPilotOpen() && !!provider && process.env.LENEP_CHECKOUT_ENABLED === '1' && Object.values(policies()).every(Boolean)
 }
 
 function safeLink(raw?: string) {
@@ -161,7 +161,7 @@ export async function manualPaymentReview(db: Database, code: number, action: 'a
 
 export function billingRoutes(db: Database, app: FastifyInstance, requireUser: ReturnType<typeof auth>['requireUser'],
   provider = paymentProvider()) {
-  app.get('/api/billing/plans', async () => ({ premium: price(), checkout: checkoutEnabled(provider), policies: policies() }))
+  app.get('/api/billing/plans', async () => ({ premium: price(), pilot: premiumPilotOpen(), checkout: checkoutEnabled(provider), policies: policies() }))
   app.get('/api/billing', async request => {
     const user = await requireUser(request)
     const orders = await db.query<Order>(select + ' WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [user.id])

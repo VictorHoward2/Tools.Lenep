@@ -5,7 +5,7 @@ import type { Language } from '../core/words.ts'
 
 type Order = { id: string; code: number; amount: number; state: string; checkout: string | null;
   created: string; paid: string | null; expires: string; days: number; quota: number }
-type Plans = { premium: { amount: number; days: number; quota: number; currency: 'VND' } | null; checkout: boolean; policies: { terms: string; privacy: string; refund: string; seller: string; support: string } }
+type Plans = { premium: { amount: number; days: number; quota: number; currency: 'VND' } | null; pilot: boolean; checkout: boolean; policies: { terms: string; privacy: string; refund: string; seller: string; support: string } }
 type Account = { premium: boolean; pilot: boolean; expires: string | null; account: string | null; support: string;
   current: { starts: string; ends: string; quota: number; used: number; reserved: number } | null; orders: Order[] }
 
@@ -67,17 +67,21 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
       </section>
       <section className="card billing-card stack">
         <h2>Premium</h2>
-        {plans?.premium ? <strong>{money(plans.premium.amount)} / {plans.premium.days} {tr('ngày', 'days')}</strong> : null}
+        {plans?.pilot ? <strong>{tr('Miễn phí trong giai đoạn thử', 'Free during testing')}</strong> : plans?.premium &&
+          <strong>{money(plans.premium.amount)} / {plans.premium.days} {tr('ngày', 'days')}</strong>}
         <ul><li>{tr('Gợi ý vùng đánh dấu', 'Suggested document marks')}</li>
           <li>{tr('Xuất hàng loạt từ bảng LENEP, Google Sheets và CSV', 'Batch export from LENEP tables, Google Sheets and CSV')}</li>
-          {plans?.premium && <li>{plans.premium.quota} {tr('lượt xuất thành công mỗi kỳ', 'successful exports per term')}</li>}</ul>
+          {plans?.premium && !plans.pilot && <li>{plans.premium.quota} {tr('lượt xuất thành công mỗi kỳ', 'successful exports per term')}</li>}</ul>
         {plans?.policies.seller && <small>{tr('Đơn vị bán', 'Seller')} · {plans.policies.seller}</small>}
         {plans && <div className="auth-actions">
           {[[plans.policies.terms, tr('Điều khoản', 'Terms')], [plans.policies.privacy, tr('Riêng tư', 'Privacy')],
             [plans.policies.refund, tr('Hoàn tiền', 'Refund policy')]].map(([url, label]) => url &&
               <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>)}
         </div>}
-        {plans?.checkout && plans.premium ? <>
+        {plans?.pilot ? <>
+          <p>{tr('Premium tự bật cho mọi tài khoản LENEP trong giai đoạn thử.', 'Premium is automatically enabled for every LENEP account during testing.')}</p>
+          {!signedIn && <button className="button primary" onClick={signIn}>{tr('Đăng nhập để dùng Premium', 'Sign in to use Premium')}</button>}
+        </> : plans?.checkout && plans.premium ? <>
           <p>{tr('Trả trước, chủ động gia hạn. Mỗi kỳ bắt đầu sau khi kỳ hiện tại kết thúc hoặc từ lúc xác nhận nếu gói đã hết hạn.',
             'Prepaid with manual renewal. A term begins when the current term ends or when payment is confirmed if access expired.')}</p>
           {signedIn ? <>
@@ -100,8 +104,8 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
       <section className="card billing-card stack">
         <h2>{tr('Gói của tôi', 'My plan')}</h2>
         <strong>{account.premium ? 'Premium' : tr('Miễn phí', 'Free')}</strong>
-        {account.expires && <p>{account.premium ? tr('Hết hạn', 'Expires') : tr('Kỳ trước kết thúc', 'Previous term ended')} · {date(account.expires)}</p>}
-        {account.pilot && <p>{tr('Đang dùng quyền thử.', 'Pilot access is active.')}</p>}
+        {account.expires && !account.pilot && <p>{account.premium ? tr('Hết hạn', 'Expires') : tr('Kỳ trước kết thúc', 'Previous term ended')} · {date(account.expires)}</p>}
+        {account.pilot && <p>{tr('Đang dùng Premium miễn phí trong giai đoạn thử.', 'Free Premium access is active during testing.')}</p>}
         {account.current && !account.pilot && <p>{tr('Kỳ hiện tại', 'Current term')} · {date(account.current.ends)}<br/>
           {account.current.used} {tr('đã dùng', 'used')} · {account.current.reserved} {tr('đang giữ', 'reserved')} · {
             account.current.quota - account.current.used - account.current.reserved} {tr('còn lại', 'remaining')}</p>}

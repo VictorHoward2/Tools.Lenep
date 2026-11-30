@@ -284,11 +284,65 @@ test('PostgreSQL: lô Premium giữ số theo thứ tự, xem trước lại khi
       assert.deepEqual(submitted.jobs.map((job: { status: { numbers: { number: string }[] } }) => job.status.numbers[0].number),
         ['127', '128'])
       await db.query('UPDATE document_batches SET paused=true WHERE id=$1', [created.id])
+      assert.equal((await post('/' + created.id + '/resume', {})).paused, false)
+      await db.query('UPDATE document_batches SET paused=true WHERE id=$1', [created.id])
       const retry = await post('/' + created.id + '/retry', {})
       assert.equal(retry.draft.rows.length, 2)
       await post('/' + created.id + '/retry', {}, 409)
       const voided = await db.query("SELECT phase FROM save_operations WHERE batch_id=$1", [created.id])
       assert.deepEqual(voided.rows.map(item => item.phase), ['void', 'void'])
+    } finally {
+      await app.close()
+      if (previous === undefined) delete process.env.LENEP_PREMIUM_ALL
+      else process.env.LENEP_PREMIUM_ALL = previous
+    }
+  }))
+
+test('PostgreSQL: đọc vùng Sheets, giá trị đã tính và lỗi quyền theo tệp', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { batchRoutes } = await import('../src/server/batches.ts')
+    const { InputError } = await import('../src/core/docs.ts')
+    const fixture = await seed(db)
+    const app = Fastify()
+    const previous = process.env.LENEP_PREMIUM_ALL
+    process.env.LENEP_PREMIUM_ALL = '1'
+    let failure: GoogleError | undefined
+    const properties = { sheetId: 7, title: "Dữ liệu A'B", gridProperties: { rowCount: 30, columnCount: 20 } }
+    const gateway = {
+      ...fakeDrive(fixture, {}).gateway,
+      async spreadsheet(_id, range) {
+        if (failure) throw failure
+        if (range) assert.equal(range, "'Dữ liệu A''B'!A2:E3")
+        return { properties: { title: 'Fixture Sheets' }, sheets: [{ properties, data: !range ? undefined : [{ rowData: [
+          { values: ['Mã', 'Ngày', 'Phí', 'Ghi chú', 'Lỗi'].map(formattedValue => ({ formattedValue })) },
+          { values: [{ formattedValue: '00125' }, { formattedValue: '03/04/2026', effectiveValue: { numberValue: 46115 },
+            effectiveFormat: { numberFormat: { type: 'DATE' } } },
+          { formattedValue: '1.250,50', effectiveValue: { numberValue: 1250.5 } }, {},
+          { formattedValue: '#REF!', effectiveValue: { errorValue: { type: 'REF' } } }] },
+        ] }] }] }
+      },
+    } satisfies Google
+    batchRoutes(db, app, async () => ({ id: fixture.user, email: null, local: true, google: false, authenticated_at: new Date() }),
+      async () => ({ gateway, subject: 'google-sub', email: null, access: 'fixture' }))
+    app.setErrorHandler((error, _request, reply) => reply.code(error instanceof InputError ? 409 : error instanceof GoogleError ? error.status : 500)
+      .send({ error: error instanceof Error ? error.message : String(error), reason: error instanceof GoogleError ? error.reason : undefined }))
+    async function read(input: object, status = 200) {
+      const result = await app.inject({ method: 'POST', url: '/api/premium/sheets', payload: { id: 'fixture_sheet', ...input } })
+      assert.equal(result.statusCode, status, result.body)
+      return result.json()
+    }
+    try {
+      assert.deepEqual((await read({})).tabs, [properties])
+      const result = await read({ tab: 7, range: 'a2:e3' })
+      assert.deepEqual(result.cells[1], ['00125', { text: '03/04/2026', date: '2026-04-03' },
+        { text: '1.250,50', value: '1250.5' }, '', { text: '#REF!', error: true }])
+      await read({ tab: 7, range: 'A2:E500' }, 409)
+      failure = new GoogleError(403, 'appNotAuthorizedToFile')
+      assert.equal((await read({}, 403)).reason, 'picker_required')
+      assert.equal((await read({ picked: true }, 403)).reason, 'google_read_unavailable')
+      failure = new GoogleError(403, 'SERVICE_DISABLED')
+      assert.match((await read({}, 409)).error, /Google Sheets API chưa được bật/)
     } finally {
       await app.close()
       if (previous === undefined) delete process.env.LENEP_PREMIUM_ALL
@@ -329,6 +383,19 @@ test('PostgreSQL: thanh toán Premium đối chiếu đúng tiền, chống webh
     })
     const quote = { amount: 5000, days: 30, quota: 1, consent: true }
     try {
+      const previous = process.env.LENEP_PREMIUM_ALL
+      process.env.LENEP_PREMIUM_ALL = '1'
+      try {
+        const plans = (await app.inject({ url: '/api/billing/plans' })).json()
+        assert.equal(plans.pilot, true)
+        assert.equal(plans.checkout, false)
+        const purchase = await app.inject({ method: 'POST', url: '/api/billing/orders', payload: quote })
+        assert.notEqual(purchase.statusCode, 200)
+        assert.equal(created, 0)
+      } finally {
+        if (previous === undefined) delete process.env.LENEP_PREMIUM_ALL
+        else process.env.LENEP_PREMIUM_ALL = previous
+      }
       const first = await app.inject({ method: 'POST', url: '/api/billing/orders', payload: quote })
       assert.equal(first.statusCode, 200, first.body)
       assert.equal(first.json().state, 'creating')

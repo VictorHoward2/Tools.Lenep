@@ -203,9 +203,13 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
         }))
       return { id, title: book.properties.title, tabs, cells }
     } catch (error) {
-      if (error instanceof GoogleError && [403, 404].includes(error.status) &&
-        !['SERVICE_DISABLED', 'accessNotConfigured'].includes(error.reason)) {
-        throw new GoogleError(error.status, request.body.picked ? 'google_read_unavailable' : 'picker_required')
+      if (error instanceof GoogleError) {
+        if (['SERVICE_DISABLED', 'accessNotConfigured'].includes(error.reason)) throw new InputError(
+          'Google Sheets API chưa được bật cho LENEP. Bạn có thể dùng bảng LENEP hoặc tệp CSV.',
+          'The Google Sheets API is not enabled for LENEP. You can use a LENEP table or a CSV file.')
+        if ([403, 404].includes(error.status)) {
+          throw new GoogleError(error.status, request.body.picked ? 'google_read_unavailable' : 'picker_required')
+        }
       }
       throw error
     }
