@@ -116,7 +116,7 @@ Mỗi lượt tạo tệp riêng trên Drive. Kiểm tra trường **status** tr
 
 ### Gắn dịch vụ với tài khoản của bạn
 
-1. Đưa mã LENEP lên kho GitHub riêng tư mà Render được phép đọc. Dùng kho trống khi tạo mới để có thể đưa lịch sử Git hiện tại lên. Giữ `.env`, tệp thông số, bằng chứng kiểm thử và bản sao lưu ngoài Git. [Đưa dự án cục bộ lên GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+1. Đưa mã LENEP lên kho GitHub mà Render đọc được. Dịch vụ hiện dùng nhánh `master` của kho công khai **VictorHoward2/Tools.Lenep**. Giữ `.env`, tệp thông số, bằng chứng kiểm thử và bản sao lưu ngoài Git. [Kho nguồn LENEP](https://github.com/VictorHoward2/Tools.Lenep)
 2. Tạo một dự án PostgreSQL trên Neon Free. Trong **Connect**, lấy URL kết nối **Direct** dành cho máy chủ và đặt `sslmode=verify-full` để xác thực máy chủ PostgreSQL. Dùng một cơ sở dữ liệu mới nếu chỉ cần đưa website lên. Việc chuyển dữ liệu hiện tại cần sao lưu riêng, kèm khóa mã hóa hiện tại nếu chuyển cả kết nối Drive. [Kết nối Neon Postgres](https://neon.com/docs/connect/connect-from-any-app)
 3. Trong Render, chọn **New → Blueprint**, kết nối kho riêng tư và dùng `render.yaml` với gói **Free**. Điền URL Neon vào biến `DATABASE_URL` trên Render. Blueprint tạo `TOKEN_ENCRYPTION_KEY` và áp dụng migration lúc khởi động. Giữ khóa để các lần triển khai sau tiếp tục giải mã kết nối Drive. [Render Blueprints](https://render.com/docs/infrastructure-as-code)
 4. Khi Render báo **Live**, lấy địa chỉ HTTPS của dịch vụ. Mở trang chính và đường dẫn `/healthz`. Cần thấy trang đăng nhập LENEP và `{"status":"ok"}` tương ứng. Nếu dùng tên miền riêng, khai báo tên miền trên Render, sau đó đặt `WEB_ORIGIN` theo tên miền đó. [Tên miền riêng trên Render](https://render.com/docs/custom-domains)
@@ -131,4 +131,9 @@ Mỗi lượt tạo tệp riêng trên Drive. Kiểm tra trường **status** tr
 
 Render Free có thể mất khoảng một phút để mở lại sau 15 phút không có lưu lượng. Neon Free có hạn mức tính toán hằng tháng và dung lượng lưu trữ. [Giới hạn Render Free](https://render.com/docs/free) · [Hạn mức Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project)
 
-Đã kiểm tra bản build, cấu trúc Blueprint và mô phỏng cấu hình Render với PostgreSQL cục bộ. Còn chờ triển khai thật, kết nối Neon, đăng nhập Google và thử Picker trên điện thoại ở địa chỉ mới.
+### Kết quả kiểm tra trên Render ngày 30/11/2026
+
+1. Mở [LENEP](https://lenep.onrender.com/) bằng trình duyệt điện thoại. Cần thấy màn hình đăng nhập. Bản triển khai dùng Render Free và lưu dữ liệu trên Neon.
+2. Kiểm tra [trạng thái dịch vụ](https://lenep.onrender.com/healthz). Khi máy chủ và PostgreSQL sẵn sàng, trang trả `{"status":"ok"}`.
+3. Tạo tài khoản thử, mở **Tài liệu của tôi**, đăng xuất và đăng nhập lại. Cần thấy thư viện trống của tài khoản vừa tạo. Luồng này đã được xác nhận trên dịch vụ thật, và màn hình đăng nhập đã được kiểm tra ở chiều rộng 390 px.
+4. Google Cloud yêu cầu chủ tài khoản bật xác minh hai bước trước khi có thể cấu hình OAuth. Sau khi bật và mở lại trang Credentials, tiếp tục phần **Kết nối Google và kiểm tra trên điện thoại**. Chờ xác nhận Google OAuth, Drive, Picker, lưu Google Docs và email đặt lại mật khẩu trên địa chỉ mới.
