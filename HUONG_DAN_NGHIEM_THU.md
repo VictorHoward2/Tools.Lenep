@@ -27,7 +27,7 @@ Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường** v
 
 1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy ô tên đã điền **Số hợp đồng** và kiểu **Số nguyên**. Sửa thử tên hoặc kiểu trước khi chọn **Thêm vị trí**.
 2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
-3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Mở **Các vị trí đã đánh dấu** để chỉnh phạm vi, tách hoặc xóa từng vị trí. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen.
+3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Mở **Các vị trí đã đánh dấu** để chỉnh phạm vi, tách hoặc xóa từng vị trí. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen, rồi dùng **Tài liệu** để quay lại đánh dấu tiếp.
 4. Chọn **Lưu cấu hình**. Cần thấy thông báo thành công và trang **Tài liệu của tôi**. Mở lại tài liệu từ danh sách để nhập dữ liệu. Sau khi lưu bản sao hoặc ghi trực tiếp thành công, cần trở về cùng trang này và thấy liên kết kết quả ở đầu trang.
 
 ### Thiết lập hợp đồng thử
@@ -90,10 +90,14 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 ### Kiểm tra giao diện ở chiều rộng hẹp
 
-1. Mở LENEP ở chiều rộng khoảng 390 px. Vào **Tài liệu của tôi**, **Lịch sử cập nhật** và **Tài khoản**. Các nút chính phải đọc và bấm được, toàn trang không cần cuộn ngang.
-2. Mở mẫu thử và nhập một giá trị. Cần thấy trường bắt buộc và **Xem trước**. Với điện thoại thật, thử thêm thao tác bôi đen bằng tay, bấm **Xem gợi ý trường**, rồi xác nhận tên và kiểu dữ liệu.
+1. Mở LENEP trên điện thoại hoặc ở chiều rộng 320–390 px. Dùng bốn nút đầu trang để đổi giữa **Mẫu**, **Tài liệu**, **Lịch sử** và **Tài khoản**. Cần thấy mục hiện tại được tô màu và các trang không cần cuộn ngang.
+2. Mở một Docs thử chưa đánh dấu. Trong khung **Tài liệu**, nhấn giữ một giá trị rồi kéo hai đầu vùng chọn. Bấm **Xem gợi ý trường**. Cần thấy đúng chuỗi đã chọn và gợi ý **Tên trường**, **Kiểu dữ liệu**. Bấm **Thêm vị trí**, rồi dùng **Tài liệu** để đánh dấu tiếp. Với tài liệu dài, cuộn xuống và kiểm tra thanh chuyển khung vẫn hiện.
+3. Trong **Thiết lập**, mở **Các vị trí đã đánh dấu** và chọn **Chỉnh phạm vi**. LENEP cần mở lại tài liệu và hiển thị **Hủy chỉnh phạm vi** cạnh hướng dẫn. Hủy rồi lưu cấu hình. Mở lại tài liệu từ thư viện và xác nhận LENEP vào thẳng **Nhập dữ liệu**.
+4. Bấm **Xem trước** khi còn thiếu một trường bắt buộc. Cần thấy lỗi tại trường. Điền giá trị, thử chạm tên trường để xem vị trí trong tài liệu, rồi trở về **Nhập dữ liệu**. Đầu vào đã điền phải còn nguyên.
+5. Xem trước một giá trị dài. Cần thấy tên trường ở trên và **Trước** / **Sau** bên dưới, kể cả ở 320 px. Bật **Hiện vị trí giữ nguyên**, rồi **Tạo bản sao** và xác nhận trở về **Tài liệu của tôi** với liên kết kết quả.
+6. Trên màn hình rộng, kiểm tra tài liệu và bảng trường vẫn nằm cạnh nhau.
 
-Trong lần kiểm tra giao diện này, luồng đánh dấu, lưu cấu hình, mở lại ngay, nhập dữ liệu, lọc bản xem trước và tạo bản sao đã chạy trên trình duyệt với Google Docs thử. Các trang thư viện, lịch sử, tài khoản và nhập liệu đã được kiểm tra ở chiều rộng 390 px. Còn chờ xác nhận Picker bằng OAuth thông thường, gửi email đặt lại mật khẩu với SMTP và thao tác bôi đen trên thiết bị cảm ứng thật.
+Đã kiểm tra giao diện ở 320 và 390 px, thay đổi vùng chọn trong trình duyệt và luồng lưu trọn vẹn với Google Docs thử trên máy cục bộ. Còn chờ kiểm tra bằng ngón tay và bàn phím ảo trên iPhone hoặc Android, cùng OAuth/Picker ở địa chỉ Render và gửi email đặt lại mật khẩu với SMTP.
 
 ## 4. Chạy lại bằng lệnh
 
