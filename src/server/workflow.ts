@@ -22,9 +22,9 @@ export async function mark(gateway: Google, doc: Snapshot, selections: Selection
   return { marked, occurrences }
 }
 
-export function buildPreview(doc: Snapshot, occurrences: Occurrence[], values: Map<string, string>) {
+export function buildPreview(doc: Snapshot, occurrences: Occurrence[], values: Map<string, string>, sourceFingerprint = fingerprint(doc)) {
   const plan = replacementPlan(doc, occurrences, values)
-  return { ...plan, source: doc, fingerprint: fingerprint(doc), occurrences, values }
+  return { ...plan, source: doc, fingerprint: sourceFingerprint, occurrences, values }
 }
 
 export type Preview = ReturnType<typeof buildPreview>

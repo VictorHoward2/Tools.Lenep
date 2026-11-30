@@ -6,7 +6,7 @@ import type { Translate } from './field-editor.tsx'
 export type Task = (label: string, run: () => Promise<void>) => void
 export type Session = {
   user: {email: string | null; local: boolean; google: boolean} | null
-  account: string; driveState: string; configured: boolean; testMode: boolean
+  account: string; driveState: string; configured: boolean; testMode: boolean; premium: boolean
 }
 export type Reservation = { field_id: string; number: string; state: 'reserved' | 'committed' | 'void' }
 export type Job = {
@@ -110,9 +110,9 @@ function access(doc: LibraryDoc, tr: Translate) {
   }
 }
 
-export function Library({ docs, tr, lang, open, rename, remove, add }: {
+export function Library({ docs, tr, lang, open, rename, remove, add, batch }: {
   docs: LibraryDoc[]; tr: Translate; lang: string; open: (id: string) => void
-  rename: (id: string, name: string) => void; remove: (id: string) => void; add: () => void
+  rename: (id: string, name: string) => void; remove: (id: string) => void; add: () => void; batch?: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('recent')
@@ -159,6 +159,9 @@ export function Library({ docs, tr, lang, open, rename, remove, add }: {
             </button>
           </div>
           {actions === item.file_id && <div className="auth-actions portal-row-actions">
+            {batch && item.configured && <button className="button subtle" onClick={() => batch(item.file_id)}>
+              {tr('Xuất hàng loạt', 'Batch export')}</button>}
+
             <button className="button subtle" onClick={() => { setName(item.display_name || item.title); setEdit(item.file_id); setActions('') }}>
               <Pencil size={16}/>{tr('Đổi tên hiển thị', 'Rename display name')}
             </button>
@@ -219,7 +222,7 @@ export function History({ jobs, tr, lang, show, reuse }: {
 }
 
 export function JobPanel({ job, tr, resolve, adopt }: {
-  job: Job; tr: Translate; resolve: (action: 'resume' | 'void', target?: string) => void; adopt: () => void
+  job: Job; tr: Translate; resolve: (action: 'resume' | 'void', target?: string) => void; adopt?: () => void
 }) {
   const [chosen, setChosen] = useState('')
   useEffect(() => setChosen(job.target ?? (job.alternatives.length === 1 ? job.alternatives[0] : '')), [job.id, job.target, job.alternatives.join(',')])
@@ -230,7 +233,7 @@ export function JobPanel({ job, tr, resolve, adopt }: {
         {job.numbers.length ? ' · ' + tr('Số', 'Number') + ' ' + job.numbers.map(item => item.number).join(', ') : ''}</small>
     </div>
     {job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>}
-    {job.state === 'done' && <button className="button subtle" onClick={adopt}>{tr('Dùng kết quả cho lần tiếp theo', 'Use result for the next update')}</button>}
+    {job.state === 'done' && adopt && <button className="button subtle" onClick={adopt}>{tr('Dùng kết quả cho lần tiếp theo', 'Use result for the next update')}</button>}
     {job.state === 'verify_manual' && <div className="auth-actions">
       {job.alternatives.length > 1 && job.alternatives.map((file, index) =>
         <a key={file} href={docsUrl(file)} target="_blank" rel="noreferrer">

@@ -3,6 +3,7 @@ import webFiles from '@fastify/static'
 import { fileURLToPath } from 'node:url'
 import { InputError } from '../core/docs.ts'
 import { auth, AuthError } from './auth.ts'
+import { batchRoutes } from './batches.ts'
 import { database } from './db.ts'
 import { documentRoutes } from './documents.ts'
 import { GoogleError } from './google.ts'
@@ -53,6 +54,7 @@ app.setErrorHandler((error, _request, reply) => {
 
 const { requireUser } = auth(db, app)
 documentRoutes(db, app, requireUser)
+batchRoutes(db, app, requireUser)
 app.get('/healthz', async (_request, reply) => {
   try {
     await db.query('SELECT 1')

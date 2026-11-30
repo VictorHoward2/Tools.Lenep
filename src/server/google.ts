@@ -40,6 +40,13 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
+export type Spreadsheet = {
+  properties: { title: string }
+  sheets: { properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } }
+    data?: { rowData?: { values?: { formattedValue?: string; effectiveValue?: { numberValue?: number; errorValue?: unknown }
+      effectiveFormat?: { numberFormat?: { type?: string } } }[] }[] }[] }[]
+}
+
 export type OAuthToken = { access_token: string; refresh_token?: string; scope?: string; expires_in: number; id_token?: string }
 export function exchange(parameters: Record<string, string>) {
   return json<OAuthToken>('https://oauth2.googleapis.com/token', {
@@ -56,6 +63,12 @@ export function google(token: string) {
     })
   }
   return {
+    spreadsheet: (id: string, range?: string) => request<Spreadsheet>(
+      'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(id) + '?' + new URLSearchParams({
+        fields: range ? 'properties(title),sheets(properties(sheetId,title),data(rowData(values(formattedValue,effectiveValue,effectiveFormat(numberFormat)))))'
+          : 'properties(title),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))',
+        ...(range ? { ranges: range } : {}),
+      })),
     profile: () => request<{ sub: string; email?: string }>('https://openidconnect.googleapis.com/v1/userinfo'),
     get: (id: string, readOnly = false) => request<Snapshot>(docs + '/' + encodeURIComponent(id) +
       '?includeTabsContent=true&suggestionsViewMode=' + (readOnly ? 'PREVIEW_WITHOUT_SUGGESTIONS' : 'SUGGESTIONS_INLINE')),

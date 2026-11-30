@@ -19,3 +19,9 @@ export const redirect = process.env.GOOGLE_REDIRECT_URI || new URL(
 export const databaseUrl = process.env.DATABASE_URL || ''
 export const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY ||
   testConfig.match(/^TOKEN_ENCRYPTION_KEY\s+(\S+)/m)?.[1] || ''
+
+const premiumAccounts = new Set((process.env.LENEP_PREMIUM_ACCOUNTS ?? '').split(',')
+  .map(value => value.trim().toLowerCase()).filter(Boolean))
+export function premiumEnabled(user: { id: string }) {
+  return process.env.LENEP_PREMIUM_ALL === '1' || premiumAccounts.has(user.id)
+}

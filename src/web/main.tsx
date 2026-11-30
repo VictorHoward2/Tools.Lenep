@@ -10,6 +10,11 @@ import { maxOccurrences } from '../core/docs.ts'
 import { defaultField } from '../core/fields.ts'
 import type { FieldDraft, FieldInput, FieldOutput, FieldType } from '../core/fields.ts'
 import type { Language } from '../core/words.ts'
+import { scanMarks } from './auto-mark.ts'
+import type { Suggestion } from './auto-mark.ts'
+import { AutoMarkPanel } from './auto-mark-panel.tsx'
+import type { MarkChoice } from './auto-mark-panel.tsx'
+import { BatchPanel } from './batch-panel.tsx'
 import { api, ApiError } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
 import { FieldHelp } from './field-help.tsx'
@@ -35,7 +40,7 @@ type Doc = {
 }
 type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[] }
 type Edit = { regions: Region[]; fields: FieldDraft[] }
-type View = 'workspace' | 'library' | 'history' | 'account'
+type View = 'workspace' | 'library' | 'history' | 'account' | 'batches'
 type Pane = 'document' | 'fields'
 const emptyEdit: Edit = { regions: [], fields: [] }
 const lineBreak = /[\r\n\v\f\u0085\u2028\u2029]/
@@ -50,16 +55,18 @@ function point(node: Node, offset: number) {
   return { index: Number(block.dataset.docStart) + range.toString().length, block }
 }
 
-function renderBlock(block: Block, regions: Region[], active: string, choose: (id: string) => void) {
+function renderBlock(block: Block, regions: Region[], active: string, choose: (id: string) => void, suggested: Range[] = []) {
   return block.runs.map(run => {
     const relevant = regions.filter(item => item.range.startIndex < run.end && item.range.endIndex > run.start)
-    const points = Array.from(new Set([run.start, run.end, ...relevant.flatMap(({ range }) => [
+    const proposed = suggested.filter(range => range.startIndex < run.end && range.endIndex > run.start)
+    const points = Array.from(new Set([run.start, run.end, ...[...relevant.map(item => item.range), ...proposed].flatMap(range => [
       Math.max(run.start, range.startIndex), Math.min(run.end, range.endIndex),
     ])])).sort((a, b) => a - b)
     return points.slice(0, -1).map((start, i) => {
       const region = relevant.find(item => item.range.startIndex <= start && item.range.endIndex > start)
       return <span key={start} data-start={start}
-        className={region ? 'marked ' + (region.id === active ? 'marked-active' : '') : undefined}
+        className={region ? 'marked ' + (region.id === active ? 'marked-active' : '') :
+          proposed.some(range => range.startIndex <= start && range.endIndex > start) ? 'proposed-mark' : undefined}
         style={{ fontWeight: run.style.bold ? 700 : undefined, fontStyle: run.style.italic ? 'italic' : undefined,
           textDecoration: run.style.underline ? 'underline' : undefined }}
         onClick={() => region && choose(region.id)}>{run.text.slice(start - run.start, points[i + 1] - run.start)}</span>
@@ -78,6 +85,8 @@ function App() {
   const [library, setLibrary] = useState<LibraryDoc[]>([])
   const [history, setHistory] = useState<Job[]>([])
   const [url, setUrl] = useState('')
+  const [batchFile, setBatchFile] = useState('')
+  const [autoMarks, setAutoMarks] = useState<Suggestion[]>()
   const [showDocChooser, setShowDocChooser] = useState(false)
   const [pickerExpected, setPickerExpected] = useState('')
   const [tabId, setTab] = useState('')
@@ -217,7 +226,7 @@ function App() {
     setEdit(next); setInspect(next.fields[0]?.id ?? '')
     const shouldMark = !!savedMark || !item.version || !!item.missing.length
     setEditing(shouldMark); setPane(shouldMark && item.editable ? 'document' : 'fields')
-    cancelSelection(); setTouchMode(false); setAdding(''); setActive('')
+    setAutoMarks(undefined); cancelSelection(); setTouchMode(false); setAdding(''); setActive('')
     setPreview(undefined); setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
     setShowDocChooser(false)
     setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
@@ -351,6 +360,7 @@ function App() {
       return false
     }
     setSelectionError('')
+    setAutoMarks(undefined)
     if (selection?.range.tabId === range.tabId && selection.range.startIndex === range.startIndex &&
       selection.range.endIndex === range.endIndex) return true
     const suggestion = suggestField(candidate.text, candidate.before, typeLabel, edit.fields.map(field => field.name))
@@ -359,6 +369,58 @@ function App() {
     setAdding(''); setNewName(''); setNewType(suggestion.data.type)
     scrollMarkingToTop()
     return true
+  }
+
+  function suggestRegions() {
+    if (!tab) return
+    if (edit.regions.some(region => region.range.tabId !== tab.id)) {
+      setSelectionError(tr('Hãy quét tab đang chứa các vùng đã đánh dấu.', 'Scan the tab that contains the marked occurrences.'))
+      return
+    }
+    cancelSelection(); setTouchMode(false); setAutoMarks(scanMarks(tab.blocks, occupied, edit.fields)); showPane('fields')
+  }
+
+  function applyRegions(choices: MarkChoice[]) {
+    if (!doc || !tab || edit.regions.length + choices.length > maxOccurrences) return
+    if (choices.some(({ suggestion }) => edit.regions.some(region =>
+      region.range.tabId !== suggestion.range.tabId || overlaps(region.range, suggestion.range)))) {
+      setSelectionError(tr('Các vùng đã thay đổi. Hãy quét lại.', 'Marked regions changed. Scan again.'))
+      return
+    }
+    task(tr('Đang xác minh tài liệu', 'Checking document revision'), async () => {
+      await api('premium/mark-check', lang, { id: doc.id, revision: doc.revisionId })
+      const fields = [...edit.fields], regions = [...edit.regions]
+      const groups = new Map<string, FieldDraft>()
+      for (const { suggestion, fieldId, name, type, dateFormat, locale } of choices) {
+        const group = fieldId === 'group' ? suggestion.group : undefined
+        let field = group ? groups.get(group) : fields.find(item => item.id === fieldId)
+        if (!field) {
+          let code = suggestion.code
+          if (!/^[A-Za-z_]/.test(code)) code = 'field_' + code
+          code = code.slice(0, 32)
+          const base = code
+          let suffix = 2
+          while (fields.some(item => item.code === code)) code = base.slice(0, 27) + '_' + suffix++
+          field = {
+            ...defaultField(crypto.randomUUID(), name.trim() || suggestion.name, code),
+            ...(type === suggestion.data.type ? suggestion.data : { type }),
+            ...(type === 'date' && dateFormat ? { dateFormat } : {}),
+            ...(locale ? { locale } : {}),
+          }
+          fields.push(field)
+          if (group) groups.set(group, field)
+        }
+        regions.push({ id: crypto.randomUUID(), field: field.name, fieldId: field.id, range: suggestion.range })
+      }
+      changeEdit({ fields, regions })
+      setAutoMarks(undefined)
+      inspectField(regions.at(-1)!.fieldId)
+    })
+  }
+
+  function openBatches(file = '') {
+    setBatchFile(file)
+    go('batches')
   }
 
   function nextCode() {
@@ -508,7 +570,7 @@ function App() {
 
   const pageTitles: Record<View, string> = {
     workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
-    history: tr('Lịch sử cập nhật', 'Update history'), account: tr('Tài khoản và kết nối', 'Account and connections'),
+    history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
   const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span></div></div>
 
@@ -581,6 +643,7 @@ function App() {
             await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false)
             setPickerExpected(''); setJob(current => current?.state === 'done' ? undefined : current); setNotice('')
           })}
+          batch={session.premium ? openBatches : undefined}
           open={id => task(tr('Đang mở tài liệu', 'Opening document'), () => open(id))}
           rename={(id, name) => task(tr('Đang đổi tên', 'Renaming'), async () => {
             await api('documents/rename', lang, { id, name }); setLibrary(await api<LibraryDoc[]>('documents', lang))
@@ -588,7 +651,12 @@ function App() {
             await api('documents/remove', lang, { id }); setLibrary(await api<LibraryDoc[]>('documents', lang))
             if (doc?.id === id) { setDoc(undefined); setDirty(false); setPreview(undefined) }
           })}/>}
-        {session?.user && !resetRequested && view === 'history' && <History jobs={history} tr={tr} lang={lang} show={setJob} reuse={reuse}/>}
+        {session?.user && !resetRequested && view === 'history' && <>
+          {session.premium && <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>}
+          <History jobs={history} tr={tr} lang={lang} show={setJob} reuse={reuse}/>
+        </>}
+        {session?.user && session.premium && !resetRequested && view === 'batches' &&
+          <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr}/>}
         {session?.user && !resetRequested && view === 'workspace' && workspace()}
       </section>
     </main>
@@ -645,7 +713,7 @@ function App() {
               onClick={() => showPane('document')}><FileText size={17}/>{tr('Tài liệu', 'Document')}</button>
             <button type="button" aria-controls="marking-panel" aria-pressed={pane === 'fields'}
               className={editing && (selection || touchBlock) && pane === 'document' ? 'pending-selection' : undefined}
-              onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? selection && pane === 'document'
+              onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? (selection || autoMarks) && pane === 'document'
                 ? tr('Xem gợi ý trường', 'Review suggested field') : tr('Thiết lập', 'Configure') : tr('Nhập dữ liệu', 'Enter values')}</button>
           </div>
           {selectionError && <p className="notice error" role="alert">{selectionError}</p>}
@@ -661,10 +729,12 @@ function App() {
             {doc.tabs.map(item =>
               <button type="button" key={item.id} role="tab" aria-selected={item.id === tabId} className={item.id === tabId ? 'selected' : ''}
                 onClick={() => {
-                  setTab(item.id); clearProposal()
+                  setTab(item.id); clearProposal(); setAutoMarks(undefined)
                 }}>{item.path.split('/').length > 2 ? '↳ ' : ''}{item.title}</button>)}
           </div>}
           {editing && doc.editable && tab && <div className="mark-tools">
+            {session?.premium && <button className="button subtle" disabled={!!busy} onClick={suggestRegions}>
+              <Sparkles size={16}/>{tr('Gợi ý đánh dấu', 'Suggest marks')}</button>}
             <button className="button subtle" type="button" aria-pressed={touchMode} onClick={() => {
               clearProposal(); setTouchMode(!touchMode)
             }}>{tr('Chọn bằng chạm', 'Tap to select')}</button>
@@ -715,7 +785,23 @@ function App() {
             </FieldHelp>
           </div>}
           <div className="fields-content" ref={markingContent}>
-            {editing ? markPanel() : fillPanel()}
+            {editing && autoMarks && tab ? <AutoMarkPanel suggestions={autoMarks} fields={edit.fields}
+            remaining={maxOccurrences - edit.regions.length} busy={!!busy} tr={tr} apply={applyRegions}
+            close={() => setAutoMarks(undefined)}
+            locate={item => {
+              const block = tab.blocks.find(block => block.start <= item.range.startIndex && block.end >= item.range.endIndex)
+              if (block) {
+                showPane('document')
+                requestAnimationFrame(() => paper.current?.querySelector('[data-doc-start="' + block.start + '"]')?.scrollIntoView({ block: 'center' }))
+              }
+            }}
+            adjust={item => {
+              const block = tab.blocks.find(block => block.start <= item.range.startIndex && block.end >= item.range.endIndex)
+              setAutoMarks(undefined)
+              if (block) proposeRange(block, item.range)
+              showPane('document')
+              setSelectionError(tr('Bôi đen lại phần chữ muốn dùng rồi xác nhận vùng.', 'Select the desired text again, then confirm the region.'))
+            }}/> : editing ? markPanel() : fillPanel()}
           </div>
           {(!editing || edit.regions.length > 0 || !!(doc.version && !doc.missing.length)) && <div className="card-foot">
             <span className="draft-status" role="status">{dirty ? tr('Đang lưu nháp…', 'Saving draft…') :

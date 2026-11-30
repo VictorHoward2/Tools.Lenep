@@ -34,7 +34,7 @@ type StatusProof = WriteProof & { revision: string }
 export type Job = {
   id: string; user_id: string; operation_key: string; run_id: string; intent: Intent; phase: Phase
   target_id: string | null; proof: StatusProof | null; outcome: string | null; candidate_files: string[]; resume_phase: Phase | null
-  attempts: number; lease_version: string; lease_until: Date | null; updated_at: Date
+  attempts: number; batch_id?: string | null; lease_version: string; lease_until: Date | null; updated_at: Date
 }
 const jobs = 'SELECT * FROM save_operations'
 const running = new Set<Phase>(['queued', 'copy_sent', 'copy_ready', 'write_sent'])
@@ -56,48 +56,50 @@ export function getJob(db: Query, user: string, id: string) {
 }
 
 export async function enqueue(db: Database, user: string, key: string, intent: Intent) {
-  return tx(db, async client => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [user + ':' + key])
-    const previous = await row<Job>(client, jobs + ' WHERE user_id=$1 AND operation_key=$2', [user, key])
-    if (previous) {
-      if (ordered(previous.intent) !== ordered(intent)) throw new InputError('Mã thao tác đã gắn với ý định lưu khác.', "This operation key is already bound to a different save intent.")
-      return previous
-    }
-    const run = await loadRun(client, user, intent.runId)
-    if (!run) throw new InputError('Bản xem trước không tồn tại.', "This preview does not exist.")
-    const document = await row<{ active_version: string | null; removed: boolean }>(client,
-      'SELECT active_version,removed FROM documents WHERE user_id=$1 AND file_id=$2 FOR UPDATE', [user, run.file_id])
-    if (document?.removed || document?.active_version !== run.template_version) {
-      throw new InputError('Cấu hình đã đổi. Hãy tạo lại bản xem trước.', "The template changed. Create a new preview.")
-    }
-    if (intent.mode === 'existing' && (!run.template_version || run.payload.source.readOnly)) {
-      throw new InputError('Ghi trực tiếp cần cấu hình và quyền sửa tài liệu.',
-        'An in-place write requires a saved template and permission to edit the document.')
-    }
-    if (intent.mode === 'existing' && run.payload.values.some(([, text]) => text === '')) {
-      throw new InputError('Xuất trống sẽ mất neo trên mẫu. Hãy giữ nội dung hoặc lưu bản sao mới.', "A blank value would remove the template range. Keep the value or save a copy.")
-    }
-    const id = randomUUID()
-    const job = await row<Job>(client, `INSERT INTO save_operations(id,user_id,operation_key,run_id,intent,phase)
-      VALUES ($1,$2,$3,$4,$5,'queued') RETURNING *`, [id, user, key, run.id, JSON.stringify(intent)])
-    const entries = [...run.payload.candidates].sort(([a], [b]) => a < b ? -1 : 1)
-    for (const [field, candidate] of entries) {
-      await client.query(`INSERT INTO number_heads(user_id,series_id,field_id,allocated)
-        VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [user, run.series_id, field, candidate.previous])
-      const head = await client.query(`UPDATE number_heads SET allocated=$5
-        WHERE user_id=$1 AND series_id=$2 AND field_id=$3 AND allocated=$4`,
-        [user, run.series_id, field, candidate.previous, candidate.value])
-      if (!head.rowCount) throw new CounterConflict(run.draft_id)
-      await client.query(`INSERT INTO number_reservations(user_id,series_id,field_id,number,operation_id,state)
-        VALUES ($1,$2,$3,$4,$5,'reserved')`, [user, run.series_id, field, candidate.value, id])
-    }
-    return job!
-  }).catch(async error => {
+  return tx(db, client => enqueueInTransaction(client, user, key, intent)).catch(async error => {
     if (error instanceof CounterConflict) {
       await db.query('UPDATE update_drafts SET candidates=$3 WHERE id=$1 AND user_id=$2', [error.draft, user, '[]'])
     }
     throw error
   })
+}
+
+export async function enqueueInTransaction(client: Query, user: string, key: string, intent: Intent, batchId?: string) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [user + ':' + key])
+  const previous = await row<Job>(client, jobs + ' WHERE user_id=$1 AND operation_key=$2', [user, key])
+  if (previous) {
+    if (ordered(previous.intent) !== ordered(intent)) throw new InputError('Mã thao tác đã gắn với ý định lưu khác.', "This operation key is already bound to a different save intent.")
+    return previous
+  }
+  const run = await loadRun(client, user, intent.runId)
+  if (!run) throw new InputError('Bản xem trước không tồn tại.', "This preview does not exist.")
+  const document = await row<{ active_version: string | null; removed: boolean }>(client,
+    'SELECT active_version,removed FROM documents WHERE user_id=$1 AND file_id=$2 FOR UPDATE', [user, run.file_id])
+  if (document?.removed || document?.active_version !== run.template_version) {
+    throw new InputError('Cấu hình đã đổi. Hãy tạo lại bản xem trước.', "The template changed. Create a new preview.")
+  }
+  if (intent.mode === 'existing' && (!run.template_version || run.payload.source.readOnly)) {
+    throw new InputError('Ghi trực tiếp cần cấu hình và quyền sửa tài liệu.',
+      'An in-place write requires a saved template and permission to edit the document.')
+  }
+  if (intent.mode === 'existing' && run.payload.values.some(([, text]) => text === '')) {
+    throw new InputError('Xuất trống sẽ mất neo trên mẫu. Hãy giữ nội dung hoặc lưu bản sao mới.', "A blank value would remove the template range. Keep the value or save a copy.")
+  }
+  const id = randomUUID()
+  const job = await row<Job>(client, `INSERT INTO save_operations(id,user_id,operation_key,run_id,intent,phase,batch_id)
+    VALUES ($1,$2,$3,$4,$5,'queued',$6) RETURNING *`, [id, user, key, run.id, JSON.stringify(intent), batchId ?? null])
+  const entries = [...run.payload.candidates].sort(([a], [b]) => a < b ? -1 : 1)
+  for (const [field, candidate] of entries) {
+    await client.query(`INSERT INTO number_heads(user_id,series_id,field_id,allocated)
+      VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [user, run.series_id, field, candidate.previous])
+    const head = await client.query(`UPDATE number_heads SET allocated=$5
+      WHERE user_id=$1 AND series_id=$2 AND field_id=$3 AND allocated=$4`,
+      [user, run.series_id, field, candidate.previous, candidate.value])
+    if (!head.rowCount) throw new CounterConflict(run.draft_id)
+    await client.query(`INSERT INTO number_reservations(user_id,series_id,field_id,number,operation_id,state)
+      VALUES ($1,$2,$3,$4,$5,'reserved')`, [user, run.series_id, field, candidate.value, id])
+  }
+  return job!
 }
 
 class CounterConflict extends InputError {
@@ -111,8 +113,9 @@ class CounterConflict extends InputError {
 
 export function claim(db: Database) {
   return row<Job>(db, `WITH ready AS (
-    SELECT id FROM save_operations WHERE phase IN ('queued','copy_sent','copy_ready','write_sent')
+    SELECT id FROM save_operations s WHERE phase IN ('queued','copy_sent','copy_ready','write_sent')
       AND next_at<=now() AND (lease_until IS NULL OR lease_until<now())
+      AND (phase<>'queued' OR NOT EXISTS (SELECT 1 FROM document_batches b WHERE b.id=s.batch_id AND b.paused))
     ORDER BY next_at,id FOR UPDATE SKIP LOCKED LIMIT 1
   ) UPDATE save_operations s SET lease_version=s.lease_version+1,
       lease_until=now()+($1 * interval '1 second'),updated_at=now()
@@ -137,10 +140,15 @@ class LeaseLost extends Error {}
 async function wait(db: Database, job: Job, outcome: string, candidates: string[] = [], immediatelyManual = false) {
   const next = job.attempts + 1
   const phase = immediatelyManual || next >= maxChecks ? 'verify_manual' : job.phase
-  await db.query(`UPDATE save_operations SET phase=$3,attempts=$4,outcome=$5,candidate_files=$6,
-    next_at=now()+($7 * interval '1 second'),lease_until=NULL,updated_at=now(),
-    resume_phase=CASE WHEN $3='verify_manual' THEN phase ELSE NULL END WHERE id=$1 AND lease_version=$2`,
-    [...owned(job), phase, next, outcome, JSON.stringify(candidates), Math.min(120, 2 ** next)])
+  await tx(db, async client => {
+    const updated = await client.query(`UPDATE save_operations SET phase=$3,attempts=$4,outcome=$5,candidate_files=$6,
+      next_at=now()+($7 * interval '1 second'),lease_until=NULL,updated_at=now(),
+      resume_phase=CASE WHEN $3='verify_manual' THEN phase ELSE NULL END WHERE id=$1 AND lease_version=$2`,
+      [...owned(job), phase, next, outcome, JSON.stringify(candidates), Math.min(120, 2 ** next)])
+    if (updated.rowCount && job.batch_id && outcome === 'reconnect_drive') {
+      await client.query('UPDATE document_batches SET paused=true,updated_at=now() WHERE id=$1', [job.batch_id])
+    }
+  })
 }
 
 async function conflict(db: Database, job: Job, outcome: string) {
@@ -148,6 +156,9 @@ async function conflict(db: Database, job: Job, outcome: string) {
     const saved = await row(client, `UPDATE save_operations SET phase='conflict',outcome=$3,lease_until=NULL,updated_at=now()
       WHERE id=$1 AND lease_version=$2 AND lease_until>now() RETURNING id`, [...owned(job), outcome])
     if (!saved) throw new LeaseLost()
+    if (job.batch_id && ['source_conflict', 'cannot_copy', 'cannot_add_to_folder', 'copy_conflict_kept'].includes(outcome)) {
+      await client.query('UPDATE document_batches SET paused=true,updated_at=now() WHERE id=$1', [job.batch_id])
+    }
     const reserved = await client.query('SELECT 1 FROM number_reservations WHERE operation_id=$1 LIMIT 1', [job.id])
     if (reserved.rowCount) {
       // A conflict with a reservation requires explicit void so the history accounts for that number.
@@ -316,7 +327,7 @@ export async function resolveManually(db: Database, user: string, id: string, ac
       WHERE user_id=$1 AND id=$2 AND lease_version=$3 AND phase='verify_manual' RETURNING *`,
       [user, id, job.lease_version, action === 'void' ? 'void' : job.proof ? 'write_sent' : target && job.intent.mode === 'copy' ?
         'copy_ready' : job.resume_phase,
-        target, action === 'resume' && job.proof ? 'retry_write' : null])
+        target, action === 'void' && job.batch_id ? job.outcome : action === 'resume' && job.proof ? 'retry_write' : null])
     if (!updated) throw new InputError('Trạng thái thao tác đã thay đổi.', "The operation status has changed.")
     if (action === 'void') await client.query("UPDATE number_reservations SET state='void' WHERE operation_id=$1 AND state='reserved'", [id])
     return updated

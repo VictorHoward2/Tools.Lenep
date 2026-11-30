@@ -62,3 +62,9 @@ Khi đã có thư mục fixture, thêm **--reuse-folder** cho **verify:google** 
 - Giá trị tiền đọc thành chữ dùng cùng độ làm tròn với trường tiền đã chọn. VND dùng 0 chữ số lẻ và USD dùng 2. Định dạng từng trường và ngôn ngữ đọc số có thể khác ngôn ngữ giao diện.
 - LENEP giữ ngày đã chốt theo múi giờ của lần cập nhật. Xem trước nhiều lần trong cùng lần cập nhật giữ số dự kiến, trừ khi một phiên khác đã giữ số đó và cần tạo lại bản xem trước.
 - Phiên web, mẫu, nháp, kết quả và thao tác lưu nằm trong PostgreSQL. Token Google được mã hóa bằng AES-256-GCM và khóa môi trường. Các tệp thông số thử, môi trường thật và bằng chứng riêng tư nằm ngoài Git.
+
+## LENEP Premium
+
+Chạy `npm run db:migrate` để áp dụng migration cho lô tài liệu. Đặt `LENEP_PREMIUM_ACCOUNTS` bằng danh sách ID tài khoản LENEP được cấp quyền, lấy từ cột `id` của bảng `app_users`. Có thể dùng `LENEP_PREMIUM_ALL=1` trên môi trường thử để bật cho mọi tài khoản. Khởi động lại dịch vụ sau khi đổi biến môi trường.
+
+Để dùng nguồn Google Sheets, bật **Google Sheets API** trong cùng dự án Cloud với Picker và Drive OAuth. Dùng tài khoản Google và dữ liệu giả để nghiệm thu. [Hướng dẫn kiểm tra Premium](HUONG_DAN_NGHIEM_THU.md#6-nghiệm-thu-lenep-premium)

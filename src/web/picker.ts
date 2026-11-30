@@ -33,14 +33,15 @@ function ready() {
 }
 
 export async function pick(options: { accessToken: string; pickerKey: string; project: string },
-  mode: 'document' | 'folder' = 'document', language: 'vi' | 'en' = 'vi') {
+  mode: 'document' | 'folder' | 'spreadsheet' = 'document', language: 'vi' | 'en' = 'vi') {
   try { await ready() } catch {
     throw new Error(language === 'en' ? 'Google Picker could not be loaded.' : 'Không tải được Google Picker.')
   }
   const picker = (window as PickerWindow).google!.picker
   return new Promise<string | undefined>(resolve => {
     const view = mode === 'folder' ? new picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true)
-      .setMimeTypes('application/vnd.google-apps.folder') : picker.ViewId.DOCUMENTS
+      .setMimeTypes('application/vnd.google-apps.folder') : mode === 'spreadsheet' ?
+        new picker.DocsView().setMimeTypes('application/vnd.google-apps.spreadsheet') : picker.ViewId.DOCUMENTS
     new picker.PickerBuilder().addView(view)
       .setOAuthToken(options.accessToken).setDeveloperKey(options.pickerKey)
       .setAppId(options.project).setOrigin(location.origin)

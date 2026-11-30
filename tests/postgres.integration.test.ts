@@ -244,3 +244,54 @@ test('PostgreSQL: token mã hóa, làm mới giữ refresh token cũ, thu hồi 
     await assert.rejects(driveAccess(db,user,subject,refresh),/kết nối lại/)
     assert.equal(requests,2)
   }))
+
+test('PostgreSQL: lô Premium giữ số theo thứ tự, xem trước lại khi tranh số và gửi lặp an toàn', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { batchRoutes } = await import('../src/server/batches.ts')
+    const { InputError } = await import('../src/core/docs.ts')
+    const fixture = await seed(db)
+    const app = Fastify()
+    const previous = process.env.LENEP_PREMIUM_ALL
+    process.env.LENEP_PREMIUM_ALL = '1'
+    const drive = fakeDrive(fixture, {})
+    batchRoutes(db, app, async () => ({ id: fixture.user, email: null, local: true, google: false, authenticated_at: new Date() }),
+      async () => ({ gateway: drive.gateway, subject: 'google-sub', email: null, access: 'fixture' }))
+    app.setErrorHandler((error, _request, reply) => reply.code(error instanceof InputError ? 409 : 500)
+      .send({ error: error instanceof Error ? error.message : String(error) }))
+    const route = '/api/premium/batches'
+    async function post(path: string, payload: object, code = 200) {
+      const response = await app.inject({ method: 'POST', url: route + path, payload })
+      assert.equal(response.statusCode, code, response.body)
+      return response.json()
+    }
+    try {
+      const created = await post('', { file: fixture.source, zone: 'Asia/Bangkok' })
+      created.draft.title = 'HĐ {number_field}'
+      created.draft.rows.push({ id: randomUUID(), cells: [] })
+      const checked = await post('/' + created.id + '/draft', { revision: created.revision, draft: created.draft, review: true })
+      assert.deepEqual(checked.review.rows.map((row: { title: string }) => row.title), ['HĐ 126', 'HĐ 127'])
+      await enqueue(db, fixture.user, randomUUID(), { runId: await fixture.run(), mode: 'copy', title: 'Outside batch' })
+      await post('/' + created.id + '/start', { review: checked.review.id }, 409)
+      const count = await row<{ count: number }>(db, 'SELECT count(*)::int AS count FROM save_operations WHERE batch_id=$1', [created.id])
+      assert.equal(count?.count, 0)
+      const revised = await post('/' + created.id + '/draft', { revision: checked.revision, draft: checked.draft, review: true })
+      assert.deepEqual(revised.review.rows.map((row: { title: string }) => row.title), ['HĐ 127', 'HĐ 128'])
+      const submitted = await post('/' + created.id + '/start', { review: revised.review.id })
+      const repeated = await post('/' + created.id + '/start', { review: revised.review.id })
+      assert.deepEqual(submitted.jobs.map((job: { status: { id: string } }) => job.status.id),
+        repeated.jobs.map((job: { status: { id: string } }) => job.status.id))
+      assert.deepEqual(submitted.jobs.map((job: { status: { numbers: { number: string }[] } }) => job.status.numbers[0].number),
+        ['127', '128'])
+      await db.query('UPDATE document_batches SET paused=true WHERE id=$1', [created.id])
+      const retry = await post('/' + created.id + '/retry', {})
+      assert.equal(retry.draft.rows.length, 2)
+      await post('/' + created.id + '/retry', {}, 409)
+      const voided = await db.query("SELECT phase FROM save_operations WHERE batch_id=$1", [created.id])
+      assert.deepEqual(voided.rows.map(item => item.phase), ['void', 'void'])
+    } finally {
+      await app.close()
+      if (previous === undefined) delete process.env.LENEP_PREMIUM_ALL
+      else process.env.LENEP_PREMIUM_ALL = previous
+    }
+  }))

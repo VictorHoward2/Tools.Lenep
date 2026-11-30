@@ -48,6 +48,7 @@ export type Block = {
   id: string; tabId: string; start: number; end: number; runs: Run[]
   kind: 'paragraph' | 'list' | 'cell'
   selectable: boolean
+  table?: { row: number; column: number; cells: number; rows: number; id: string }
 }
 type Context = { before: string; after: string }
 export type Occurrence = { id: string; field: string; fieldId?: string; tabPath: string; text: string; context: Context; needsMark?: boolean }
@@ -85,7 +86,7 @@ export function supportsRangeStyle(runs: Run[]) {
 export function blocksFor(tab: Tab): Block[] {
   const tabId = tab.tabProperties.tabId
   const blocks: Block[] = []
-  function visit(content: Structure[], inCell = false, safeCell = true) {
+  function visit(content: Structure[], inCell = false, safeCell = true, table?: Block['table']) {
     for (const item of content) {
       if (item.paragraph) {
         const runs = item.paragraph.elements.flatMap(element => {
@@ -108,15 +109,19 @@ export function blocksFor(tab: Tab): Block[] {
             runs[index].text.length === runs[index].end - runs[index].start)
         blocks.push({
           id: tabId + ':' + start, tabId, start, end, runs,
-          kind: inCell ? 'cell' : item.paragraph.bullet ? 'list' : 'paragraph', selectable,
+          kind: inCell ? 'cell' : item.paragraph.bullet ? 'list' : 'paragraph', selectable, table,
         })
       }
       if (item.table) {
-        for (const row of item.table.tableRows) {
-          for (const cell of row.tableCells) {
+        const tableId = tabId + ':' + (item.startIndex ?? 'block-' + blocks.length)
+        for (const [rowIndex, row] of item.table.tableRows.entries()) {
+          for (const [column, cell] of row.tableCells.entries()) {
             const style = cell.tableCellStyle
             const merged = Number(style?.rowSpan ?? 1) > 1 || Number(style?.columnSpan ?? 1) > 1
-            visit(cell.content, true, !inCell && !merged && cell.content.every(entry => !!entry.paragraph))
+            visit(cell.content, true, !inCell && !merged && cell.content.every(entry => !!entry.paragraph), {
+              id: tableId, row: rowIndex, column,
+              cells: row.tableCells.length, rows: item.table.tableRows.length,
+            })
           }
         }
       }

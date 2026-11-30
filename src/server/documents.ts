@@ -32,7 +32,7 @@ type Draft = {
   mark_data: DraftMark | null; inputs: Array<[string, FieldInput]>; candidates: Array<[string, Counter]>
 }
 
-function fileId(value: unknown) {
+export function fileId(value: unknown) {
   if (typeof value !== 'string') throw new InputError('Hãy nhập liên kết Google Docs.', "Enter a Google Docs link.")
   if (filePattern.test(value)) return value
   let url: URL
@@ -43,7 +43,7 @@ function fileId(value: unknown) {
   return match[1]
 }
 
-function uuid(value: unknown) {
+export function uuid(value: unknown) {
   if (typeof value !== 'string' || !idFormat.test(value)) throw new InputError('Mã tài nguyên không hợp lệ.', "This resource ID is invalid.")
   return value
 }
@@ -52,13 +52,13 @@ function documentRow(db: Query, user: string, id: string, lock = false) {
   return row<Document>(db, 'SELECT * FROM documents WHERE user_id=$1 AND file_id=$2' + (lock ? ' FOR UPDATE' : ''), [user, id])
 }
 
-async function ownedDocument(db: Query, user: string, id: string, lock = false) {
+export async function ownedDocument(db: Query, user: string, id: string, lock = false) {
   const doc = await documentRow(db, user, id, lock)
   if (!doc || doc.removed) throw new InputError('Tài liệu không có trong danh sách LENEP.', "This document is not in your LENEP list.")
   return doc
 }
 
-async function versionOf(db: Query, user: string, doc: Document) {
+export async function versionOf(db: Query, user: string, doc: Document) {
   if (!doc.active_version) return undefined
   return row<Version>(db, 'SELECT * FROM template_versions WHERE id=$1 AND user_id=$2 AND file_id=$3',
     [doc.active_version, user, doc.file_id])
@@ -82,11 +82,11 @@ async function getDraft(db: Query, user: string, id: string, draftId: string, lo
   return draft
 }
 
-async function newDraft(db: Query, user: string, doc: Document, zone: string, inputs: Array<[string, FieldInput]> = []) {
+export async function newDraft(db: Query, user: string, doc: Document, zone: string, inputs: Array<[string, FieldInput]> = [], pinnedDay?: string) {
   let today: string
   try {
     if (typeof zone !== 'string' || zone.length > 100) throw new RangeError()
-    today = todayAt(new Date(), zone)
+    today = pinnedDay ?? todayAt(new Date(), zone)
   } catch { throw new InputError('Múi giờ không hợp lệ.', "Enter a valid time zone.") }
   const id = randomUUID()
   await db.query(`INSERT INTO update_drafts(id,user_id,file_id,template_version,time_zone,today,inputs)
