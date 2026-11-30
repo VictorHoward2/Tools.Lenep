@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -988,31 +988,31 @@ function App() {
           <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy', 'Cancel')}</button>
         </div>
       </form>}
-      {!selection && !adjusting && <>
-      {activeField && <FieldEditor key={activeField.id} field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>}
-      {!!fieldRegions.length && <details className="disclosure mark-disclosure" key={activeField?.id}>
-        <summary>{tr('Vị trí của trường này', 'Locations for this field')} · {fieldRegions.length}</summary>
-        <div className="disclosure-body">
-          {fieldRegions.map((region, index) => {
-            const block = doc.tabs.find(item => item.id === region.range.tabId)?.blocks.find(item =>
-              item.start <= region.range.startIndex && item.end >= region.range.endIndex)
-            const excerpt = block && inspectMark(block, region.range)
-            return <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
-              <button onClick={() => focus(region)}>{excerpt ? <MatchText match={excerpt} limit={28}/> :
-                tr(`Vị trí ${index + 1}`, `Location ${index + 1}`)}</button>
-              <div className="auth-actions">
-                <button aria-label={tr('Đổi phần đánh dấu', 'Change marked text')} title={tr('Đổi phần đánh dấu', 'Change marked text')}
-                  onClick={() => { cancelSelection(); setTouchMode(false); focus(region); setAdjusting(region.id) }}><Pencil size={15}/></button>
-                {fieldRegions.length > 1 && <button aria-label={tr('Tách thành trường riêng', 'Make a separate field')}
-                  title={tr('Tách thành trường riêng', 'Make a separate field')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
-                <button aria-label={tr('Xóa vị trí', 'Remove location')} title={tr('Xóa vị trí', 'Remove location')}
-                  onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+      {!selection && !adjusting && activeField && <Fragment key={activeField.id}>
+        <FieldEditor field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>
+        {!!fieldRegions.length && <details className="disclosure mark-disclosure">
+          <summary>{tr('Vị trí của trường này', 'Locations for this field')} · {fieldRegions.length}</summary>
+          <div className="disclosure-body">
+            {fieldRegions.map((region, index) => {
+              const block = doc.tabs.find(item => item.id === region.range.tabId)?.blocks.find(item =>
+                item.start <= region.range.startIndex && item.end >= region.range.endIndex)
+              const excerpt = block && inspectMark(block, region.range)
+              return <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
+                <button onClick={() => focus(region)}>{excerpt ? <MatchText match={excerpt} limit={28}/> :
+                  tr(`Vị trí ${index + 1}`, `Location ${index + 1}`)}</button>
+                <div className="auth-actions">
+                  <button aria-label={tr('Đổi phần đánh dấu', 'Change marked text')} title={tr('Đổi phần đánh dấu', 'Change marked text')}
+                    onClick={() => { cancelSelection(); setTouchMode(false); focus(region); setAdjusting(region.id) }}><Pencil size={15}/></button>
+                  {fieldRegions.length > 1 && <button aria-label={tr('Tách thành trường riêng', 'Make a separate field')}
+                    title={tr('Tách thành trường riêng', 'Make a separate field')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
+                  <button aria-label={tr('Xóa vị trí', 'Remove location')} title={tr('Xóa vị trí', 'Remove location')}
+                    onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+                </div>
               </div>
-            </div>
-          })}
-        </div>
-      </details>}
-      </>}
+            })}
+          </div>
+        </details>}
+      </Fragment>}
     </>
   }
 
