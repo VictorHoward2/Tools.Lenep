@@ -2,7 +2,7 @@
 
 Danh mục mô tả các luồng của LENEP v1 và những nhánh làm thay đổi thao tác hoặc kết quả. Một lần làm hợp đồng, báo giá hoặc biên bản có thể đi qua nhiều kịch bản. Các số mục giúp đối chiếu từng bước khi thiết kế phiên bản tiếp theo.
 
-Người thiết lập mẫu chọn vị trí và quy tắc một lần. Người cập nhật mở mẫu, nhập dữ liệu còn thiếu, duyệt và lưu. Đây là hai vai trò trong quy trình, một người có thể làm cả hai. Luồng tạo mẫu lần đầu là **Chọn tài liệu → Đánh dấu → Lưu cấu hình → Mở lại từ thư viện**. Khi mẫu đã sẵn sàng, luồng lặp lại là **Mở mẫu → Nhập dữ liệu → Xem trước → Lưu → Mở kết quả**.
+Người thiết lập mẫu chọn vị trí và quy tắc một lần. Người cập nhật mở mẫu, nhập dữ liệu còn thiếu, duyệt và lưu. Đây là hai vai trò trong quy trình, một người có thể làm cả hai. Luồng tạo mẫu lần đầu là **Chọn tài liệu → Đánh dấu → Lưu mẫu → Mở lại từ thư viện**. Khi mẫu đã sẵn sàng, luồng lặp lại là **Mở mẫu → Nhập dữ liệu → Xem trước → Lưu → Mở kết quả**.
 
 ## Tài khoản và kết nối Google
 
@@ -68,20 +68,20 @@ Người thiết lập mẫu chọn vị trí và quy tắc một lần. Ngườ
 ### 10. Đánh dấu vị trí bằng bôi đen, chạm hoặc tìm chữ
 
 1. Mở tài liệu có quyền sửa, chọn tab chứa phần cần điền. Mỗi cấu hình đánh dấu trong một tab.
-2. Trên máy tính, bôi đen đúng giá trị trong một đoạn, mục danh sách hoặc ô bảng đơn giản. Trên màn hình hẹp, có thể chọn **Xem gợi ý trường** sau khi bôi đen.
-3. Với **Chọn bằng chạm**, chạm đoạn, từ đầu và từ cuối rồi bấm **Xác nhận vùng chọn**. Với một từ, chạm từ đó rồi xác nhận. Với **Tìm chữ để đánh dấu**, nhập nội dung, bấm **Tìm** và chọn kết quả dựa trên ngữ cảnh.
+2. Trên máy tính, bôi đen đúng giá trị trong một đoạn, mục danh sách hoặc ô bảng đơn giản. Trên màn hình hẹp, có thể chọn **Xem phần đã chọn** sau khi bôi đen.
+3. Với **Chạm để chọn**, chạm đoạn, từ đầu và từ cuối rồi bấm **Dùng phần đã chọn**. Với một từ, chạm từ đó rồi xác nhận. Với **Tìm chữ**, nhập nội dung, bấm **Tìm** và chọn kết quả dựa trên ngữ cảnh.
 4. Kiểm tra phần chữ được chọn. Nếu bôi xuyên đoạn, xuyên ô, đè vùng khác hoặc dính đối tượng ngoài phạm vi, thu lại vùng rồi thử. Với tiếng Việt tổ hợp, emoji, vùng một ký tự hoặc qua nhiều kiểu chữ, duyệt chính xác chuỗi hiển thị trước khi thêm.
 
 ### 11. Tạo trường mới hoặc liên kết nhiều vị trí
 
 1. Với vùng đang chọn, chọn tạo trường mới hoặc dùng trường đã có. Kiểm tra tên và kiểu gợi ý. Nếu giá trị như `00125` là mã định danh, dùng **Văn bản** để giữ số 0 đầu.
-2. Nếu cùng dữ liệu xuất hiện ở nhiều nơi, mở **Các vị trí trùng**, đọc ngữ cảnh rồi tích từng vị trí. Có thể chọn tất cả và bỏ những chỗ khác nghĩa. Các ô thêm mặc định bỏ chọn. Tìm và gợi ý trùng trong tab hiện tại, có phân biệt hoa, thường và dấu.
-3. Bấm **Thêm vị trí** hoặc **Thêm n vị trí**. Chọn trường để kiểm tra các vùng liên kết. Khi điền dữ liệu, các vị trí đó dùng chung một giá trị.
+2. Nếu cùng dữ liệu xuất hiện ở nhiều nơi, mở **Chỗ có cùng nội dung**, đọc ngữ cảnh rồi tích từng vị trí. Có thể chọn tất cả và bỏ những chỗ khác nghĩa. Các ô thêm mặc định bỏ chọn. Tìm và gợi ý trùng trong tab hiện tại, có phân biệt hoa, thường và dấu.
+3. Bấm **Thêm trường** hoặc **Thêm vị trí** nếu dùng trường đã có. Nếu chọn nhiều chỗ, bấm **Thêm n vị trí**. Chọn trường để kiểm tra các vùng liên kết. Khi điền dữ liệu, các vị trí đó dùng chung một giá trị.
 
 ### 12. Thiết lập kiểu dữ liệu, nguồn và định dạng trường
 
-1. Chọn trường trong **Trường cần thiết lập** hoặc bấm trực tiếp vùng đánh dấu. Chỉnh tên và trạng thái **Bắt buộc**. Mở **Mã trường và định dạng**, dùng mã duy nhất và đặt cách hiển thị, tiền tố, hậu tố theo kiểu trường.
-2. Chọn một nguồn giá trị phù hợp với kiểu trong bảng. Tiếp tục chọn trường nguồn, nhập biểu thức hoặc đặt tham số khi giao diện yêu cầu.
+1. Chọn trường trong **Chọn trường** hoặc bấm trực tiếp vùng đánh dấu. Chỉnh tên và trạng thái **Bắt buộc**. Mở **Định dạng và mã trường**, dùng mã duy nhất và đặt cách hiển thị, tiền tố, hậu tố theo kiểu trường.
+2. Mở **Cách điền** và chọn một nguồn phù hợp với loại dữ liệu. Tiếp tục chọn trường nguồn, nhập biểu thức hoặc đặt tham số khi giao diện yêu cầu.
 3. Nếu dùng tham chiếu hoặc công thức, kiểm tra mã, kiểu trường và quan hệ phụ thuộc. Sau khi lưu cấu hình, nhập dữ liệu giả và xem trước để kiểm chứng kết quả.
 
 | Kiểu | Các nguồn có thể chọn | Thao tác khi cấu hình |
@@ -93,15 +93,15 @@ Người thiết lập mẫu chọn vị trí và quy tắc một lần. Ngườ
 
 ### 13. Chỉnh phạm vi, tách trường hoặc xóa vị trí
 
-1. Mở **Các vị trí đã đánh dấu** và chọn dòng để tới vùng tương ứng.
-2. Chọn **Chỉnh phạm vi**, chọn lại chữ rồi bấm **Cập nhật phạm vi**. Với trường có nhiều vị trí, dùng **Tách vị trí thành trường riêng** nếu một chỗ cần dữ liệu khác. Dùng **Xóa vị trí** khi chỗ đó không còn cần cập nhật.
+1. Mở **Vị trí của trường này** và chọn dòng để tới vùng tương ứng.
+2. Chọn **Đổi phần đánh dấu**, chọn lại chữ rồi bấm **Lưu phần đánh dấu**. Với trường có nhiều vị trí, dùng **Tách thành trường riêng** nếu một chỗ cần dữ liệu khác. Dùng **Xóa vị trí** khi chỗ đó không còn cần cập nhật.
 3. Dùng **Hoàn tác** hoặc **Làm lại** để kiểm tra thay đổi trong phiên. Chọn trường và kiểm tra lại liên kết trước khi lưu.
 
 ### 14. Lưu cấu hình, tiếp tục nháp hoặc đánh dấu lại
 
-1. Thêm hoặc hủy vùng đang chọn rồi bấm **Lưu cấu hình**. LENEP ghi neo vị trí vào Google Docs. Khi thấy thông báo thành công và thư viện, mở lại mẫu để vào bước nhập.
+1. Thêm hoặc hủy vùng đang chọn rồi bấm **Lưu mẫu**. LENEP ghi neo vị trí vào Google Docs. Khi thấy thông báo thành công và thư viện, mở lại mẫu để vào bước nhập.
 2. Để chỉnh mẫu, mở **Tùy chọn → Đánh dấu lại**. Chờ **Đã lưu nháp** nếu muốn quay lại sau. Nháp đánh dấu được khôi phục khi còn khớp phiên bản tài liệu.
-3. Nếu đang chỉnh và muốn chạy mẫu hiện hành, chọn **Dùng cấu hình đã lưu** khi nút khả dụng. Để dùng chỉnh sửa cho các lần sau, bấm **Lưu cấu hình**.
+3. Nếu đang chỉnh và muốn chạy mẫu hiện hành, chọn **Dùng mẫu đã lưu** khi nút khả dụng. Để dùng chỉnh sửa cho các lần sau, bấm **Lưu mẫu**.
 4. Nếu tài liệu hoặc cấu hình đã đổi trong lúc thiết lập, mở lại, đối chiếu các vùng và lưu lại sau khi sửa. Cấu hình mới chỉ được dùng sau khi lưu thành công.
 
 ### 15. Sửa neo thiếu, mơ hồ hoặc bị mất sau khi xuất trống

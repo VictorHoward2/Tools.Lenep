@@ -7,14 +7,13 @@
 .batch-table { width: 100%; border-collapse: collapse; text-align: start; }
 .batch-table th, .batch-table td { border-bottom: 1px solid #e0e3e8; padding: .55rem .65rem; text-align: start; vertical-align: top; }
 .batch-table td textarea { min-width: 9rem; resize: vertical; }
-.batch-binding, .auto-mark-result { border-bottom: 1px solid #e0e3e8; padding: .65rem 0; }
-.batch-panel label:not(.match-choice), .auto-mark label:not(.match-choice) { display: grid; gap: .25rem; }
-.batch-panel .form-grid, .auto-mark .form-grid { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.batch-binding { border-bottom: 1px solid #e0e3e8; padding: .65rem 0; }
+.batch-panel label:not(.match-choice) { display: grid; gap: .25rem; }
+.batch-panel .form-grid { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .batch-panel .notice, .batch-raw { min-width: 0; max-width: 100%; overflow: auto; }
 .batch-raw { white-space: pre-wrap; overflow-wrap: anywhere; }
 .batch-mobile-panes { display: none; }
 .batch-list-item { text-align: start; justify-content: start; }
-.auto-mark { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .batch-columns { display: block; }

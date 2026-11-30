@@ -1,23 +1,26 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import type { Block, Range } from '../core/docs.ts'
 import type { Translate } from './field-editor.tsx'
 import { blockText, markTokens, matchingMarks } from './mark-selection.ts'
 import type { Match } from './mark-selection.ts'
 
-export function MatchText({ match }: { match: Match }) {
-  return <span className="match-context">{match.before}<mark>{match.text}</mark>{match.after}</span>
+export function MatchText({ match, limit }: { match: Pick<Match, 'before' | 'text' | 'after'>; limit?: number }) {
+  const before = limit && match.before.length > limit ? '…' + match.before.slice(-limit) : match.before
+  const after = limit && match.after.length > limit ? match.after.slice(0, limit) + '…' : match.after
+  return <span className="match-context">{before}<mark>{match.text}</mark>{after}</span>
 }
 
 export function MarkSearch({ blocks, occupied, tr, choose }: {
-  blocks: Block[]; occupied: Range[]; tr: Translate; choose: (match: Match) => void;
+  blocks: Block[]; occupied: Range[]; tr: Translate; choose: (match: Match) => boolean;
 }) {
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
   const [visible, setVisible] = useState(12)
+  const search = useRef<HTMLDetailsElement>(null)
   const matches = useMemo(() => matchingMarks(blocks, submitted, occupied), [blocks, submitted, occupied])
-  return <details className="disclosure mark-search">
-    <summary>{tr('Tìm chữ để đánh dấu', 'Find text to mark')}</summary>
+  return <details className="disclosure mark-search" ref={search}>
+    <summary><Search size={16}/>{tr('Tìm chữ', 'Find text')}</summary>
     <div className="disclosure-body">
       <form className="mark-search-form" onSubmit={event => {
         event.preventDefault()
@@ -36,7 +39,11 @@ export function MarkSearch({ blocks, occupied, tr, choose }: {
           'No matching unmarked locations. Check capitalization and accents.')}</p>}
       {!!matches.length && <ul className="mark-matches">
         {matches.slice(0, visible).map(match => <li key={match.range.startIndex}>
-          <button className="button subtle" type="button" onClick={() => choose(match)}><MatchText match={match}/></button>
+          <button className="button subtle" type="button" onClick={() => {
+            if (!choose(match)) return
+            if (search.current) search.current.open = false
+            setQuery(''); setSubmitted('')
+          }}><MatchText match={match}/></button>
         </li>)}
       </ul>}
       {visible < matches.length && <button type="button" className="button subtle" onClick={() => setVisible(visible + 12)}>
@@ -56,8 +63,8 @@ export function TapMark({ block, tr, choose, back }: {
   const end = first === undefined ? undefined : words[Math.max(first, last ?? first)]
   const selected = start && end ? blockText(block).slice(start.index, end.index + end.segment.length) : ''
   return <div className="add-field">
-    <p className="muted">{tr('Chạm từ đầu, rồi chạm từ cuối của cụm cần chọn. Nếu chỉ chọn một từ, chạm từ đó rồi xác nhận.',
-      'Tap the first and last words of a phrase. For a single word, tap it and confirm.')}</p>
+    <p className="muted">{tr('Chạm từ đầu và từ cuối. Với một từ, chỉ cần chạm từ đó.',
+      'Tap the first and last words. For a single word, tap it once.')}</p>
     <div className="mark-words" role="group" aria-label={tr('Chọn các từ trong đoạn', 'Choose words in the paragraph')}>
       {words.map(({ index, segment }, position) => <button className="button subtle" type="button" key={index}
         aria-pressed={!!start && !!end && index >= start.index && index <= end.index} onClick={() => {
@@ -71,7 +78,7 @@ export function TapMark({ block, tr, choose, back }: {
         if (start && end) choose({
           tabId: block.tabId, startIndex: block.start + start.index, endIndex: block.start + end.index + end.segment.length,
         })
-      }}>{tr('Xác nhận vùng chọn', 'Confirm selection')}</button>
+      }}>{tr('Dùng phần đã chọn', 'Use selected text')}</button>
       <button className="button subtle" type="button" onClick={back}>{tr('Chọn đoạn khác', 'Pick another paragraph')}</button>
     </div>
   </div>

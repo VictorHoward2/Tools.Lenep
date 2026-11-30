@@ -21,14 +21,13 @@ Bản HTTPS dùng cơ sở dữ liệu thử tách riêng, hết hạn tối đa
 
 ## 2. Chạy hợp đồng từ đầu đến cuối
 
-### Kiểm tra gợi ý ở bước đánh dấu
+### Kiểm tra màn hình Đánh dấu
 
-Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường** và **Bắt buộc**. Giải thích xuất hiện sau một nhịp ngắn. Bấm biểu tượng để mở ngay, rồi bấm lại, bấm bên ngoài hoặc nhấn **Esc** để đóng. Mở **Mã trường và định dạng** để thấy ⓘ của **Mã trường**. Khi đang mở chú thích **Mã trường**, bấm ⓘ của **Bắt buộc**. Chỉ chú thích **Bắt buộc** được hiển thị và ô chọn giữ nguyên. Dùng **Tab** và **Enter** để kiểm tra bằng bàn phím. Đổi **Nguồn giá trị** để kiểm tra chú thích ở các thiết lập xuất hiện theo từng nguồn.
-
-1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy tên gợi ý **Số hợp đồng** và kiểu **Số nguyên**. Gõ thử tên khác ngay vào ô tên. Nếu để trống, **Thêm vị trí** sẽ dùng tên gợi ý.
-2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
-3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Mở **Các vị trí đã đánh dấu** để chỉnh phạm vi, tách hoặc xóa từng vị trí. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen, rồi dùng **Tài liệu** để quay lại đánh dấu tiếp.
-4. Chọn **Lưu cấu hình**. Cần thấy thông báo thành công và trang **Tài liệu của tôi**. Mở lại tài liệu từ danh sách để nhập dữ liệu. Sau khi lưu bản sao hoặc ghi trực tiếp thành công, cần trở về cùng trang này và thấy liên kết kết quả ở đầu trang.
+1. Bôi đen riêng `125` sau **Số hợp đồng**. LENEP điền sẵn **Tên trường** là **Số hợp đồng** và **Loại dữ liệu** là **Số nguyên**. Đổi tên ngay trong ô rồi bấm **Thêm trường**. Nếu xóa tên trong ô, LENEP dùng tên gợi ý.
+2. Sau khi thêm trường, cần thấy **Tên trường**, **Loại dữ liệu** và **Bắt buộc** ngay trong **Trường cần điền**. Mở **Cách điền** để đổi từ **Nhập tay** sang **Tăng thêm 1**. Mở **Định dạng và mã trường** để thử đổi mã hoặc thêm chữ đứng trước hay sau. Dùng **Tab** và **Enter** để mở chú thích ⓘ cạnh **Mã trường**, rồi thử đóng bằng **Esc**.
+3. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số có phần lẻ** và **Văn bản**. Với nhiều trường, dùng **Chọn trường** hoặc bấm chữ đã đánh dấu để chuyển trường. Mở **Vị trí của trường này** để tới, sửa, tách hoặc xóa từng chỗ theo phần chữ hiển thị.
+4. Trên màn hình hẹp, dùng **Xem phần đã chọn** sau khi bôi đen hoặc dùng **Chạm để chọn**. Trong **Gợi ý đánh dấu**, bấm **Chỉnh** ở một dòng để xem tên, loại và ngữ cảnh. Khi chọn ngày mơ hồ, LENEP mở dòng đó để bạn chọn **Cách đọc ngày** trước khi thêm.
+5. Chọn **Lưu mẫu**. Cần thấy **Đã lưu mẫu** và trang **Tài liệu của tôi**. Mở lại mẫu, nhập dữ liệu và xem trước. Nếu một trường có nhiều vị trí, tất cả những vị trí đó phải hiển thị cùng giá trị mới.
 
 ### Thiết lập hợp đồng thử
 
@@ -51,21 +50,21 @@ Hai vùng kề nhau: XY
 Mã một ký tự: Q
 ~~~
 
-Đặt **Đậm** ở kiểu đậm và **Thường** ở kiểu thường. Có thể thêm một mục danh sách và một ô bảng đơn giản trong tab chính. Dán liên kết vào LENEP hoặc chọn tệp trong Picker. Nếu LENEP yêu cầu cấp quyền theo tệp, chọn đúng tệp đã dán. Khi thiết lập các trường dưới đây, mở **Mã trường và định dạng** để chỉnh mã, cách trình bày, tiền tố hoặc hậu tố.
+Đặt **Đậm** ở kiểu đậm và **Thường** ở kiểu thường. Có thể thêm một mục danh sách và một ô bảng đơn giản trong tab chính. Dán liên kết vào LENEP hoặc chọn tệp trong Picker. Nếu LENEP yêu cầu cấp quyền theo tệp, chọn đúng tệp đã dán. Dùng **Cách điền** để đổi nguồn dữ liệu và **Định dạng và mã trường** để chỉnh mã hoặc cách trình bày.
 
 | Vùng chọn | Cấu hình cần đặt |
 | --- | --- |
-| Chỉ chuỗi 125 sau **Số hợp đồng** | Mã **contract**, **Số nguyên**, **Tự tăng +1** |
-| Chữ An ở hai dòng | Mã **customer**, **Văn bản**, **Nhập thủ công**. Dùng lại trường ở vị trí thứ hai. |
-| Ngày ký | Mã **signed**, **Ngày**, **Nhập thủ công**, hiển thị DD/MM/YYYY |
-| Hết hạn | Mã **due**, **Ngày**, **Cộng ngày, tháng hoặc năm**, nguồn **signed**, cộng **12 tháng**, hiển thị DD/MM/YYYY |
-| Phí và Thuế | Mã **net** và **tax**, **Số thập phân**, **Nhập thủ công**, định dạng tiếng Anh với 2 chữ số lẻ |
-| Tổng USD | Mã **total**, **Số thập phân**, **Công thức số** là **ROUND(net, 2) + ROUND(tax, 2)**, định dạng tiếng Anh, tiền tệ USD |
-| Bằng chữ | **Văn bản**, **Đọc số thành chữ**, nguồn **total**, English, USD, viết hoa chữ đầu |
+| Chỉ chuỗi 125 sau **Số hợp đồng** | Mã **contract**, **Số nguyên**, **Tăng thêm 1** |
+| Chữ An ở hai dòng | Mã **customer**, **Văn bản**, **Nhập tay**. Dùng lại trường ở vị trí thứ hai. |
+| Ngày ký | Mã **signed**, **Ngày**, **Nhập tay**, hiển thị DD/MM/YYYY |
+| Hết hạn | Mã **due**, **Ngày**, **Tính từ một ngày khác**, nguồn **Ngày ký**, cộng **12 tháng**, hiển thị DD/MM/YYYY |
+| Phí và Thuế | Mã **net** và **tax**, **Số có phần lẻ**, **Nhập tay**, định dạng tiếng Anh với 2 chữ số lẻ |
+| Tổng USD | Mã **total**, **Số có phần lẻ**, **Tính theo công thức** `ROUND(net, 2) + ROUND(tax, 2)`, định dạng tiếng Anh, tiền tệ USD |
+| Bằng chữ | **Văn bản**, **Viết số thành chữ**, nguồn **Tổng USD**, English, USD, viết hoa chữ đầu |
 | Cả đoạn [Giữ nguyên] | **Văn bản**, bỏ chọn **Bắt buộc**, tiền tố dấu **[**, hậu tố dấu **]** |
 
 1. Trong lúc đánh dấu, thử bôi đen ngược qua chữ đậm/thường và sửa biên một vùng. Thử xóa vùng rồi **Hoàn tác** và **Làm lại**. Nếu đánh dấu thêm vùng Unicode, hai vùng X/Y hoặc Q, nhập giá trị cho từng trường trước khi xem trước.
-2. Chọn **Lưu cấu hình**, rồi mở lại ngay từ **Tài liệu của tôi**. Cần vào được bước nhập dữ liệu, với các trường bắt buộc nhập tay hiện trước. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Mở **Trường tùy chọn** và để ghi chú ở **Giữ nội dung hiện tại**. Mở **Trường tự động** để xem quy tắc đang áp dụng. **Đánh dấu lại** nằm trong **Tùy chọn**.
+2. Chọn **Lưu mẫu**, rồi mở lại ngay từ **Tài liệu của tôi**. Cần vào được bước nhập dữ liệu, với các trường bắt buộc nhập tay hiện trước. Nhập khách hàng **Công ty Ánh Dương**, ngày ký **2025-01-31**, phí **125.10**, thuế **0.20**. Mở **Trường tùy chọn** và để ghi chú ở **Giữ nội dung hiện tại**. Mở **Trường tự động** để xem quy tắc đang áp dụng. **Đánh dấu lại** nằm trong **Tùy chọn**.
 3. Chọn **Xem trước**. Cần thấy hợp đồng **126**, một giá trị khách hàng áp dụng hai vị trí, hết hạn **31/01/2026**, tổng **125.30**, chữ **One hundred twenty-five US dollars and thirty cents**. Bật **Hiện vị trí giữ nguyên** để thấy thêm ghi chú, rồi tắt để quay lại danh sách chỉ có thay đổi. Tạo lại bản xem trước với cùng lần cập nhật vẫn thấy **126**.
 4. Chọn **Lưu thành tài liệu mới**. Nếu cần chọn nơi lưu, mở **Chọn thư mục khác** và chọn thư mục thử. Bấm **Tạo bản sao**. Khi thấy **Tài liệu của tôi**, mở liên kết kết quả và xác nhận mã đối chiếu vẫn là **125**, ghi chú giữ một cặp dấu, Phụ lục nguyên vẹn và vùng hỗn hợp dùng kiểu chữ của ký tự đầu khi được thay.
 5. Chọn **Dùng kết quả cho lần tiếp theo**. Mở **Lịch sử cập nhật** và chọn **Dùng lại dữ liệu** cho lần đã lưu. Duyệt, nhập lại nếu cần rồi chọn **Ghi vào tài liệu hiện có** trên bản sao. Cần thấy đúng tên tài liệu đích và số mới **127** khi dùng cùng chuỗi mẫu. Xác nhận liên kết kết quả vẫn trỏ tới bản sao đó.
@@ -104,8 +103,8 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 ### Kiểm tra giao diện ở chiều rộng hẹp
 
 1. Mở LENEP trên điện thoại hoặc ở chiều rộng 320–390 px. Dùng bốn nút đầu trang để đổi giữa **Mẫu**, **Tài liệu**, **Lịch sử** và **Tài khoản**. Cần thấy mục hiện tại được tô màu và các trang không cần cuộn ngang.
-2. Mở một Docs thử chưa đánh dấu. Trong khung **Tài liệu**, nhấn giữ một giá trị rồi kéo hai đầu vùng chọn. Bấm **Xem gợi ý trường**. Cần thấy đúng chuỗi đã chọn và gợi ý **Tên trường**, **Kiểu dữ liệu**. Bấm **Thêm vị trí**, rồi dùng **Tài liệu** để đánh dấu tiếp. Với tài liệu dài, cuộn xuống và kiểm tra thanh chuyển khung vẫn hiện.
-3. Trong **Thiết lập**, mở **Các vị trí đã đánh dấu** và chọn **Chỉnh phạm vi**. LENEP cần mở lại tài liệu và hiển thị **Hủy chỉnh phạm vi** cạnh hướng dẫn. Hủy rồi lưu cấu hình. Mở lại tài liệu từ thư viện và xác nhận LENEP vào thẳng **Nhập dữ liệu**.
+2. Mở một Docs thử chưa đánh dấu. Trong **Tài liệu**, nhấn giữ một giá trị rồi kéo hai đầu vùng chọn. Bấm **Xem phần đã chọn**. Cần thấy đúng chuỗi, **Tên trường** và **Loại dữ liệu** đã được điền sẵn. Bấm **Thêm trường**, rồi dùng **Tài liệu** để đánh dấu tiếp. Với tài liệu dài, cuộn xuống và kiểm tra thanh chuyển khung vẫn hiện.
+3. Trong **Trường**, mở **Vị trí của trường này** và chọn **Đổi phần đánh dấu**. LENEP mở lại tài liệu và hiển thị **Hủy đổi phần đánh dấu**. Hủy rồi chọn **Lưu mẫu**. Mở lại từ thư viện và xác nhận LENEP vào thẳng **Nhập dữ liệu**.
 4. Bấm **Xem trước** khi còn thiếu một trường bắt buộc. Cần thấy lỗi tại trường. Điền giá trị, thử chạm tên trường để xem vị trí trong tài liệu, rồi trở về **Nhập dữ liệu**. Đầu vào đã điền phải còn nguyên.
 5. Xem trước một giá trị dài. Cần thấy tên trường ở trên và **Trước** / **Sau** bên dưới, kể cả ở 320 px. Bật **Hiện vị trí giữ nguyên**, rồi **Tạo bản sao** và xác nhận trở về **Tài liệu của tôi** với liên kết kết quả.
 6. Trên màn hình rộng, kiểm tra tài liệu và bảng trường vẫn nằm cạnh nhau.
@@ -114,10 +113,10 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 ### Chọn bằng chạm, tìm chữ và đánh dấu các chỗ trùng
 
-1. Tạo một tài liệu thử có ba dòng **Khách hàng: Nguyễn An**, **Người đại diện: Nguyễn An**, **Ghi chú: Nguyễn An** và một dòng **Khác: Nguyễn Anh**. Mở tài liệu trong LENEP. Chọn **Chọn bằng chạm**, chạm vào dòng khách hàng, rồi chạm **Nguyễn** và **An**. Chọn **Xác nhận vùng chọn**. Cần thấy đúng `Nguyễn An`. Thử lại bằng **Tìm chữ để đánh dấu** và chạm vào một kết quả có đúng ngữ cảnh.
+1. Tạo một tài liệu thử có ba dòng **Khách hàng: Nguyễn An**, **Người đại diện: Nguyễn An**, **Ghi chú: Nguyễn An** và một dòng **Khác: Nguyễn Anh**. Mở tài liệu trong LENEP. Chọn **Chạm để chọn**, chạm vào dòng khách hàng, rồi chạm **Nguyễn** và **An**. Chọn **Dùng phần đã chọn**. Cần thấy đúng `Nguyễn An`. Thử lại bằng **Tìm chữ** và chạm vào một kết quả có đúng ngữ cảnh.
 2. Trong **Tên trường**, gõ ngay tên riêng như **Tên người ký**. Cần thấy nội dung mới từ ký tự đầu. Nếu để trống, LENEP dùng tên gợi ý khi thêm vị trí.
-3. Mở **Các vị trí trùng**. Cần thấy hai dòng còn lại chứa `Nguyễn An`, với các ô chọn mặc định bỏ trống. Lượt tìm chỉ xét tab hiện tại và phân biệt hoa, thường và dấu. Bấm **Chọn tất cả**, bỏ chọn dòng ghi chú rồi bấm **Thêm 2 vị trí**. Nếu chỉ muốn chỗ đầu tiên, để nguyên các ô trống và bấm **Thêm vị trí**.
-4. Sau khi thêm vị trí, mở **Mã trường và định dạng**, chạm ô **Mã trường** và gõ thử mã mới. Mã đang có được chọn để gõ đè.
+3. Mở **Chỗ có cùng nội dung**. Cần thấy hai dòng còn lại chứa `Nguyễn An`, với các ô chọn mặc định bỏ trống. Lượt tìm chỉ xét tab hiện tại và phân biệt hoa, thường và dấu. Bấm **Chọn tất cả**, bỏ chọn dòng ghi chú rồi bấm **Thêm 2 vị trí**. Nếu chỉ muốn chỗ đầu tiên, để nguyên các ô trống và bấm **Thêm trường**.
+4. Sau khi thêm vị trí, mở **Định dạng và mã trường**, chạm ô **Mã trường** và gõ thử mã mới. Mã đang có được chọn để gõ đè.
 5. Lưu cấu hình, mở lại từ thư viện, nhập **Trần Bình** và xem trước. Cần thấy hai vị trí của cùng một trường. Trong **Tên bản sao**, gõ tên riêng hoặc để trống để dùng tên gợi ý. Sau khi tạo bản sao, cần thấy tên khách hàng và người đại diện đã đổi. Ghi chú **Nguyễn An** và dòng **Nguyễn Anh** giữ nội dung cũ.
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.

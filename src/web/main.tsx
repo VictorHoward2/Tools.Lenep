@@ -396,7 +396,7 @@ function App() {
     const suggestion = suggestField(candidate.text, candidate.before, typeLabel, edit.fields.map(field => field.name))
     setSelection({ range, text: candidate.text, suggestion })
     setAdditional([]); setVisibleMatches(12)
-    setAdding(''); setNewName(''); setNewType(suggestion.data.type)
+    setAdding(''); setNewName(suggestion.name); setNewType(suggestion.data.type)
     scrollMarkingToTop()
     return true
   }
@@ -407,7 +407,8 @@ function App() {
       setSelectionError(tr('Hãy quét tab đang chứa các vùng đã đánh dấu.', 'Scan the tab that contains the marked occurrences.'))
       return
     }
-    cancelSelection(); setTouchMode(false); setAutoMarks(scanMarks(tab.blocks, occupied, edit.fields)); showPane('fields')
+    cancelSelection(); setTouchMode(false); setAutoMarks(scanMarks(tab.blocks, occupied, edit.fields))
+    scrollMarkingToTop(); showPane('fields')
   }
 
   function applyRegions(choices: MarkChoice[]) {
@@ -619,7 +620,7 @@ function App() {
     workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
     history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), admin: tr('Quản trị LENEP', 'LENEP admin'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
-  const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span></div></div>
+  const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div className="brand-word">lenep<span>.</span></div></div>
 
   if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
     logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>
@@ -752,6 +753,14 @@ function App() {
 
   function workspace() {
     if (!doc) return documentChooser()
+    const markInProgress = autoMarks || selection || adjusting || touchBlock
+    const showMarkHistory = editing && doc.editable && !markInProgress &&
+      (undo.current.length > 0 || redo.current.length > 0)
+    const fieldPanelTitle = autoMarks ? tr('Gợi ý đánh dấu', 'Suggested marks') :
+      touchBlock ? tr('Chọn phần cần thay', 'Choose text to replace') :
+      adjusting ? tr('Đổi phần đánh dấu', 'Change marked text') :
+      selection ? adding ? tr('Thêm vị trí', 'Add a location') : tr('Thêm trường', 'Add a field') :
+      tr('Trường cần điền', 'Fields to fill')
     return <>
       <ol className="steps" ref={workspaceSteps}>
         {([['choose', tr('Chọn tài liệu','Choose document')], ['mark', tr('Đánh dấu','Mark fields')], ['fill', tr('Nhập dữ liệu','Enter values')],
@@ -771,8 +780,8 @@ function App() {
               onClick={() => showPane('document')}><FileText size={17}/>{tr('Tài liệu', 'Document')}</button>
             <button type="button" aria-controls="marking-panel" aria-pressed={pane === 'fields'}
               className={editing && (selection || touchBlock) && pane === 'document' ? 'pending-selection' : undefined}
-              onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? (selection || autoMarks) && pane === 'document'
-                ? tr('Xem gợi ý trường', 'Review suggested field') : tr('Thiết lập', 'Configure') : tr('Nhập dữ liệu', 'Enter values')}</button>
+              onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? selection && pane === 'document'
+                ? tr('Xem phần đã chọn', 'Review selection') : tr('Trường', 'Fields') : tr('Nhập dữ liệu', 'Enter values')}</button>
           </div>
           {selectionError && <p className="notice error" role="alert">{selectionError}</p>}
         </div>
@@ -792,17 +801,19 @@ function App() {
           </div>}
           {editing && doc.editable && tab && <div className="mark-tools">
             <button className="button subtle" disabled={!!busy} onClick={session?.premium ? suggestRegions : () => go('billing')}>
-              <Sparkles size={16}/>{session?.premium ? tr('Gợi ý đánh dấu', 'Suggest marks') : tr('Gợi ý đánh dấu · Premium', 'Suggest marks · Premium')}</button>
+              <Sparkles size={16}/>{session?.premium ? tr('Gợi ý đánh dấu', 'Suggest marks') : tr('Gợi ý Premium', 'Premium suggestions')}</button>
             <button className="button subtle" type="button" aria-pressed={touchMode} onClick={() => {
-              clearProposal(); setTouchMode(!touchMode)
-            }}>{tr('Chọn bằng chạm', 'Tap to select')}</button>
+              clearProposal(); setAutoMarks(undefined); setTouchMode(!touchMode)
+            }}>{tr('Chạm để chọn', 'Tap to select')}</button>
             <MarkSearch key={doc.id + ':' + tab.id} blocks={tab.blocks} occupied={occupied} tr={tr} choose={match => {
               setTouchBlock(undefined)
-              if (proposeRange(match.block, match.range)) showPane('fields')
+              if (!proposeRange(match.block, match.range)) return false
+              showPane('fields')
+              return true
             }}/>
-            {touchMode && <p className="muted">{tr('Chạm vào đoạn chứa nội dung cần đánh dấu.', 'Tap the paragraph containing the text to mark.')}</p>}
+            {touchMode && <p className="muted">{tr('Chạm vào đoạn có phần chữ cần thay.', 'Tap the paragraph with the text to replace.')}</p>}
             {adjusting && <button className="button subtle mobile-mark-hint" type="button" onClick={cancelSelection}>
-              {tr('Hủy chỉnh phạm vi', 'Cancel range change')}
+              {tr('Hủy đổi phần đánh dấu', 'Cancel changing marked text')}
             </button>}
           </div>}
           <div className="paper-wrap">
@@ -825,22 +836,27 @@ function App() {
             </div>
           </div>
         </section>
-        <section className="card fields-card" id="marking-panel" aria-labelledby="fields-title">
-          <div className="card-head"><div className="doc-icon purple"><Highlighter size={19}/></div><div>
-            <h2 id="fields-title">{editing ? tr('Đánh dấu và thiết lập', 'Mark and configure') : tr('Giá trị trường', 'Field values')}</h2>
+        <section className={'card fields-card' + (editing ? ' marking-card' : '')} id="marking-panel" aria-labelledby="fields-title">
+          <div className="card-head">{!editing && <div className="doc-icon purple"><Highlighter size={19}/></div>}<div>
+            <h2 id="fields-title">{editing ? fieldPanelTitle : tr('Giá trị trường', 'Field values')}</h2>
             <small className="mobile-doc-name">{doc.displayName || doc.title}</small>
-            <small>{editing ? regions.length + ' ' + tr('vị trí','occurrences') : doc.definitions.length + ' ' + tr('trường', 'fields')}</small>
-          </div></div>
-          {editing && doc.editable && activeField && !selection && !adjusting && !touchBlock && <div className="mark-field-picker">
-            <FieldHelp label={tr('Trường cần thiết lập', 'Field to configure')}
-              help={tr('Chọn trường để sửa tên, kiểu dữ liệu và quy tắc của tất cả vị trí dùng trường đó.',
-                'Choose a field to edit the name, type and rules shared by all its occurrences.')}>
+            {!editing && <small>{doc.definitions.length} {tr('trường', 'fields')}</small>}
+          </div>
+          {showMarkHistory && <div className="mark-history" role="group" aria-label={tr('Lịch sử chỉnh sửa', 'Edit history')}>
+            <button className="button subtle" type="button" disabled={!undo.current.length} onClick={() => moveHistory('undo')}
+              aria-label={tr('Hoàn tác', 'Undo')} title={tr('Hoàn tác', 'Undo')}><Undo2 size={17}/></button>
+            <button className="button subtle" type="button" disabled={!redo.current.length} onClick={() => moveHistory('redo')}
+              aria-label={tr('Làm lại', 'Redo')} title={tr('Làm lại', 'Redo')}><Redo2 size={17}/></button>
+          </div>}
+          </div>
+          {editing && doc.editable && activeField && edit.fields.length > 1 && !markInProgress && <div className="mark-field-picker">
+            <label>{tr('Chọn trường', 'Choose field')}
               <select value={activeField.id} onChange={event => inspectField(event.target.value)}>
                 {edit.fields.map(field => <option key={field.id} value={field.id}>
-                  {field.name || field.code} · {typeLabel(field.type)}
+                  {field.name || tr('Chưa đặt tên', 'Unnamed field')}
                 </option>)}
               </select>
-            </FieldHelp>
+            </label>
           </div>}
           <div className="fields-content" ref={markingContent}>
             {editing && autoMarks && tab ? <AutoMarkPanel suggestions={autoMarks} fields={edit.fields}
@@ -858,28 +874,25 @@ function App() {
               setAutoMarks(undefined)
               if (block) proposeRange(block, item.range)
               showPane('document')
-              setSelectionError(tr('Bôi đen lại phần chữ muốn dùng rồi xác nhận vùng.', 'Select the desired text again, then confirm the region.'))
+              setSelectionError(tr('Bạn có thể bôi đen lại để đổi phần đã chọn.', 'Select different text to change the highlighted selection.'))
             }}/> : editing ? markPanel() : fillPanel()}
           </div>
-          {(!editing || edit.regions.length > 0 || !!(doc.version && !doc.missing.length)) && <div className="card-foot">
+          {(!editing || !markInProgress && (edit.regions.length > 0 || doc.version && !doc.missing.length)) && <div className="card-foot">
             <span className="draft-status" role="status">{dirty ? tr('Đang lưu nháp…', 'Saving draft…') :
               draftSaved ? tr('Đã lưu nháp', 'Draft saved') : ''}</span>
             {editing ? <>
-            {doc.editable && <small>{selection || adjusting
-              ? tr('Thêm hoặc hủy vùng đang chọn trước khi lưu.', 'Add or cancel the current selection before saving.')
-              : tr('Lưu cấu hình sẽ ghi neo vào Google Docs.', 'Saving the template writes named ranges to Google Docs.')}</small>}
             {doc.version && !doc.missing.length && <button className="button subtle" onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
               await saveDraft(); setEditing(false); setPane('fields'); cancelSelection(); setDirty(false)
-            })}>{tr('Dùng cấu hình đã lưu', 'Use saved template')}</button>}
-            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length || !!selection || !!adjusting || !!touchBlock} onClick={() => task(tr('Đang lưu cấu hình', 'Saving template'), async () => {
+            })}>{tr('Dùng mẫu đã lưu', 'Use saved template')}</button>}
+            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length} onClick={() => task(tr('Đang lưu mẫu', 'Saving template'), async () => {
               await saveDraft()
               const item = await api<Doc>('mark', lang, {
                 id: doc.id, draftId: doc.draft.id, revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields,
               })
               install(item)
-              setNotice(tr('Đã lưu cấu hình', 'Template saved'))
+              setNotice(tr('Đã lưu mẫu', 'Template saved'))
               await openLibrary()
-            })}><Save size={16}/>{tr('Lưu cấu hình', 'Save template')}</button>}
+            })}><Save size={16}/>{tr('Lưu mẫu', 'Save template')}</button>}
           </> : <>
             <details className="disclosure fill-actions">
               <summary>{tr('Tùy chọn', 'Options')}</summary>
@@ -909,48 +922,41 @@ function App() {
     if (touchBlock) return <TapMark key={touchBlock.id} block={touchBlock} tr={tr}
       back={() => { clearProposal(); showPane('document') }}
       choose={range => { if (proposeRange(touchBlock, range)) setTouchBlock(undefined) }}/>
+    const fieldRegions = edit.regions.filter(region => region.fieldId === activeField?.id)
     return <>
-      {!selection && !activeField && <p className="muted hint">
-        {tr('Bôi đen giá trị bạn muốn thay đổi. Ví dụ, chọn 125 sau nhãn “Số hợp đồng”. LENEP sẽ gợi ý tên và kiểu dữ liệu.',
-          'Select the value you want to change. For example, select 125 after “Agreement number”. LENEP will suggest a name and data type.')}
+      {!selection && !activeField && !adjusting && <p className="muted">
+        {tr('Bôi đen phần chữ cần thay trong tài liệu để thêm trường đầu tiên.',
+          'Select text in the document to add your first field.')}
       </p>}
-      {adjusting && !selection && <div className="hint stack">
-        <p className="muted">{tr('Bôi đen phạm vi mới cho vị trí đang sửa.', 'Select a new range for the occurrence.')}</p>
-        <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy chỉnh phạm vi', 'Cancel range change')}</button>
+      {adjusting && !selection && <div className="stack">
+        <p className="muted">{tr('Bôi đen phần chữ mới trong tài liệu.', 'Select the new text in the document.')}</p>
+        <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy đổi phần đánh dấu', 'Cancel changing marked text')}</button>
       </div>}
-      {selection && <form className="add-field" onSubmit={addRegion}>
+      {selection && <form className="add-field mark-add-field" onSubmit={addRegion}>
         <div className="selection-summary">
-          <small>{tr('Giá trị đã chọn', 'Selected value')}</small>
+          <small>{tr('Phần chữ đã chọn', 'Selected text')}</small>
           <strong>{selection.text}</strong>
         </div>
         {!adjusting && <>
-          {!!edit.fields.length && <FieldHelp label={tr('Thêm vào', 'Add to')}
-            help={tr('Tạo trường mới hoặc dùng chung giá trị và quy tắc của một trường đã có.',
-              'Create a new field or share the value and rules of an existing field.')}><select value={adding} onChange={event => setAdding(event.target.value)}>
-            <option value="">{tr('Tạo trường mới', 'Create a new field')}</option>
-            {edit.fields.map(field => <option key={field.id} value={field.id}>{field.name} ({field.code})</option>)}
-          </select></FieldHelp>}
-          {!adding && <>
-            <div className="settings-grid mark-suggestion">
-              <FieldHelp label={tr('Tên trường', 'Field name')}
-                help={tr('Nhập tên của bạn hoặc để trống để dùng tên gợi ý.',
-                  'Type your own name or leave it blank to keep the suggestion.')}><input value={newName}
-                placeholder={selection.suggestion.name} onChange={event => setNewName(event.target.value)} maxLength={80}/></FieldHelp>
-              <FieldHelp label={tr('Kiểu dữ liệu', 'Data type')}
-                help={tr('Chọn văn bản, số nguyên, số thập phân hoặc ngày. Dùng văn bản cho mã và số điện thoại.',
-                  'Choose text, integer, decimal or date. Use text for codes and phone numbers.')}><select value={newType}
-                onChange={event => setNewType(event.target.value as FieldType)}>
-                {typeOptions.map(([type, vi, en]) => <option key={type} value={type}>{tr(vi, en)}</option>)}
-              </select></FieldHelp>
-            </div>
-          </>}
-          {adding && <p className="muted">{tr('Vị trí mới sẽ dùng chung giá trị và quy tắc với trường đã chọn.',
-            'The new occurrence will share the selected field’s value and rules.')}</p>}
-          {!!repeated.length && <details className="disclosure repeated-marks">
-            <summary>{tr('Các vị trí trùng', 'Matching occurrences')} · {repeated.length}</summary>
+          {!!edit.fields.length && <label>{tr('Dùng trường', 'Use field')}
+            <select value={adding} onChange={event => setAdding(event.target.value)}>
+              <option value="">{tr('Tạo trường mới', 'Create a new field')}</option>
+              {edit.fields.map(field => <option key={field.id} value={field.id}>{field.name}</option>)}
+            </select>
+          </label>}
+          {!adding &&
+            <div className="settings-grid mark-basics">
+              <label>{tr('Tên trường', 'Field name')}<input value={newName} placeholder={selection.suggestion.name}
+                onChange={event => setNewName(event.target.value)} maxLength={80}/></label>
+              <label>{tr('Loại dữ liệu', 'Data type')}<select value={newType}
+                  onChange={event => setNewType(event.target.value as FieldType)}>
+                  {typeOptions.map(([type, vi, en]) => <option key={type} value={type}>{tr(vi, en)}</option>)}
+                </select></label>
+            </div>}
+          {!!repeated.length && <details className="disclosure mark-disclosure repeated-marks">
+            <summary>{tr('Chỗ có cùng nội dung', 'Other matching text')} · {repeated.length}</summary>
             <div className="disclosure-body">
-              <p className="muted">{tr('Chọn thêm những chỗ cần đổi cùng giá trị. Vị trí vừa chọn luôn được thêm.',
-                'Select the other places that should share this value. The original selection is included.')}</p>
+              <p className="muted">{tr('Chọn thêm những chỗ sẽ dùng chung giá trị.', 'Choose other places that should use the same value.')}</p>
               <div className="auth-actions">
                 <button type="button" className="button subtle" disabled={edit.regions.length + repeated.length + 1 > maxOccurrences}
                   onClick={() => { setAdditional(repeated.map(match => match.range.startIndex)); setSelectionError('') }}>
@@ -976,29 +982,34 @@ function App() {
           </details>}
         </>}
         <div className="auth-actions selection-actions">
-          <button className="button primary"><Plus size={16}/>{adjusting ? tr('Cập nhật phạm vi', 'Update range') :
-            additional.length ? tr(`Thêm ${additional.length + 1} vị trí`, `Add ${additional.length + 1} occurrences`) : tr('Thêm vị trí', 'Add occurrence')}</button>
+          <button className="button primary">{adjusting ? tr('Lưu phần đánh dấu', 'Save marked text') :
+            additional.length ? tr(`Thêm ${additional.length + 1} vị trí`, `Add ${additional.length + 1} locations`) :
+            adding ? tr('Thêm vị trí', 'Add location') : tr('Thêm trường', 'Add field')}</button>
           <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy', 'Cancel')}</button>
         </div>
       </form>}
       {!selection && !adjusting && <>
       {activeField && <FieldEditor key={activeField.id} field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>}
-      {(undo.current.length > 0 || redo.current.length > 0) && <div className="auth-actions">
-        <button className="button subtle" disabled={!undo.current.length} onClick={() => moveHistory('undo')}><Undo2 size={16}/>{tr('Hoàn tác','Undo')}</button>
-        <button className="button subtle" disabled={!redo.current.length} onClick={() => moveHistory('redo')}><Redo2 size={16}/>{tr('Làm lại','Redo')}</button>
-      </div>}
-      {!!edit.regions.length && <details className="disclosure">
-        <summary>{tr('Các vị trí đã đánh dấu', 'Marked occurrences')} · {edit.regions.length}</summary>
+      {!!fieldRegions.length && <details className="disclosure mark-disclosure" key={activeField?.id}>
+        <summary>{tr('Vị trí của trường này', 'Locations for this field')} · {fieldRegions.length}</summary>
         <div className="disclosure-body">
-          {edit.regions.map(region => <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
-            <button onClick={() => focus(region)}>{edit.fields.find(field => field.id === region.fieldId)?.name || region.field}</button>
-            <div className="auth-actions">
-              <button aria-label={tr('Chỉnh phạm vi', 'Adjust range')} onClick={() => { cancelSelection(); focus(region); setAdjusting(region.id) }}><Pencil size={15}/></button>
-              {edit.regions.filter(other => other.fieldId === region.fieldId).length > 1 &&
-                <button aria-label={tr('Tách vị trí thành trường riêng', 'Unlink occurrence')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
-              <button aria-label={tr('Xóa vị trí', 'Remove occurrence')} onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+          {fieldRegions.map((region, index) => {
+            const block = doc.tabs.find(item => item.id === region.range.tabId)?.blocks.find(item =>
+              item.start <= region.range.startIndex && item.end >= region.range.endIndex)
+            const excerpt = block && inspectMark(block, region.range)
+            return <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
+              <button onClick={() => focus(region)}>{excerpt ? <MatchText match={excerpt} limit={28}/> :
+                tr(`Vị trí ${index + 1}`, `Location ${index + 1}`)}</button>
+              <div className="auth-actions">
+                <button aria-label={tr('Đổi phần đánh dấu', 'Change marked text')} title={tr('Đổi phần đánh dấu', 'Change marked text')}
+                  onClick={() => { cancelSelection(); setTouchMode(false); focus(region); setAdjusting(region.id) }}><Pencil size={15}/></button>
+                {fieldRegions.length > 1 && <button aria-label={tr('Tách thành trường riêng', 'Make a separate field')}
+                  title={tr('Tách thành trường riêng', 'Make a separate field')} onClick={() => unlink(region)}><Unlink size={15}/></button>}
+                <button aria-label={tr('Xóa vị trí', 'Remove location')} title={tr('Xóa vị trí', 'Remove location')}
+                  onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
+              </div>
             </div>
-          </div>)}
+          })}
         </div>
       </details>}
       </>}
