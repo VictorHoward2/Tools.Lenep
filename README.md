@@ -68,3 +68,9 @@ Khi đã có thư mục fixture, thêm **--reuse-folder** cho **verify:google** 
 Chạy `npm run db:migrate` để áp dụng migration cho lô tài liệu. Đặt `LENEP_PREMIUM_ACCOUNTS` bằng danh sách ID tài khoản LENEP được cấp quyền, lấy từ cột `id` của bảng `app_users`. Có thể dùng `LENEP_PREMIUM_ALL=1` trên môi trường thử để bật cho mọi tài khoản. Khởi động lại dịch vụ sau khi đổi biến môi trường.
 
 Để dùng nguồn Google Sheets, bật **Google Sheets API** trong cùng dự án Cloud với Picker và Drive OAuth. Dùng tài khoản Google và dữ liệu giả để nghiệm thu. [Hướng dẫn kiểm tra Premium](HUONG_DAN_NGHIEM_THU.md#6-nghiệm-thu-lenep-premium)
+
+## Bán gói Premium trả trước
+
+Chạy `npm run db:migrate` để tạo bảng quyền có kỳ hạn, đơn hàng và lượt sử dụng. **Bảng giá** và **Gói của tôi** xuất hiện trong ứng dụng. Để kiểm tra hạn mức thực tế, bỏ quyền thử của tài khoản đã được cấp một kỳ trong PostgreSQL.
+
+Trước khi bật `LENEP_CHECKOUT_ENABLED=1`, cấu hình **LENEP_PREMIUM_PRICE_VND**, **LENEP_PREMIUM_TERM_DAYS**, **LENEP_PREMIUM_QUOTA**, tên đơn vị bán, email hỗ trợ, URL HTTPS cho điều khoản, riêng tư và hoàn tiền, cùng ba khóa payOS trong `.env.example`. Dùng kênh payOS và DB tách riêng cho các môi trường. Đăng ký webhook **/api/billing/payos/webhook** trên miền HTTPS thực. Dùng SMTP đã cấu hình để gửi email xác nhận và nhắc hạn. [Nghiệm thu bán gói](HUONG_DAN_NGHIEM_THU.md#7-nghiệm-thu-bán-gói-premium)

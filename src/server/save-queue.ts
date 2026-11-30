@@ -159,6 +159,9 @@ async function conflict(db: Database, job: Job, outcome: string) {
     if (job.batch_id && ['source_conflict', 'cannot_copy', 'cannot_add_to_folder', 'copy_conflict_kept'].includes(outcome)) {
       await client.query('UPDATE document_batches SET paused=true,updated_at=now() WHERE id=$1', [job.batch_id])
     }
+    if (job.batch_id && !job.target_id && ['source_conflict', 'cannot_copy', 'cannot_add_to_folder'].includes(outcome)) {
+      await client.query("UPDATE premium_usage SET state='released' WHERE operation_id=$1 AND state='reserved'", [job.id])
+    }
     const reserved = await client.query('SELECT 1 FROM number_reservations WHERE operation_id=$1 LIMIT 1', [job.id])
     if (reserved.rowCount) {
       // A conflict with a reservation requires explicit void so the history accounts for that number.
@@ -181,6 +184,7 @@ async function finalize(db: Database, job: Job, run: RunRow, target: string, tit
       outcome=$4,updated_at=now() WHERE id=$1 AND lease_version=$2 AND lease_until>now() RETURNING id`,
       [...owned(job), target, unchanged && job.intent.mode === 'existing' ? 'unchanged' : null])
     if (!saved) throw new LeaseLost()
+    if (job.batch_id) await client.query("UPDATE premium_usage SET state='used' WHERE operation_id=$1 AND state='reserved'", [job.id])
     const display = job.intent.mode === 'copy' ? job.intent.title : title
     await client.query(`INSERT INTO output_documents(operation_id,user_id,file_id,title,mode,occurrences)
       VALUES ($1,$2,$3,$4,$5,$6)`, [job.id, job.user_id, target, display, job.intent.mode, JSON.stringify(occurrences)])
@@ -330,6 +334,10 @@ export async function resolveManually(db: Database, user: string, id: string, ac
         target, action === 'void' && job.batch_id ? job.outcome : action === 'resume' && job.proof ? 'retry_write' : null])
     if (!updated) throw new InputError('Trạng thái thao tác đã thay đổi.', "The operation status has changed.")
     if (action === 'void') await client.query("UPDATE number_reservations SET state='void' WHERE operation_id=$1 AND state='reserved'", [id])
+    if (action === 'void' && job.batch_id && !job.target_id &&
+      ['source_conflict', 'cannot_copy', 'cannot_add_to_folder'].includes(job.outcome ?? '')) {
+      await client.query("UPDATE premium_usage SET state='released' WHERE operation_id=$1 AND state='reserved'", [id])
+    }
     return updated
   })
 }

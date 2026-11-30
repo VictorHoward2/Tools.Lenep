@@ -15,6 +15,7 @@ import type { Suggestion } from './auto-mark.ts'
 import { AutoMarkPanel } from './auto-mark-panel.tsx'
 import type { MarkChoice } from './auto-mark-panel.tsx'
 import { BatchPanel } from './batch-panel.tsx'
+import { BillingPanel } from './billing-panel.tsx'
 import { api, ApiError } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
 import { FieldHelp } from './field-help.tsx'
@@ -40,7 +41,7 @@ type Doc = {
 }
 type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[] }
 type Edit = { regions: Region[]; fields: FieldDraft[] }
-type View = 'workspace' | 'library' | 'history' | 'account' | 'batches'
+type View = 'workspace' | 'library' | 'history' | 'account' | 'batches' | 'billing'
 type Pane = 'document' | 'fields'
 const emptyEdit: Edit = { regions: [], fields: [] }
 const lineBreak = /[\r\n\v\f\u0085\u2028\u2029]/
@@ -80,7 +81,8 @@ function App() {
   const [zone, setZone] = useState(() => localStorage.getItem('lenep.zone') ||
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok')
   const [session, setSession] = useState<Session>()
-  const [view, setView] = useState<View>('workspace')
+  const billingReturn = new URLSearchParams(location.search).get('billing') ?? ''
+  const [view, setView] = useState<View>(() => billingReturn ? 'billing' : 'workspace')
   const [doc, setDoc] = useState<Doc>()
   const [library, setLibrary] = useState<LibraryDoc[]>([])
   const [history, setHistory] = useState<Job[]>([])
@@ -131,7 +133,7 @@ function App() {
   useEffect(() => {
     api<Session>('session', lang).then(async current => {
       setSession(current)
-      if (current.user && current.account && !resetRequested && !new URLSearchParams(location.search).has('oauth')) {
+      if (current.user && current.account && !resetRequested && !billingReturn && !new URLSearchParams(location.search).has('oauth')) {
         await openLibrary()
       }
     }).catch((problem: Error) => setError(problem.message))
@@ -253,7 +255,7 @@ function App() {
   }
 
   function go(target: View) {
-    if (!session?.user && target !== 'workspace') return
+    if (!session?.user && target !== 'workspace' && target !== 'billing') return
     task(tr('Đang mở', 'Opening'), async () => {
       await saveDraft()
       if (target === 'library') { await openLibrary(); return }
@@ -570,7 +572,7 @@ function App() {
 
   const pageTitles: Record<View, string> = {
     workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
-    history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), account: tr('Tài khoản và kết nối', 'Account and connections'),
+    history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
   const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div>lenep<span>.</span></div></div>
 
@@ -594,6 +596,7 @@ function App() {
       <header className="top">
         <div className="mobile-brand">{brand}</div>
         <div className="auth-actions">
+          <button className="button subtle" onClick={() => go('billing')}>{tr('Bảng giá', 'Plans')}</button>
           <label className="language"><span className="sr-only">{tr('Ngôn ngữ giao diện', 'Interface language')}</span>
             <select value={lang} onChange={event => setLang(event.target.value as Language)}><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
           <button className="mobile-help button subtle" type="button" aria-label={tr('Hướng dẫn', 'Help')}
@@ -611,7 +614,7 @@ function App() {
       </nav>}
       <section className="content">
         <div className="masthead">
-          <h1>{session?.user ? view === 'workspace' && !doc ? tr('Mở tài liệu', 'Open a document') : pageTitles[view] : 'LENEP'}</h1>
+          <h1>{view === 'billing' ? pageTitles.billing : session?.user ? view === 'workspace' && !doc ? tr('Mở tài liệu', 'Open a document') : pageTitles[view] : 'LENEP'}</h1>
           {session?.user && view === 'workspace' && doc && <button className="button subtle"
             aria-expanded={showDocChooser} onClick={() => setShowDocChooser(value => !value)}>
             <FolderOpen size={16}/>{showDocChooser ? tr('Đóng bộ chọn', 'Close chooser') : tr('Đổi tài liệu', 'Switch document')}
@@ -628,7 +631,9 @@ function App() {
             setJob(updated)
             if (view === 'history') setHistory(await api<Job[]>('history', lang))
           })}/>}
-        {session && (!session.user || resetRequested) && <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin}/>}
+        {view === 'billing' && !resetRequested && <BillingPanel lang={lang} tr={tr} signedIn={!!session?.user}
+          returned={billingReturn} refresh={refreshSession} signIn={() => go('workspace')}/>}
+        {session && ((!session.user && view !== 'billing') || resetRequested) && <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin}/>}
         {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} tr={tr} zone={zone} setZone={setZone} test={testLogin}
           disconnect={() => task(tr('Đang ngắt Google Drive', 'Disconnecting Google Drive'), async () => {
             await saveDraft(); await api('disconnect', lang, {}); setDoc(undefined); await refreshSession()
@@ -643,7 +648,7 @@ function App() {
             await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false)
             setPickerExpected(''); setJob(current => current?.state === 'done' ? undefined : current); setNotice('')
           })}
-          batch={session.premium ? openBatches : undefined}
+          batch={session.premium ? openBatches : () => go('billing')}
           open={id => task(tr('Đang mở tài liệu', 'Opening document'), () => open(id))}
           rename={(id, name) => task(tr('Đang đổi tên', 'Renaming'), async () => {
             await api('documents/rename', lang, { id, name }); setLibrary(await api<LibraryDoc[]>('documents', lang))
@@ -652,11 +657,11 @@ function App() {
             if (doc?.id === id) { setDoc(undefined); setDirty(false); setPreview(undefined) }
           })}/>}
         {session?.user && !resetRequested && view === 'history' && <>
-          {session.premium && <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>}
+          <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>
           <History jobs={history} tr={tr} lang={lang} show={setJob} reuse={reuse}/>
         </>}
-        {session?.user && session.premium && !resetRequested && view === 'batches' &&
-          <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr}/>}
+        {session?.user && !resetRequested && view === 'batches' &&
+          <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}/>}
         {session?.user && !resetRequested && view === 'workspace' && workspace()}
       </section>
     </main>
@@ -733,8 +738,8 @@ function App() {
                 }}>{item.path.split('/').length > 2 ? '↳ ' : ''}{item.title}</button>)}
           </div>}
           {editing && doc.editable && tab && <div className="mark-tools">
-            {session?.premium && <button className="button subtle" disabled={!!busy} onClick={suggestRegions}>
-              <Sparkles size={16}/>{tr('Gợi ý đánh dấu', 'Suggest marks')}</button>}
+            <button className="button subtle" disabled={!!busy} onClick={session?.premium ? suggestRegions : () => go('billing')}>
+              <Sparkles size={16}/>{session?.premium ? tr('Gợi ý đánh dấu', 'Suggest marks') : tr('Gợi ý đánh dấu · Premium', 'Suggest marks · Premium')}</button>
             <button className="button subtle" type="button" aria-pressed={touchMode} onClick={() => {
               clearProposal(); setTouchMode(!touchMode)
             }}>{tr('Chọn bằng chạm', 'Tap to select')}</button>

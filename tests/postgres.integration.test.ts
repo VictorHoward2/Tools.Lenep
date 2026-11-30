@@ -295,3 +295,90 @@ test('PostgreSQL: lô Premium giữ số theo thứ tự, xem trước lại khi
       else process.env.LENEP_PREMIUM_ALL = previous
     }
   }))
+
+test('PostgreSQL: thanh toán Premium đối chiếu đúng tiền, chống webhook lặp và giữ hạn mức theo kỳ', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { billingRoutes, reconcilePayment } = await import('../src/server/billing.ts')
+    const { grantPeriod, hasPremium, quotaForBatch, subscription } = await import('../src/server/entitlements.ts')
+    const { tx } = await import('../src/server/db.ts')
+    const { verifiedSignature, payosSignature } = await import('../src/server/payos.ts')
+    const fixture = await seed(db)
+    const secondUser = randomUUID()
+    await db.query('INSERT INTO app_users(id) VALUES($1)', [secondUser])
+    const app = Fastify()
+    const setup = { LENEP_CHECKOUT_ENABLED: '1', LENEP_PREMIUM_PRICE_VND: '5000', LENEP_PREMIUM_TERM_DAYS: '30',
+      LENEP_PREMIUM_QUOTA: '1', LENEP_SELLER_NAME: 'Fixture', LENEP_SUPPORT_EMAIL: 'fixture@example.invalid',
+      LENEP_TERMS_URL: 'https://example.invalid/terms', LENEP_REFUND_URL: 'https://example.invalid/refund',
+      LENEP_PRIVACY_URL: 'https://example.invalid/privacy' }
+    const old = Object.entries(setup).map(([name]) => [name, process.env[name]] as const)
+    Object.assign(process.env, setup)
+    let lookups = 0, created = 0
+    let online: { id: string; orderCode: number; amount: number; amountPaid: number; amountRemaining: number; status: string; url: string } | undefined
+    billingRoutes(db, app, async request => ({
+      id: request.headers['x-other'] ? secondUser : fixture.user, email: null, local: true, google: false, authenticated_at: new Date(),
+    }), {
+      async create(input) {
+        created++
+        online = { id: 'provider-1', orderCode: input.orderCode, amount: input.amount, amountPaid: 0,
+          amountRemaining: input.amount, status: 'PENDING', url: 'https://pay.payos.vn/web/provider-1' }
+        throw new Error('Response lost after provider created link')
+      },
+      async lookup() { lookups++; return online },
+      validWebhook(data, signature) { return verifiedSignature(data, signature, 'test-checksum') },
+    })
+    const quote = { amount: 5000, days: 30, quota: 1, consent: true }
+    try {
+      const first = await app.inject({ method: 'POST', url: '/api/billing/orders', payload: quote })
+      assert.equal(first.statusCode, 200, first.body)
+      assert.equal(first.json().state, 'creating')
+      const resumed = await app.inject({ method: 'POST', url: '/api/billing/orders', payload: quote })
+      assert.equal(resumed.statusCode, 200, resumed.body)
+      const order = resumed.json()
+      assert.equal(order.id, first.json().id)
+      assert.equal(order.checkout, 'https://pay.payos.vn/web/provider-1')
+      assert.equal(created, 1)
+      const foreign = await app.inject({ method: 'POST', url: '/api/billing/orders/' + order.id + '/check', headers: { 'x-other': '1' } })
+      assert.notEqual(foreign.statusCode, 200)
+      assert.equal(await hasPremium(db, fixture.user), false)
+      online = { ...online!, amountPaid: 5000, amountRemaining: 0, status: 'PAID' }
+      const data = { orderCode: order.code, currency: 'VND', paymentLinkId: 'provider-1', amount: 5000 }
+      const webhook = '/api/billing/payos/webhook'
+      const before = lookups
+      const unsigned = await app.inject({ method: 'POST', url: webhook, payload: { data, signature: '0'.repeat(64) } })
+      assert.equal(unsigned.statusCode, 401)
+      assert.equal(lookups, before)
+      const signed = { data, signature: payosSignature(data, 'test-checksum') }
+      const deliveries = await Promise.all(Array.from({ length: 3 }, () => app.inject({ method: 'POST', url: webhook, payload: signed })))
+      assert.ok(deliveries.every(result => result.statusCode === 200), deliveries.map(result => result.body).join(' | '))
+      const paid = await row<{ count: number }>(db, 'SELECT count(*)::int AS count FROM premium_periods WHERE order_id=$1', [order.id])
+      assert.equal(paid?.count, 1)
+      const subscriptionBefore = await subscription(db, fixture.user)
+      assert.equal(subscriptionBefore.current?.quota, 1)
+      const operation = await enqueue(db, fixture.user, randomUUID(), { runId: await fixture.run(), mode: 'copy', title: 'Quota fixture' })
+      const available = await Promise.allSettled([1, 2].map(() => tx(db, async client => {
+        const period = await quotaForBatch(client, fixture.user, 1)
+        await client.query("INSERT INTO premium_usage(operation_id,period_id,state) VALUES($1,$2,'reserved')", [operation.id, period])
+      })))
+      assert.equal(available.filter(item => item.status === 'fulfilled').length, 1)
+      const denied = available.find(item => item.status === 'rejected')
+      assert.ok(denied && /0 lượt/.test(String(denied.reason)))
+      await tx(db, client => grantPeriod(client, fixture.user, 30, 2))
+      const extended = await subscription(db, fixture.user)
+      assert.ok(extended.expires! > subscriptionBefore.expires!)
+      assert.equal(extended.current?.quota, 1)
+      const mismatch = await row<{ id: string; order_code: number }>(db, `INSERT INTO billing_orders
+        (id,user_id,plan,amount,term_days,quota,state,expires_at) VALUES($1,$2,'premium',5000,30,1,'pending',now()+interval '1 hour')
+        RETURNING id,order_code`, [randomUUID(), secondUser])
+      const flagged = await reconcilePayment(db, mismatch!.id, {
+        id: 'different', orderCode: mismatch!.order_code, currency: 'VND', amount: 5000, amountPaid: 4000, amountRemaining: 1000, status: 'PAID',
+      })
+      assert.equal(flagged?.state, 'review')
+      assert.equal(await hasPremium(db, secondUser), false)
+      await db.query("UPDATE premium_periods SET starts_at=starts_at-interval '100 days',ends_at=ends_at-interval '100 days' WHERE user_id=$1", [fixture.user])
+      assert.equal(await hasPremium(db, fixture.user), false)
+    } finally {
+      await app.close()
+      for (const [name, value] of old) if (value === undefined) delete process.env[name]; else process.env[name] = value
+    }
+  }))

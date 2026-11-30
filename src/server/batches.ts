@@ -16,7 +16,7 @@ import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
 import { enqueueInTransaction, getJob, publicStatus } from './save-queue.ts'
 import type { Pin } from './save-queue.ts'
-import { premiumEnabled } from './settings.ts'
+import { quotaForBatch, requirePremium } from './entitlements.ts'
 import { assertSource, buildPreview } from './workflow.ts'
 import { fingerprint } from './integrity.ts'
 
@@ -142,7 +142,7 @@ function outputTitle(pattern: string, fallback: string, fields: BatchDraft['fiel
 export function batchRoutes(db: Database, app: FastifyInstance, requireUser: ReturnType<typeof auth>['requireUser'], access = driveAccess) {
   async function premium(request: FastifyRequest) {
     const user = await requireUser(request)
-    if (!premiumEnabled(user)) throw new InputError('Tính năng này cần quyền LENEP Premium.', 'This feature requires LENEP Premium.')
+    await requirePremium(db, user.id)
     return user.id
   }
   async function batch(client: Query, user: string, id: unknown, lock = false) {
@@ -212,7 +212,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
   })
 
   app.get('/api/premium/batches', async request => {
-    const user = await premium(request)
+    const user = (await requireUser(request)).id
     return (await db.query(batchQuery.replace('b.*', 'b.id,b.file_id,b.updated_at,b.jobs IS NOT NULL AS started') + ' ORDER BY b.updated_at DESC LIMIT 100', [user])).rows
   })
 
@@ -234,7 +234,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
   })
 
   app.get<{ Params: { id: string } }>('/api/premium/batches/:id', async request => {
-    const user = await premium(request)
+    const user = (await requireUser(request)).id
     return details(user, await batch(db, user, request.params.id))
   })
 
@@ -327,7 +327,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
     })
 
   app.post<{ Params: { id: string }; Body: { review: string } }>('/api/premium/batches/:id/start', async request => {
-    const user = await premium(request)
+    const user = (await requireUser(request)).id
     const record = await batch(db, user, request.params.id)
     if (record.review?.id !== request.body?.review || !record.review?.pins.length) throw invalid()
     if (record.jobs) return details(user, record)
@@ -344,6 +344,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
       if (current.jobs) return current
       const source = await ownedDocument(client, user, current.file_id, true)
       if (source.active_version !== current.draft.version) throw new InputError('Mẫu đã đổi. Hãy xem trước lại.', 'The template changed. Review again.')
+      const period = await quotaForBatch(client, user, current.review!.pins.length)
       const jobs: NonNullable<Batch['jobs']> = []
       for (const item of current.review!.pins) {
         const run = randomUUID(), draft = await newDraft(client, user, source, current.draft.zone, item.pin.inputs, item.pin.today)
@@ -355,6 +356,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
         const job = await enqueueInTransaction(client, user, run, {
           runId: run, mode: 'copy', title: item.title, ...(current.draft.folder ? { folder: current.draft.folder } : {}),
         }, current.id)
+        if (period) await client.query("INSERT INTO premium_usage(operation_id,period_id,state) VALUES($1,$2,'reserved')", [job.id, period])
         jobs.push({ id: item.id, job: job.id })
       }
       await client.query('UPDATE document_batches SET jobs=$3,updated_at=now() WHERE user_id=$1 AND id=$2',
@@ -364,7 +366,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
     return details(user, result)
   })
   app.post<{ Params: { id: string } }>('/api/premium/batches/:id/resume', async request => {
-    const user = await premium(request)
+    const user = (await requireUser(request)).id
     const record = await batch(db, user, request.params.id)
     if (!record.jobs || !record.paused) throw invalid()
     const doc = await ownedDocument(db, user, record.file_id)
@@ -404,6 +406,7 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
       if (cancelled.length) {
         await client.query("UPDATE save_operations SET phase='void',updated_at=now() WHERE id=ANY($1::uuid[])", [cancelled])
         await client.query("UPDATE number_reservations SET state='void' WHERE state='reserved' AND operation_id=ANY($1::uuid[])", [cancelled])
+        await client.query("UPDATE premium_usage SET state='released' WHERE state='reserved' AND operation_id=ANY($1::uuid[])", [cancelled])
       }
       const draft = validatedDraft({ ...record.draft, rows: rows.map(item => ({ ...item, skip: false })) },
         fieldDrafts(version.fields), version.id)

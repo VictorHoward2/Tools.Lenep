@@ -164,3 +164,23 @@ Render Free có thể mất khoảng một phút để mở lại sau 15 phút k
 6. Trên điện thoại, chuyển giữa **Dữ liệu** và **Ghép cột**, lọc dòng, mở bản xem trước và liên kết kết quả. Kiểm tra vùng chọn trong tài liệu cuộn tới đúng vị trí và chữ trên nút vẫn đọc được ở chiều rộng 390 px.
 
 Bản đầu giới hạn 100 dòng và 80 cột mỗi lô. CSV nhận UTF-8. **Lô tài liệu** lưu kết quả trong LENEP. Các nguồn Google Sheets và CSV được nhập vào nháp rồi chốt khi duyệt chạy. Ca dùng Picker, Sheets API và lưu Google Docs trên môi trường triển khai cần dữ liệu và quyền Google thử. [Đặc tả Premium và dữ liệu mẫu](THIET_KE_PREMIUM.md)
+
+## 7. Nghiệm thu bán gói Premium
+
+### Thử quyền có kỳ hạn
+
+1. Chạy `npm run db:migrate` trên DB thử. Đặt `LENEP_CHECKOUT_ENABLED=0`. Tạo tài khoản thử và lấy ID LENEP từ bảng `app_users`. Nếu tài khoản này có quyền từ biến môi trường, gỡ quyền thử và khởi động lại để kiểm tra hạn mức trong PostgreSQL.
+2. Đặt `LENEP_BILLING_OPERATOR` là tên người vận hành rồi chạy `npm run billing:admin -- grant ID_TAI_KHOAN 7 3 "Nghiem thu"`. Mở **Bảng giá → Gói của tôi**. Cần thấy Premium có kỳ hạn 7 ngày và 3 lượt. Duyệt lô 2 dòng. Cần thấy giữ 2 lượt khi xếp lưu và chuyển sang đã dùng khi hoàn tất. Lô vượt 1 lượt còn lại phải dừng khi xác nhận.
+3. Thử gia hạn trước khi hết kỳ. Cần thấy ngày hết hạn tổng được kéo dài, lượt hiện tại vẫn thuộc kỳ hiện tại và hạn mức mới bắt đầu vào kỳ sau. Với kỳ đã hết hạn, tài khoản vẫn vào được **Lịch sử cập nhật → Lô tài liệu** và mở liên kết có quyền, còn bước xác nhận lô mới yêu cầu Premium.
+4. Tra bằng `npm run billing:admin -- status`, `account ID_TAI_KHOAN` và `batch ID_LO`. Kết quả gồm trạng thái, số lượt hoặc số thao tác theo nhóm. Dùng `order MA_DON` để xem giao dịch và lịch sử đối soát.
+
+### Thử thanh toán
+
+1. Trên môi trường thử HTTPS, thiết lập các biến bán gói và chính sách trong README. Đăng ký URL webhook với payOS. Xác nhận cổng nhận được phản hồi cho webhook kiểm tra. Chỉ bật thanh toán với tài khoản thương nhân thử và giá thử đã chốt.
+2. Mở **Bảng giá**, xác nhận thấy đúng tài khoản, giá, kỳ hạn, hạn mức và điều khoản. Chọn mua rồi mở lại **Gói của tôi**. Cần thấy đúng mã đơn và link đang chờ. Dùng hai tài khoản để kiểm tra mỗi tài khoản chỉ lấy được đơn của mình.
+3. Với giao dịch thử đã được phép, thanh toán đúng số tiền và quay lại LENEP. Cần thấy **Đã thanh toán**, đúng một kỳ Premium, và email xác nhận nếu đã cấu hình SMTP. Mở lại trang hoặc kiểm tra trạng thái nhiều lần. Ngày hết hạn và hạn mức cần giữ nguyên.
+4. Thử hủy, webhook sai chữ ký, webhook gửi lặp, lệch số tiền hoặc mất phản hồi. Đơn sai dữ liệu hoặc đến sau hạn chưa xác minh được thời điểm trả tiền cần chuyển **Cần đối soát**. Đơn đang xác minh giữ mã cũ để tra lại. Khi xác minh được cổng đã nhận đủ tiền cho đơn cần đối soát, dùng `npm run billing:admin -- accept MA_DON LY_DO`.
+5. Hoàn tiền theo quy trình thương nhân đã chốt. Sau khi xác nhận đã hoàn tiền tại cổng hoặc ngân hàng, chạy `npm run billing:admin -- record-refund MA_DON LY_DO`. Cần thấy **Đã hoàn tiền** và quyền của kỳ tương ứng bị thu hồi. Các kỳ khác giữ lịch đã cấp. Giao dịch hoàn tiền thực hiện tại kênh thanh toán của chủ thể bán.
+6. Nghiệm thu một khách từ thanh toán đến xuất lô thật bằng Google Docs thử. Trước khi mở công khai, xác nhận hóa đơn, hỗ trợ, đối soát, sao lưu và khôi phục với người phụ trách. Để dừng nhận đơn mới, đặt `LENEP_CHECKOUT_ENABLED=0` rồi khởi động lại. Giữ cấu hình cổng để tiếp tục xác minh đơn đã tạo.
+
+Giá, chính sách chính thức, thông tin thương nhân, giao dịch thật và phát hành hóa đơn cần chủ thể bán cung cấp. Bộ kiểm thử trong kho mã dùng payOS mô phỏng và PostgreSQL thử. [Kế hoạch mở bán](KE_HOACH_THUONG_MAI.md) · [Tài liệu payOS](https://payos.vn/docs/api/)

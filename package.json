@@ -16,7 +16,8 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "test:db": "node --test tests/postgres.integration.test.ts",
     "verify:v1": "node --env-file-if-exists=.env scripts/verify-v1.ts",
-    "start": "node --env-file-if-exists=.env src/server/main.ts --serve-web"
+    "start": "node --env-file-if-exists=.env src/server/main.ts --serve-web",
+    "billing:admin": "node --env-file-if-exists=.env scripts/billing-admin.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

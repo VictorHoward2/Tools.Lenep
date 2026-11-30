@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { InputError } from '../core/docs.ts'
 import { auth, AuthError } from './auth.ts'
 import { batchRoutes } from './batches.ts'
+import { billingRoutes, startBillingWorker } from './billing.ts'
 import { database } from './db.ts'
 import { documentRoutes } from './documents.ts'
 import { GoogleError } from './google.ts'
@@ -55,6 +56,7 @@ app.setErrorHandler((error, _request, reply) => {
 const { requireUser } = auth(db, app)
 documentRoutes(db, app, requireUser)
 batchRoutes(db, app, requireUser)
+billingRoutes(db, app, requireUser)
 app.get('/healthz', async (_request, reply) => {
   try {
     await db.query('SELECT 1')
@@ -67,7 +69,8 @@ if (process.argv.includes('--serve-web')) {
   await app.register(webFiles, { root: fileURLToPath(new URL('../../dist/web/', import.meta.url)) })
 }
 const stop = startWorker(db)
-app.addHook('onClose', async () => { await stop(); await db.end() })
+const stopBilling = startBillingWorker(db)
+app.addHook('onClose', async () => { await Promise.all([stop(), stopBilling()]); await db.end() })
 const port = Number(process.env.LENEP_PORT || process.env.PORT || 8000)
 const host = process.env.LENEP_HOST || '127.0.0.1'
 await app.listen({ port, host })

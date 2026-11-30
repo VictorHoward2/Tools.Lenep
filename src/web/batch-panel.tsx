@@ -15,7 +15,7 @@ type Batch = Omit<Summary, 'started'> & {
   draft: BatchDraft; paused: boolean; revision: number; review: BatchReview | null; jobs: { id: string; status: Job }[] | null
 }
 type Sheet = { id: string; title: string; tabs: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }[]; cells?: Cell[][] }
-type Props = { file: string; lang: Language; zone: string; tr: Translate }
+type Props = { file: string; lang: Language; zone: string; tr: Translate; premium: boolean; upgrade: () => void }
 type Csv = { text: string; delimiter: string; header: boolean; start?: { row: number; column: number } }
 
 function letter(index: number) {
@@ -76,7 +76,7 @@ function importGrid(draft: BatchDraft, grid: Cell[][], source: 'csv' | 'sheets',
   return { ...draft, source, columns, rows, bindings, aliases, key: key || undefined }
 }
 
-export function BatchPanel({ file, lang, zone, tr }: Props) {
+export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
   const [templates, setTemplates] = useState<LibraryDoc[]>([])
   const [list, setList] = useState<Summary[]>([])
   const [template, setTemplate] = useState(file)
@@ -231,7 +231,8 @@ export function BatchPanel({ file, lang, zone, tr }: Props) {
         <option value="">{tr('Chọn mẫu đã cấu hình', 'Select a saved template')}</option>
         {templates.map(item => <option key={item.file_id} value={item.file_id}>{item.display_name || item.title}</option>)}
       </select></label>
-      <button className="button primary" disabled={busy || !template}>{tr('Tạo lô mới', 'Create batch')}</button>
+      {premium ? <button className="button primary" disabled={busy || !template}>{tr('Tạo lô mới', 'Create batch')}</button> :
+        <button type="button" className="button primary" onClick={upgrade}>{tr('Xem gói Premium', 'View Premium plan')}</button>}
     </form>
     <h2>{tr('Lô tài liệu', 'Document batches')}</h2>
     {list.map(item => <button key={item.id} className="button subtle batch-list-item" disabled={busy} onClick={() =>
@@ -307,7 +308,8 @@ export function BatchPanel({ file, lang, zone, tr }: Props) {
     </nav>
     {error && <div className="notice error" role="alert">{error}</div>}
     {note && <div className="notice success" role="status">{note}</div>}
-    <fieldset className="batch-content stack" disabled={busy}>
+    {!premium && !batch.jobs && <button className="button primary" onClick={upgrade}>{tr('Gia hạn để tiếp tục nháp', 'Renew to continue this draft')}</button>}
+    <fieldset className="batch-content stack" disabled={busy || !premium && !batch.jobs}>
     {step === 1 && <>
       <div className="auth-actions">
         <button className="button subtle" onClick={() => {
@@ -532,7 +534,7 @@ export function BatchPanel({ file, lang, zone, tr }: Props) {
             setBatch(await api(path + '/' + batch.id + '/resume', lang, {}))
           })}>{tr('Tiếp tục lô', 'Resume batch')}</button>
         </>}
-        {canRetry && <button className="button subtle" onClick={() => {
+        {premium && canRetry && <button className="button subtle" onClick={() => {
           if (batch.paused && !window.confirm(tr(
             'Chuyển dòng chưa xử lý sang nháp mới và đánh dấu bỏ số đã giữ cho các dòng đó?',
             'Move unprocessed rows to a new draft and void the numbers reserved for them?'))) return
