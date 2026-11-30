@@ -178,7 +178,7 @@ export function Library({ docs, tr, lang, open, rename, remove, add, batch }: {
 
 export function statusText(job: Job, tr: Translate) {
   switch (job.state) {
-    case 'done': return job.outcome === 'unchanged' ?
+    case 'done': return job.mode === 'copy' ? tr('Đã tạo bản sao', 'Copy created') : job.outcome === 'unchanged' ?
       tr('Đã giữ nguyên tài liệu', 'Document kept unchanged') : tr('Đã ghi Google Docs', 'Written to Google Docs')
     case 'void': return tr('Đã hủy và đánh dấu bỏ', 'Cancelled and voided')
     case 'verify_manual': return tr('Cần xử lý thủ công', 'Manual review needed')
@@ -222,8 +222,9 @@ export function History({ jobs, tr, lang, show, reuse }: {
   </section>
 }
 
-export function JobPanel({ job, tr, resolve, adopt }: {
+export function JobPanel({ job, tr, resolve, adopt, close, closeLabel }: {
   job: Job; tr: Translate; resolve: (action: 'resume' | 'void', target?: string) => void; adopt?: () => void
+  close?: () => void; closeLabel?: string
 }) {
   const [chosen, setChosen] = useState('')
   useEffect(() => setChosen(job.target ?? (job.alternatives.length === 1 ? job.alternatives[0] : '')), [job.id, job.target, job.alternatives.join(',')])
@@ -233,6 +234,7 @@ export function JobPanel({ job, tr, resolve, adopt }: {
         {' · ' + new Date(job.updatedAt).toLocaleString()}
         {job.numbers.length ? ' · ' + tr('Số', 'Number') + ' ' + job.numbers.map(item => item.number).join(', ') : ''}</small>
     </div>
+    {close && <button className="button subtle job-close" aria-label={closeLabel} onClick={close}>{tr('Đóng', 'Close')}</button>}
     {job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>}
     {job.state === 'done' && adopt && <button className="button subtle" onClick={adopt}>{tr('Dùng kết quả cho lần tiếp theo', 'Use result for the next update')}</button>}
     {job.state === 'verify_manual' && <div className="auth-actions">

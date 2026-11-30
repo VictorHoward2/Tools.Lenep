@@ -40,6 +40,7 @@ type Doc = {
   version?: string; tabs: Tab[]; fields: Field[]; definitions: FieldDraft[]; draft: Draft
   missing: { id: string; name: string; fieldId?: string }[]
 }
+type SaveStatus = { previewId: string; draftId: string; job: Job }
 type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[] }
 type Edit = { regions: Region[]; fields: FieldDraft[] }
 type View = 'workspace' | 'library' | 'history' | 'account' | 'batches' | 'billing' | 'admin'
@@ -114,8 +115,11 @@ function App() {
   const [inputs, setInputs] = useState<Record<string, FieldInput>>({})
   const [preview, setPreview] = useState<Preview>()
   const [showUnchanged, setShowUnchanged] = useState(false)
-  const [job, setJob] = useState<Job>()
-  const returnAfterSave = useRef<{ id: string; draftId?: string } | undefined>(undefined)
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>()
+  const [submittingSave, setSubmittingSave] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [libraryResult, setLibraryResult] = useState<Job>()
+  const [historyJobId, setHistoryJobId] = useState<string>()
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [fieldError, setFieldError] = useState<{ id: string; message: string }>()
@@ -131,6 +135,7 @@ function App() {
   const markingContent = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const workspaceSteps = useRef<HTMLOListElement>(null)
+  const previewStatus = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     api<Session>('session', lang).then(async current => {
@@ -190,31 +195,49 @@ function App() {
     return () => { current = false; window.clearTimeout(timer) }
   }, [busy, dirty, doc, edit, editing, inputs, lang])
 
-  useEffect(() => {
-    if (!job?.active) return
-    let watching = true
-    const timer = window.setInterval(() => {
-      void api<Job>('save/' + job.id, lang).then(updated => {
-        if (watching) {
-          setJob(current => current?.id === updated.id ? updated : current)
-          setHistory(current => current.map(existing => existing.id === updated.id ?
-            { ...updated, source: existing.source, series: existing.series } : existing))
-        }
-      }).catch(failure => { if (watching) problem(failure) })
-    }, 1300)
-    return () => { watching = false; window.clearInterval(timer) }
-  }, [job?.id, job?.active, lang])
+  const previewJob = saveStatus?.previewId === preview?.id ? saveStatus?.job : undefined
+  const historyJob = history.find(item => item.id === historyJobId)
+  const activeSaveId = saveStatus?.job.active ? saveStatus.job.id : undefined
+  const activeHistoryId = view === 'history' && historyJob?.active ? historyJob.id : undefined
+
+  function updateJob(updated: Job) {
+    setSaveStatus(current => current?.job.id === updated.id ? { ...current, job: updated } : current)
+    setHistory(current => current.map(existing => existing.id === updated.id ?
+      { ...updated, source: existing.source, series: existing.series } : existing))
+  }
 
   useEffect(() => {
-    const pending = returnAfterSave.current
-    if (job?.state !== 'done' || pending?.id !== job.id) return
-    returnAfterSave.current = undefined
-    if (pending.draftId && doc?.draft.id === pending.draftId) {
-      setDoc(undefined); setDirty(false); setPreview(undefined)
+    const ids = [...new Set([activeSaveId, activeHistoryId])].filter(Boolean)
+    if (!ids.length) return
+    let watching = true
+    let polling = false
+    const timer = window.setInterval(async () => {
+      if (polling) return
+      polling = true
+      const results = await Promise.allSettled(ids.map(id => api<Job>('save/' + id, lang)))
+      if (watching) for (const result of results) {
+        if (result.status === 'fulfilled') updateJob(result.value)
+      }
+      polling = false
+    }, 1300)
+    return () => { watching = false; window.clearInterval(timer) }
+  }, [activeSaveId, activeHistoryId, lang])
+
+  async function showLibraryResult(item: Job) {
+    setLibraryResult(item); setDoc(undefined); setDirty(false); setPreview(undefined); setSaveStatus(undefined); setNotice('')
+    await openLibrary()
+  }
+
+  useEffect(() => {
+    if (submittingSave) previewStatus.current?.scrollIntoView({ block: 'nearest' })
+  }, [submittingSave])
+
+  const completeSave = useEffectEvent(() => {
+    if (view === 'workspace' && !showDocChooser && saveStatus?.draftId === doc?.draft.id && previewJob?.state === 'done') {
+      void showLibraryResult(previewJob).catch(problem)
     }
-    setNotice('')
-    void openLibrary().catch(problem)
-  }, [job?.id, job?.state])
+  })
+  useEffect(() => { completeSave() }, [previewJob?.id, previewJob?.state])
 
   async function openLibrary() {
     setView('library')
@@ -231,7 +254,8 @@ function App() {
     const shouldMark = !!savedMark || !item.version || !!item.missing.length
     setEditing(shouldMark); setPane(shouldMark && item.editable ? 'document' : 'fields')
     setAutoMarks(undefined); cancelSelection(); setTouchMode(false); setAdding(''); setActive('')
-    setPreview(undefined); setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
+    setPreview(undefined); setSaveStatus(undefined); setSaveError(''); setLibraryResult(undefined)
+    setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
     setShowDocChooser(false)
     setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
     undo.current = []; redo.current = []
@@ -245,7 +269,6 @@ function App() {
       const item = await api<Doc>('open', lang, { url: value.trim(), timeZone: zone, ...options })
       setNotice('')
       install(item)
-      setJob(current => current?.state === 'done' ? undefined : current)
     } catch (failure) {
       if (failure instanceof ApiError && failure.reason === 'picker_required') {
         setPickerExpected(value.match(/\/document\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? value)
@@ -256,14 +279,17 @@ function App() {
     }
   }
 
-  function go(target: View) {
+  function go(target: View, selectedHistoryId?: string) {
     if (!session?.user && target !== 'workspace' && target !== 'billing') return
     task(tr('Đang mở', 'Opening'), async () => {
       await saveDraft()
       if (target === 'library') { await openLibrary(); return }
       setView(target)
       window.scrollTo({ top: 0 })
-      if (target === 'history') setHistory(await api<Job[]>('history', lang))
+      if (target === 'history') {
+        setHistoryJobId(selectedHistoryId)
+        setHistory(await api<Job[]>('history', lang))
+      }
       if (target === 'account') await refreshSession()
     })
   }
@@ -513,7 +539,7 @@ function App() {
     task(tr('Đang tạo bản xem trước', 'Preparing preview'), async () => {
       await saveDraft()
       const data = await api<Preview>('preview', lang, { id: doc.id, draftId: doc.draft.id, inputs: Object.entries(inputs), copyOnly })
-      setPreview(data); setShowUnchanged(false); setShowDocChooser(false); setNotice('')
+      setPreview(data); setSaveError(''); setShowUnchanged(false); setShowDocChooser(false); setNotice('')
       setMode(!doc.copyable && doc.editable && !data.hasBlank ? 'existing' : 'copy')
       window.scrollTo({ top: 0 })
     })
@@ -562,14 +588,31 @@ function App() {
     })
   }
 
-  function adopt() {
-    if (!job) return
+  function adopt(item: Job) {
     task(tr('Đang mở tài liệu kết quả', 'Opening the output document'), async () => {
-      const result = await api<{ id: string }>('history/adopt', lang, { id: job.id })
+      const result = await api<{ id: string }>('history/adopt', lang, { id: item.id })
       setDirty(false)
       await open(result.id, { newDraft: true })
-      setJob(undefined)
+      setHistoryJobId(undefined)
     })
+  }
+
+  function resolveSave(item: Job, action: 'resume' | 'void', target?: string) {
+    task(tr('Đang cập nhật thao tác', 'Updating operation'), async () => {
+      updateJob(await api<Job>('save/' + item.id + '/resolve', lang, { action, target }))
+    })
+  }
+
+  async function submitSave(current: Preview, draftId: string, outputTitle: string) {
+    setSubmittingSave(true); setSaveError('')
+    try {
+      const job = await api<Job>('save', lang, { runId: current.id, key: current.operationKey, mode,
+        title: outputTitle, ...(mode === 'copy' && folder.trim() ? { folder: folder.trim() } : {}),
+      })
+      setSaveStatus({ previewId: current.id, draftId, job })
+    } catch (failure) {
+      setSaveError((failure as Error).message)
+    } finally { setSubmittingSave(false) }
   }
 
   const pageTitles: Record<View, string> = {
@@ -632,29 +675,27 @@ function App() {
         {busy && <div className="notice" role="status"><LoaderCircle size={17} className="spin"/>{busy}</div>}
         {!busy && notice && <div className="notice success" role="status"><Check size={17}/>{notice}</div>}
         {error && <div className="notice error" role="alert">{error}</div>}
-        {job && (view === 'workspace' || view === 'history' || (view === 'library' && job.state === 'done')) && <JobPanel job={job} tr={tr} adopt={adopt} resolve={(action, target) =>
-          task(tr('Đang cập nhật thao tác', 'Updating operation'), async () => {
-            const updated = await api<Job>('save/' + job.id + '/resolve', lang, { action, target })
-            if (action === 'resume' && returnAfterSave.current?.id !== updated.id) returnAfterSave.current = { id: updated.id }
-            setJob(updated)
-            if (view === 'history') setHistory(await api<Job[]>('history', lang))
-          })}/>}
         {view === 'billing' && !resetRequested && <BillingPanel lang={lang} tr={tr} signedIn={!!session?.user}
           returned={billingReturn} refresh={refreshSession} signIn={() => go('workspace')}/>}
         {session && ((!session.user && view !== 'billing') || resetRequested) && <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin}/>}
         {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} tr={tr} zone={zone} setZone={setZone} test={testLogin}
           disconnect={() => task(tr('Đang ngắt Google Drive', 'Disconnecting Google Drive'), async () => {
-            await saveDraft(); await api('disconnect', lang, {}); setDoc(undefined); await refreshSession()
+            await saveDraft(); await api('disconnect', lang, {}); setDoc(undefined); setPreview(undefined); setSaveStatus(undefined)
+            setLibraryResult(undefined); await refreshSession()
           })}
           logout={() => task(tr('Đang đăng xuất', 'Signing out'), async () => {
-            await saveDraft(); await api('auth/logout', lang, {}); setDoc(undefined); setPreview(undefined); setJob(undefined)
-            returnAfterSave.current = undefined
+            await saveDraft(); await api('auth/logout', lang, {}); setDoc(undefined); setPreview(undefined); setSaveStatus(undefined)
+            setHistoryJobId(undefined); setLibraryResult(undefined); setSaveError('')
             setLibrary([]); setHistory([]); setView('workspace'); await refreshSession()
           })}/>}
-        {session?.user && !resetRequested && view === 'library' && <Library docs={library} tr={tr} lang={lang}
+        {session?.user && !resetRequested && view === 'library' && <>
+          {libraryResult && <JobPanel job={libraryResult} tr={tr} adopt={() => adopt(libraryResult)}
+            close={() => setLibraryResult(undefined)} closeLabel={tr('Đóng thông báo lưu', 'Dismiss save notification')}
+            resolve={(action, target) => resolveSave(libraryResult, action, target)}/>}
+          <Library docs={library} tr={tr} lang={lang}
           add={() => task(tr('Đang mở', 'Opening'), async () => {
             await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false)
-            setPickerExpected(''); setJob(current => current?.state === 'done' ? undefined : current); setNotice('')
+            setPickerExpected(''); setSaveStatus(undefined); setLibraryResult(undefined); setNotice('')
           })}
           batch={session.premium ? openBatches : () => go('billing')}
           open={id => task(tr('Đang mở tài liệu', 'Opening document'), () => open(id))}
@@ -662,11 +703,15 @@ function App() {
             await api('documents/rename', lang, { id, name }); setLibrary(await api<LibraryDoc[]>('documents', lang))
           })} remove={id => task(tr('Đang gỡ khỏi danh sách', 'Removing from the list'), async () => {
             await api('documents/remove', lang, { id }); setLibrary(await api<LibraryDoc[]>('documents', lang))
-            if (doc?.id === id) { setDoc(undefined); setDirty(false); setPreview(undefined) }
-          })}/>}
+            if (doc?.id === id) { setDoc(undefined); setDirty(false); setPreview(undefined); setSaveStatus(undefined) }
+          })}/>
+        </>}
         {session?.user && !resetRequested && view === 'history' && <>
           <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>
-          <History jobs={history} tr={tr} lang={lang} show={setJob} reuse={reuse}/>
+          {historyJob && <JobPanel job={historyJob} tr={tr} adopt={() => adopt(historyJob)}
+            close={() => setHistoryJobId(undefined)} closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')}
+            resolve={(action, target) => resolveSave(historyJob, action, target)}/>}
+          <History jobs={history} tr={tr} lang={lang} show={item => setHistoryJobId(item.id)} reuse={reuse}/>
         </>}
         {session?.user && !resetRequested && view === 'batches' &&
           <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}/>}
@@ -832,7 +877,6 @@ function App() {
                 id: doc.id, draftId: doc.draft.id, revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields,
               })
               install(item)
-              setJob(current => current?.state === 'done' ? undefined : current)
               setNotice(tr('Đã lưu cấu hình', 'Template saved'))
               await openLibrary()
             })}><Save size={16}/>{tr('Lưu cấu hình', 'Save template')}</button>}
@@ -1034,6 +1078,15 @@ function App() {
     return <section className="card preview-card">
       <div className="card-head"><div className="doc-icon purple"><Sparkles size={19}/></div><div>
         <h2>{tr('Xem trước thay đổi', 'Review changes')}</h2><small>{doc.title}</small></div></div>
+      {(submittingSave || previewJob || saveError) && <div className="preview-save-status" ref={previewStatus}>
+        {submittingSave && <p className="notice" role="status"><LoaderCircle size={17} className="spin"/>
+          {tr('Đang gửi yêu cầu lưu', 'Submitting save')}</p>}
+        {saveError && <p className="notice error" role="alert">{saveError}</p>}
+        {previewJob && <JobPanel job={previewJob} tr={tr}
+          adopt={() => adopt(previewJob)} resolve={(action, target) => resolveSave(previewJob, action, target)}/>}
+        {previewJob && <button className="link-button" onClick={() => go('history', previewJob.id)}>
+          {tr('Xem trong lịch sử cập nhật', 'View in update history')}</button>}
+      </div>}
       <div className="review-summary">
         <p>{changedRows.length} {tr('vị trí thay đổi', 'changed occurrences')}</p>
         {unchanged > 0 && <label><input type="checkbox" checked={showUnchanged}
@@ -1050,7 +1103,7 @@ function App() {
             {item.mixedStyle && item.before !== item.after && <small>{tr('Dùng kiểu chữ của ký tự đầu vùng.', 'Uses the style of the first character.')}</small>}</td>
         </tr>)}</tbody>
       </table></div> : <p className="portal-empty">{tr('Không có thay đổi nội dung.', 'There are no content changes.')}</p>}
-      <div className="save-options">
+      {!previewJob && <fieldset className="save-options-group" disabled={submittingSave}><div className="save-options">
         <FieldHelp label={tr('Hình thức lưu','Save mode')}
           help={tr('Tạo bản sao để giữ nguyên tệp nguồn hoặc ghi trực tiếp vào tài liệu đang mở.',
             'Create a copy to preserve the source file or write directly to the open document.')}><select value={mode} onChange={event => setMode(event.target.value as typeof mode)}>
@@ -1072,7 +1125,7 @@ function App() {
             </div>
           </details>
         </> : <p className="muted">{tr('Ghi trực tiếp vào','Write directly to')} <strong>{doc.title}</strong>.</p>}
-      </div>
+      </div></fieldset>}
       {current.hasBlank && <p className="review-warning">{tr('Xuất trống chỉ dùng được trên bản sao và vị trí sẽ cần đánh dấu lại.',
         'Blank values require a copy and the occurrences must be marked again.')}</p>}
       <div className="card-foot">
@@ -1082,16 +1135,16 @@ function App() {
             'Google Docs controls pagination. Image bytes and content omitted by the API are outside verification.')}
             {!doc.editable && <span>{tr(' Chế độ chỉ đọc dùng bản xem không có đề xuất sửa.', ' Read-only previews omit suggested edits.')}</span>}</small>
         </details>
-        <button className="button subtle" onClick={() => { setPreview(undefined); window.scrollTo({ top: 0 }) }}>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu','Edit data')}</button>
-        <button className="button primary" disabled={!!busy || (mode === 'copy' && !doc.copyable)} onClick={() =>
-          task(tr('Đang xếp thao tác lưu', 'Queuing the save'), async () => {
-            const status = await api<Job>('save', lang, { runId: current.id, key: current.operationKey, mode,
-              title: mode === 'copy' ? copyTitle : outputDoc.title, ...(mode === 'copy' && folder.trim() ? { folder: folder.trim() } : {}),
-            })
-            returnAfterSave.current = { id: status.id, draftId: outputDoc.draft.id }
-            setJob(status); setPreview(undefined); window.scrollTo({ top: 0 })
-          })}>{mode === 'copy' ? <Copy size={16}/> : <Save size={16}/>}
-          {mode === 'copy' ? tr('Tạo bản sao','Create copy') : tr('Ghi vào tài liệu này','Write to this document')}</button>
+        {(!previewJob || ['conflict', 'void'].includes(previewJob.state)) &&
+          <button className="button subtle" disabled={submittingSave} onClick={() => {
+            setPreview(undefined); setSaveStatus(undefined); setSaveError(''); window.scrollTo({ top: 0 })
+          }}>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu','Edit data')}</button>}
+        {!previewJob && <button className="button primary" disabled={!!busy || submittingSave || (mode === 'copy' && !doc.copyable)}
+          onClick={() => void submitSave(current, outputDoc.draft.id, mode === 'copy' ? copyTitle : outputDoc.title)}>
+          {mode === 'copy' ? <Copy size={16}/> : <Save size={16}/>}
+          {mode === 'copy' ? tr('Tạo bản sao','Create copy') : tr('Ghi vào tài liệu này','Write to this document')}</button>}
+        {previewJob?.state === 'done' && <button className="button primary" onClick={() => void showLibraryResult(previewJob).catch(problem)}>
+          {tr('Về Tài liệu của tôi', 'Back to My documents')}</button>}
       </div>
     </section>
   }

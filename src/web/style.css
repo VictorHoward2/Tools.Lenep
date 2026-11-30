@@ -322,3 +322,9 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .fields-card:has(:is(textarea,input:not([type="checkbox"])):focus) .card-foot { position: static; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+.save-options-group { border: 0; padding: 0; margin: 0; min-width: 0; }
+.preview-save-status { display: grid; gap: .5rem; padding: .85rem 1rem; }
+.preview-save-status > .link-button { justify-self: start; }
+.job { flex-wrap: wrap; }
+.job > div:first-child { flex: 1 1 14rem; min-width: 0; }

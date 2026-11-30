@@ -72,6 +72,13 @@ Mã một ký tự: Q
 6. Mở **Tùy chọn** → **Lần mới**, rồi vào **Trường tùy chọn** và chọn **Xuất giá trị trống** cho ghi chú. Bản xem trước phải khóa ghi trực tiếp. Lưu bản sao, rồi dùng bản sao làm nguồn. Cần thấy **Ghi chú** trong danh sách cần đánh dấu lại. Để thử nhiều dòng, dán hai dòng vào một trường văn bản thủ công. Cần thấy lỗi ngay và nội dung đã dán còn trong ô.
 7. Ở **Tài liệu của tôi**, mở nút ba chấm **Tùy chọn tài liệu** của một dòng. Cần thấy **Đổi tên hiển thị** và **Gỡ khỏi LENEP** ngay dưới dòng đó. Mở menu ở dòng khác và xác nhận menu trước tự đóng. Vào **Tài khoản** và kiểm tra ô chỉnh **Múi giờ** chỉ xuất hiện khi mở mục này.
 
+### Kiểm tra trạng thái và đóng kết quả lưu
+
+1. Từ **Xem trước**, bấm **Tạo bản sao** trên tài liệu giả. Trong lúc chờ, cần thấy trạng thái ngay trong màn hình **Xem trước thay đổi**. Kiểm tra nút lưu lần nữa chỉ xuất hiện khi có thể gửi lại yêu cầu hoặc sau khi duyệt bản xem trước mới.
+2. Nếu ở lại màn hình xem trước đến khi hoàn tất, LENEP đưa về **Tài liệu của tôi** với thông báo **Đã tạo bản sao**. Mở liên kết kết quả, rồi bấm **Đóng** trên thông báo. Vào **Lịch sử cập nhật** để xác nhận kết quả vẫn có thể mở. Bấm tên lần lưu để xem chi tiết và dùng **Đóng** để thu lại.
+3. Thử lưu lần nữa và chuyển sang **Tài khoản** khi đang chờ. Trạng thái chỉ hiển thị trong lần lưu hoặc chi tiết ở lịch sử. Sau khi hoàn tất, **Tài khoản** vẫn là màn hình đang mở. Mở **Lịch sử cập nhật** để kiểm tra bản sao.
+4. Với một lần lưu cần đối soát, mở chi tiết từ lịch sử rồi thực hiện bước tiếp tục nếu đã xác minh đúng tệp. Khi lần lưu hoàn tất, lịch sử vẫn mở và dòng tương ứng cập nhật trạng thái.
+
 ### Kiểm tra hoa thường khi nhập dữ liệu
 
 1. Dùng một mẫu thử có một trường **Văn bản** liên kết hai vị trí. Trên điện thoại, vào **Nhập dữ liệu**, chạm ô của trường và gõ `iPhone eKYC abc-001` bắt đầu bằng chữ `i` thường. Ô nhập cần giữ đúng chữ hoa và chữ thường vừa gõ.

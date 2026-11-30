@@ -522,7 +522,8 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
             {position.mixedStyle && <small> · {tr('Dùng kiểu chữ ký tự đầu', 'Uses first character style')}</small>}</td>
         </tr>)}</tbody>
       </table></div> : null}
-      {currentJob && <JobPanel job={currentJob} tr={tr} resolve={(action, target) => void run(async () => {
+      {currentJob && <JobPanel job={currentJob} tr={tr} close={() => setActiveJob('')}
+        closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')} resolve={(action, target) => void run(async () => {
         await api('save/' + currentJob.id + '/resolve', lang, { action, target })
         setBatch(await api(path + '/' + batch.id, lang))
       })}/>}
