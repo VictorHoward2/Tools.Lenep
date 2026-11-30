@@ -1000,6 +1000,7 @@ function App() {
             'This value will be used for every occurrence linked to the field.')}>{field.type === 'date' ?
           <input type="date" aria-label={field.name} value={input} onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/> :
           <textarea rows={1} aria-label={field.name} value={input} aria-invalid={invalid || fieldError?.id === field.id}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
             onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/>}</FieldHelp>}
         {invalid && <span className="field-error">{tr('Chỉ hỗ trợ văn bản một dòng. Nội dung đã nhập vẫn được giữ.', 'Only one line is supported. Your input has been kept.')}</span>}
         {fieldError?.id === field.id && <span className="field-error" role="alert">{fieldError.message}</span>}

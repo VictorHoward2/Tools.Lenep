@@ -72,6 +72,12 @@ Mã một ký tự: Q
 6. Mở **Tùy chọn** → **Lần mới**, rồi vào **Trường tùy chọn** và chọn **Xuất giá trị trống** cho ghi chú. Bản xem trước phải khóa ghi trực tiếp. Lưu bản sao, rồi dùng bản sao làm nguồn. Cần thấy **Ghi chú** trong danh sách cần đánh dấu lại. Để thử nhiều dòng, dán hai dòng vào một trường văn bản thủ công. Cần thấy lỗi ngay và nội dung đã dán còn trong ô.
 7. Ở **Tài liệu của tôi**, mở nút ba chấm **Tùy chọn tài liệu** của một dòng. Cần thấy **Đổi tên hiển thị** và **Gỡ khỏi LENEP** ngay dưới dòng đó. Mở menu ở dòng khác và xác nhận menu trước tự đóng. Vào **Tài khoản** và kiểm tra ô chỉnh **Múi giờ** chỉ xuất hiện khi mở mục này.
 
+### Kiểm tra hoa thường khi nhập dữ liệu
+
+1. Dùng một mẫu thử có một trường **Văn bản** liên kết hai vị trí. Trên điện thoại, vào **Nhập dữ liệu**, chạm ô của trường và gõ `iPhone eKYC abc-001` bắt đầu bằng chữ `i` thường. Ô nhập cần giữ đúng chữ hoa và chữ thường vừa gõ.
+2. Tải lại sau khi thấy **Đã lưu nháp** rồi bấm **Xem trước**. Cả hai vị trí phải hiện đúng `iPhone eKYC abc-001`.
+3. Tạo bản sao thử và mở trong Google Docs. Cả hai vị trí phải khớp bản xem trước. Thao tác gõ bằng bàn phím trên Safari iOS hoặc Chrome Android cần xác nhận trên điện thoại thật.
+
 ## 3. Kiểm tra các tình huống còn lại
 
 | Ca | Thực hiện | Cần thấy |
