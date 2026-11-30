@@ -167,6 +167,14 @@ Render Free có thể mất khoảng một phút để mở lại sau 15 phút k
 5. Trên điện thoại, mở LENEP và chọn **Đăng nhập với Google**. Sau khi quay về LENEP, vào **Tài khoản → Kết nối Google Drive** và cấp quyền trên trang Google. Cần thấy tài khoản Drive đã kết nối. Tiếp theo, mở một Google Docs thử bằng **Chọn từ Drive**, đánh dấu một vị trí và tạo bản sao. Kết quả đúng là LENEP quay về **Tài liệu của tôi** và có liên kết bản sao. Các bước cần người dùng cấp quyền Google, xác nhận Picker, thử bằng ngón tay và kiểm tra email đặt lại mật khẩu vẫn còn chờ.
 6. Nếu cần đổi cấu hình sau này và trang Credentials báo `resourcemanager.projects.get (Missing)`, chuyển sang tài khoản quản lý dự án đã bật xác minh hai bước. [Quyền cấu hình OAuth](https://docs.cloud.google.com/iam/docs/roles-permissions/oauthconfig)
 
+### Kiểm tra bản công khai sau khi triển khai Premium và Quản trị
+
+1. Trong Render, mở dịch vụ **lenep → Deploys**. Bản triển khai mới cần hiển thị **Live** với đúng commit trên nhánh `master`. Mở [trạng thái dịch vụ](https://lenep.onrender.com/healthz) và kiểm tra phản hồi `{"status":"ok"}`.
+2. Mở [LENEP](https://lenep.onrender.com/) và chọn **Bảng giá**. Cần thấy gói **Miễn phí** và **Premium**. Khi chưa mở bán, thông báo đúng là **Thanh toán trực tuyến chưa mở**. Đăng nhập bằng tài khoản thử để kiểm tra **Gói của tôi**.
+3. Với tài khoản thử đã được cấp Premium, mở một Google Docs giả, kiểm tra **Gợi ý đánh dấu** và xuất một lô nhỏ theo mục 6. Kiểm tra bản sao mở được từ **Lịch sử cập nhật → Lô tài liệu**. Thử nguồn Sheets riêng khi dự án Google Cloud đã bật Google Sheets API.
+4. Mở [Quản trị](https://lenep.onrender.com/admin) bằng tài khoản thường rồi bằng tài khoản đã được cấp vai trò. Tài khoản thường cần thấy thông báo thiếu quyền. Tài khoản quản trị cần thấy **Tổng quan**, **Đơn hàng**, **Tài khoản**, **Lô tài liệu** và **Nhật ký**. Nghiệm thu thay đổi dữ liệu bằng tài khoản và lô thử theo mục 8.
+5. Trước khi nhận thanh toán thật, xác nhận giá và chính sách của đơn vị bán, cấu hình payOS và webhook, rồi thực hiện các bước trong mục 7 trên môi trường thử.
+
 ## 6. Nghiệm thu LENEP Premium
 
 1. Trên môi trường thử, chạy `npm run db:migrate`, đặt `LENEP_PREMIUM_ALL=1` và khởi động lại ứng dụng. Mở LENEP, đăng nhập và kết nối đúng Drive thử. Tài khoản có quyền thấy **Gợi ý đánh dấu** trong trình tạo mẫu và **Xuất hàng loạt** trong menu của mẫu đã lưu. Kiểm tra thêm tài khoản ngoài danh sách Premium khi dùng cấu hình theo ID.
