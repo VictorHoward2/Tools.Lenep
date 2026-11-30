@@ -95,8 +95,15 @@ input::placeholder { color: #747286; }
 .marking-card .card-head { min-height: 54px; padding: 11px 16px; justify-content: space-between; border-bottom: 1px solid var(--border); }
 .marking-card .card-head > div:first-child { min-width: 0; }
 .marking-card .mobile-doc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
+.mark-heading .mark-field-count { margin: 0; white-space: nowrap; }
 .marking-card .fields-content { gap: 4px; padding: 13px 16px 16px; border-top: 0; }
 .marking-card .draft-status { margin-inline-end: auto; }
+.mark-current-value { display: grid; gap: 3px; min-width: 0; margin-bottom: 8px; padding: 8px 11px;
+  border-radius: 7px; background: #f6f3ff; font-size: .9rem; }
+.mark-current-value small { color: var(--muted); }
+.mark-current-value :is(p, ul) { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 6em; overflow: auto; }
+.mark-current-value ul { padding-inline-start: 1.25em; }
 .mark-field-picker { padding: 12px 16px 0; }
 .mark-field-picker label { display: grid; gap: 5px; color: #3c3857; font-size: .89rem; font-weight: 600; }
 .mark-field-picker select { text-overflow: ellipsis; font-weight: 500; }
@@ -228,6 +235,11 @@ td small { display: block; color: var(--muted); margin-top: 3px; }
 .link-button:hover { text-decoration: underline; }
 .field-settings { min-width: 0; display: grid; gap: 4px; }
 .field-settings .mark-required { display: flex; align-items: center; gap: 7px; min-height: 32px; margin: 4px 0; }
+.formula-help dl { display: grid; gap: 8px; margin: 0; }
+.formula-help dl > div + div { padding-top: 8px; border-top: 1px solid var(--border); }
+.formula-help dd { margin: 2px 0 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+.formula-help dt, .formula-help code { overflow-wrap: anywhere; }
+.formula-help .formula-example { display: block; color: #3c3857; }
 .mark-required input { width: auto; margin: 0; }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 8px; }
 .mark-basics { grid-template-columns: minmax(0, 1.3fr) minmax(8.1rem, 1fr); }

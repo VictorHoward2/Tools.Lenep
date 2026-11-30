@@ -838,7 +838,11 @@ function App() {
         </section>
         <section className={'card fields-card' + (editing ? ' marking-card' : '')} id="marking-panel" aria-labelledby="fields-title">
           <div className="card-head">{!editing && <div className="doc-icon purple"><Highlighter size={19}/></div>}<div>
-            <h2 id="fields-title">{editing ? fieldPanelTitle : tr('Giá trị trường', 'Field values')}</h2>
+            <div className={editing ? 'mark-heading' : undefined}>
+              <h2 id="fields-title">{editing ? fieldPanelTitle : tr('Giá trị trường', 'Field values')}</h2>
+              {editing && <small className="mark-field-count" role="status">{tr(`${edit.fields.length} trường`,
+                edit.fields.length === 1 ? '1 field' : `${edit.fields.length} fields`)}</small>}
+            </div>
             <small className="mobile-doc-name">{doc.displayName || doc.title}</small>
             {!editing && <small>{doc.definitions.length} {tr('trường', 'fields')}</small>}
           </div>
@@ -922,7 +926,12 @@ function App() {
     if (touchBlock) return <TapMark key={touchBlock.id} block={touchBlock} tr={tr}
       back={() => { clearProposal(); showPane('document') }}
       choose={range => { if (proposeRange(touchBlock, range)) setTouchBlock(undefined) }}/>
-    const fieldRegions = edit.regions.filter(region => region.fieldId === activeField?.id)
+    const fieldRegions = !selection && !adjusting && activeField ? edit.regions.filter(region => region.fieldId === activeField.id).map(region => {
+      const block = doc.tabs.find(item => item.id === region.range.tabId)?.blocks.find(item =>
+        item.start <= region.range.startIndex && item.end >= region.range.endIndex)
+      return { region, excerpt: block && inspectMark(block, region.range) }
+    }) : []
+    const fieldValues = [...new Set(fieldRegions.flatMap(({ excerpt }) => excerpt ? [excerpt.text] : []))]
     return <>
       {!selection && !activeField && !adjusting && <p className="muted">
         {tr('Bôi đen phần chữ cần thay trong tài liệu để thêm trường đầu tiên.',
@@ -989,15 +998,17 @@ function App() {
         </div>
       </form>}
       {!selection && !adjusting && activeField && <Fragment key={activeField.id}>
+        <div className="mark-current-value">
+          <small>{tr('Nội dung hiện tại', 'Current document content')}</small>
+          {fieldValues.length > 1 ? <ul>{fieldValues.map(value => <li key={value}>{value}</li>)}</ul> :
+            <p>{fieldValues[0] ?? tr('Chưa có nội dung đã đánh dấu.', 'No marked content yet.')}</p>}
+        </div>
         <FieldEditor field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>
         {!!fieldRegions.length && <details className="disclosure mark-disclosure">
           <summary>{tr('Vị trí của trường này', 'Locations for this field')} · {fieldRegions.length}</summary>
           <div className="disclosure-body">
-            {fieldRegions.map((region, index) => {
-              const block = doc.tabs.find(item => item.id === region.range.tabId)?.blocks.find(item =>
-                item.start <= region.range.startIndex && item.end >= region.range.endIndex)
-              const excerpt = block && inspectMark(block, region.range)
-              return <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
+            {fieldRegions.map(({ region, excerpt }, index) =>
+              <div key={region.id} className={'field-row ' + (region.id === active ? 'focus' : '')}>
                 <button onClick={() => focus(region)}>{excerpt ? <MatchText match={excerpt} limit={28}/> :
                   tr(`Vị trí ${index + 1}`, `Location ${index + 1}`)}</button>
                 <div className="auth-actions">
@@ -1008,8 +1019,7 @@ function App() {
                   <button aria-label={tr('Xóa vị trí', 'Remove location')} title={tr('Xóa vị trí', 'Remove location')}
                     onClick={() => deleteRegion(region)}><Trash2 size={15}/></button>
                 </div>
-              </div>
-            })}
+              </div>)}
           </div>
         </details>}
       </Fragment>}

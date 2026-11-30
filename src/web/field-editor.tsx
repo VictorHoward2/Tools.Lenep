@@ -22,6 +22,43 @@ const kinds: Record<FieldType, Kind[]> = {
   float: ['manual', 'reference', 'formula'], date: ['manual', 'reference', 'today', 'dateAdd'],
 }
 const isNumber = (field: FieldDraft) => field.type === 'int' || field.type === 'float'
+const formulaFunctions = [
+  {
+    name: 'SQRT', syntax: 'SQRT(x)', title: ['Căn bậc hai', 'Square root'],
+    note: ['x phải từ 0 trở lên.', 'x must be zero or positive.'], example: 'SQRT(81) = 9',
+  },
+  {
+    name: 'QUOTIENT', syntax: 'QUOTIENT(a, b)', title: ['Chia lấy phần nguyên', 'Integer quotient'],
+    note: ['Chia a cho b rồi bỏ phần lẻ. b phải khác 0.', 'Divide a by b and discard the fractional part. b must be nonzero.'],
+    example: 'QUOTIENT(-7, 3) = -2',
+  },
+  {
+    name: 'MOD', syntax: 'MOD(a, b)', title: ['Chia lấy phần dư', 'Remainder'],
+    note: ['Lấy phần dư khi chia a cho b. b phải khác 0. Phần dư khác 0 có cùng dấu với a.',
+      'Return the remainder of a divided by a nonzero b. A nonzero remainder has the same sign as a.'],
+    example: 'MOD(-7, 3) = -1',
+  },
+  {
+    name: 'ROUND', syntax: 'ROUND(x, n)', title: ['Làm tròn', 'Round'],
+    note: ['n là số chữ số sau dấu thập phân. Bỏ n để làm tròn đến số nguyên. Dùng n âm để làm tròn đến hàng chục, hàng trăm… Giá trị ở đúng giữa được làm tròn ra xa 0.',
+      'n is the number of decimal places. Omit n to round to a whole number. Use a negative n to round to tens, hundreds, and so on. Midpoints round away from zero.'],
+    example: 'ROUND(12.345, 2) = 12.35',
+  },
+  {
+    name: 'FLOOR', syntax: 'FLOOR(x)', title: ['Làm tròn xuống', 'Round down'],
+    note: ['Lấy số nguyên lớn nhất nhỏ hơn hoặc bằng x.', 'Return the largest integer less than or equal to x.'],
+    example: 'FLOOR(-2.3) = -3',
+  },
+  {
+    name: 'CEIL', syntax: 'CEIL(x)', title: ['Làm tròn lên', 'Round up'],
+    note: ['Lấy số nguyên nhỏ nhất lớn hơn hoặc bằng x.', 'Return the smallest integer greater than or equal to x.'],
+    example: 'CEIL(-2.3) = -2',
+  },
+  {
+    name: 'ABS', syntax: 'ABS(x)', title: ['Giá trị tuyệt đối', 'Absolute value'],
+    note: ['Lấy khoảng cách từ x đến 0.', 'Return the distance from x to zero.'], example: 'ABS(-7) = 7',
+  },
+] as const
 
 function selectValue(event: FocusEvent<HTMLInputElement>) {
   const input = event.currentTarget
@@ -94,8 +131,19 @@ export function FieldEditor({ field, fields, onChange, tr }: {
                 "Append a function and its opening parenthesis. Then enter the arguments and close the parenthesis.")}><select value="" onChange={event => update({
               source: { ...source, expression: source.expression + event.target.value + '(' },
             })}><option value="">{tr('Chèn hàm', 'Insert function')}</option>
-            {['SQRT', 'QUOTIENT', 'MOD', 'ROUND', 'FLOOR', 'CEIL', 'ABS'].map(fn => <option key={fn}>{fn}</option>)}</select></FieldHelp>
+            {formulaFunctions.map(fn => <option key={fn.name} value={fn.name}>{fn.name} · {tr(fn.title[0], fn.title[1])}</option>)}</select></FieldHelp>
           </div>
+          <details className="disclosure mark-disclosure formula-help">
+            <summary>{tr('Cách dùng các hàm', 'Function reference')}</summary>
+            <div className="disclosure-body">
+              <p className="muted">{tr('Dùng dấu chấm cho số thập phân và dấu phẩy để ngăn cách đối số.',
+                'Use a decimal point for decimals and commas to separate arguments.')}</p>
+              <dl>{formulaFunctions.map(fn => <div key={fn.name}>
+                <dt><code>{fn.syntax}</code> · {tr(fn.title[0], fn.title[1])}</dt>
+                <dd>{tr(fn.note[0], fn.note[1])} <code className="formula-example">{fn.example}</code></dd>
+              </div>)}</dl>
+            </div>
+          </details>
         </>}
         {source.kind === 'dateAdd' && <div className="settings-grid">
           <FieldHelp label={tr('Số ngày, tháng hoặc năm', 'Days, months or years')}
