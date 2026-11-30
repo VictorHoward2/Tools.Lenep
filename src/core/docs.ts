@@ -75,6 +75,13 @@ const styleFields = [
   'foregroundColor', 'fontSize', 'weightedFontFamily', 'baselineOffset', 'link',
 ]
 
+export const maxOccurrences = 80
+
+export function supportsRangeStyle(runs: Run[]) {
+  return runs.every(run => Object.keys(run.style).every(field => styleFields.includes(field)) &&
+    (!run.style.link || Object.keys(run.style.link).every(key => key === 'url')))
+}
+
 export function blocksFor(tab: Tab): Block[] {
   const tabId = tab.tabProperties.tabId
   const blocks: Block[] = []
@@ -141,9 +148,7 @@ export function inspectRange(doc: Snapshot, input: Range) {
   }
   const runs = block.runs.filter(run => run.start < range.endIndex && run.end > range.startIndex)
   const style = runs[0].style
-  if (runs.some(run =>
-    Object.keys(run.style).some(field => !styleFields.includes(field)) ||
-    (run.style.link && Object.keys(run.style.link).some(key => key !== 'url')))) {
+  if (!supportsRangeStyle(runs)) {
     throw new InputError('Vùng chọn có kiểu chữ hoặc liên kết chưa được hỗ trợ.', "The selection includes an unsupported style or link.")
   }
   return {
@@ -158,7 +163,7 @@ function contextAt(text: string, start: number, end: number): Context {
 }
 
 export function createConfiguration(doc: Snapshot, inputs: Selection[], newId: () => string) {
-  if (!inputs.length || inputs.length > 80) throw new InputError('Hãy chọn từ 1 đến 80 vị trí.', "Choose between 1 and 80 occurrences.")
+  if (!inputs.length || inputs.length > maxOccurrences) throw new InputError('Hãy chọn từ 1 đến 80 vị trí.', "Choose between 1 and 80 occurrences.")
   const recognized = inputs.map(({ field, fieldId, range }) => {
     if (typeof field !== 'string' || !field.trim() || field.length > 80) {
       throw new InputError('Tên trường phải có từ 1 đến 80 ký tự.', "Use 1 to 80 characters for each field name.")

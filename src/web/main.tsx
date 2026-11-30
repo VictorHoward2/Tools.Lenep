@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -6,13 +6,16 @@ import {
   Highlighter, Layers, Link2, LoaderCircle, Pencil, Plus, Redo2, Save, Settings2, Sparkles, Trash2, Undo2, Unlink,
 } from 'lucide-react'
 import type { Block, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
+import { maxOccurrences } from '../core/docs.ts'
 import { defaultField } from '../core/fields.ts'
 import type { FieldDraft, FieldInput, FieldOutput, FieldType } from '../core/fields.ts'
 import type { Language } from '../core/words.ts'
 import { api, ApiError } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
 import { FieldHelp } from './field-help.tsx'
+import { inspectMark, matchingMarks, overlaps } from './mark-selection.ts'
 import { suggestField } from './mark-suggestion.ts'
+import { MarkSearch, MatchText, TapMark } from './mark-tools.tsx'
 import { pick } from './picker.ts'
 import { AccountPanel, AuthPanel, docsUrl, History, JobPanel, Library } from './portal.tsx'
 import type { Job, LibraryDoc, Session } from './portal.tsx'
@@ -85,6 +88,10 @@ function App() {
   const [pane, setPane] = useState<Pane>('document')
   const [selection, setSelection] = useState<{ range: Range; text: string; suggestion: ReturnType<typeof suggestField> }>()
   const [selectionError, setSelectionError] = useState('')
+  const [touchMode, setTouchMode] = useState(false)
+  const [touchBlock, setTouchBlock] = useState<Block>()
+  const [additional, setAdditional] = useState<number[]>([])
+  const [visibleMatches, setVisibleMatches] = useState(12)
   const [adding, setAdding] = useState('')
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<FieldType>('string')
@@ -130,6 +137,11 @@ function App() {
   async function refreshSession() { setSession(await api<Session>('session', lang)) }
 
   const tab = doc?.tabs.find(item => item.id === tabId)
+  const occupied = useMemo(() => edit.regions.filter(region => region.id !== adjusting).map(region => region.range),
+    [edit.regions, adjusting])
+  const repeated = useMemo(() => tab && selection && !adjusting
+    ? matchingMarks(tab.blocks, selection.text, [...occupied, selection.range]) : [],
+  [tab, selection, occupied, adjusting])
   const regions = editing ? edit.regions : doc?.fields ?? []
   const activeField = edit.fields.find(field => field.id === inspect) ?? edit.fields[0]
   const stage = preview ? 'preview' : doc ? (editing ? 'mark' : 'fill') : 'choose'
@@ -205,8 +217,8 @@ function App() {
     setEdit(next); setInspect(next.fields[0]?.id ?? '')
     const shouldMark = !!savedMark || !item.version || !!item.missing.length
     setEditing(shouldMark); setPane(shouldMark && item.editable ? 'document' : 'fields')
-    setSelection(undefined); setSelectionError(''); setAdjusting(''); setAdding(''); setActive('')
-    setPreview(undefined); setDirty(false); setDraftSaved(false); setMode('copy'); setTitle(item.title + tr(' · Bản sao', ' · Copy'))
+    cancelSelection(); setTouchMode(false); setAdding(''); setActive('')
+    setPreview(undefined); setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
     setShowDocChooser(false)
     setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
     undo.current = []; redo.current = []
@@ -271,25 +283,14 @@ function App() {
       setSelectionError(tr('Hãy chọn chữ trong cùng đoạn, mục danh sách hoặc ô đơn giản.', 'Select text in one paragraph, list item or simple cell.'))
       return
     }
-    const text = raw.toString().replace(/\n$/, '')
-    if (!text) return
-    const range = { tabId: tab.id, startIndex: start.index, endIndex: start.index + text.length }
-    if (edit.regions.some(region => region.id !== adjusting && region.range.tabId === tab.id &&
-      region.range.startIndex < range.endIndex && region.range.endIndex > range.startIndex)) {
-      setSelection(undefined); setSelectionError(tr('Vùng chọn chồng lên vị trí khác.', 'This selection overlaps another occurrence.')); return
-    }
-    setSelectionError('')
-    if (selection?.range.tabId === range.tabId && selection.range.startIndex === range.startIndex &&
-      selection.range.endIndex === range.endIndex) return
-    const before = (start.block.textContent ?? '').slice(0, start.index - Number(start.block.dataset.docStart))
-    const suggestion = suggestField(text, before, typeLabel, edit.fields.map(field => field.name))
-    setSelection({ range, text, suggestion })
-    setAdding(''); setNewName(suggestion.name); setNewType(suggestion.data.type)
-    scrollMarkingToTop()
+    const block = tab.blocks.find(item => item.id === start.block.dataset.block)
+    if (!block) return
+    const endIndex = start.index + raw.toString().replace(/\n$/, '').length
+    proposeRange(block, { tabId: tab.id, startIndex: start.index, endIndex })
   })
 
   useEffect(() => {
-    if (view !== 'workspace' || !editing || !doc?.editable || preview) return
+    if (view !== 'workspace' || !editing || !doc?.editable || preview || touchMode) return
     let timer: number | undefined
     function selectionChanged() {
       window.clearTimeout(timer)
@@ -300,7 +301,7 @@ function App() {
       document.removeEventListener('selectionchange', selectionChanged)
       window.clearTimeout(timer)
     }
-  }, [view, editing, doc?.id, doc?.editable, preview, tabId])
+  }, [view, editing, doc?.id, doc?.editable, preview, tabId, touchMode])
 
   useEffect(() => {
     if (!fieldError || editing || view !== 'workspace') return
@@ -330,9 +331,34 @@ function App() {
     requestAnimationFrame(() => workspaceSteps.current?.scrollIntoView({ block: 'start' }))
   }
 
-  function cancelSelection() {
-    setSelection(undefined); setSelectionError(''); setAdjusting('')
+  function clearProposal() {
+    setSelection(undefined); setSelectionError(''); setAdditional([]); setTouchBlock(undefined)
     window.getSelection()?.removeAllRanges()
+  }
+
+  function cancelSelection() {
+    clearProposal()
+    setAdjusting('')
+  }
+
+  function proposeRange(block: Block, range: Range) {
+    const candidate = inspectMark(block, range)
+    if (!candidate || occupied.some(other => overlaps(range, other))) {
+      setSelection(undefined); setAdditional([])
+      setSelectionError(candidate
+        ? tr('Vùng chọn chồng lên vị trí đã đánh dấu.', 'This selection overlaps a marked occurrence.')
+        : tr('Hãy chọn nguyên ký tự trong một vùng văn bản được hỗ trợ.', 'Select complete characters within a supported text range.'))
+      return false
+    }
+    setSelectionError('')
+    if (selection?.range.tabId === range.tabId && selection.range.startIndex === range.startIndex &&
+      selection.range.endIndex === range.endIndex) return true
+    const suggestion = suggestField(candidate.text, candidate.before, typeLabel, edit.fields.map(field => field.name))
+    setSelection({ range, text: candidate.text, suggestion })
+    setAdditional([]); setVisibleMatches(12)
+    setAdding(''); setNewName(''); setNewType(suggestion.data.type)
+    scrollMarkingToTop()
+    return true
   }
 
   function nextCode() {
@@ -350,18 +376,25 @@ function App() {
     }
     const adjusted = edit.regions.find(region => region.id === adjusting)
     const detected = selection.suggestion.data
+    const name = newName.trim() || selection.suggestion.name
+    const ranges = [selection.range, ...repeated.filter(match => additional.includes(match.range.startIndex)).map(match => match.range)]
+    if (!adjusted && edit.regions.length + ranges.length > maxOccurrences) {
+      setSelectionError(tr('Mỗi mẫu chỉ hỗ trợ tối đa 80 vị trí. Bỏ chọn bớt vị trí để tiếp tục.',
+        'A template supports up to 80 occurrences. Deselect some locations to continue.'))
+      return
+    }
     const field = adjusted ? edit.fields.find(item => item.id === adjusted.fieldId) : adding ?
-      edit.fields.find(item => item.id === adding) : newName.trim() ? {
-        ...defaultField(crypto.randomUUID(), newName.trim(), nextCode()),
+      edit.fields.find(item => item.id === adding) : {
+        ...defaultField(crypto.randomUUID(), name, nextCode()),
         ...(newType === detected.type ? detected : { type: newType }),
-      } : undefined
+      }
     if (!field) return
-    const region = { id: adjusted?.id ?? crypto.randomUUID(), fieldId: field.id, field: field.name, range: selection.range }
+    const added = ranges.map(range => ({ id: adjusted?.id ?? crypto.randomUUID(), fieldId: field.id, field: field.name, range }))
     changeEdit({
-      regions: adjusted ? edit.regions.map(old => old.id === adjusted.id ? region : old) : [...edit.regions, region],
+      regions: adjusted ? edit.regions.map(old => old.id === adjusted.id ? added[0] : old) : [...edit.regions, ...added],
       fields: edit.fields.some(old => old.id === field.id) ? edit.fields : [...edit.fields, field],
     })
-    setActive(region.id); inspectField(field.id); setPane('fields'); setAdding(''); setNewName('')
+    setActive(added[0].id); inspectField(field.id); setPane('fields'); setAdding(''); setNewName('')
     cancelSelection()
   }
 
@@ -611,7 +644,7 @@ function App() {
             <button type="button" aria-controls="document-panel" aria-pressed={pane === 'document'}
               onClick={() => showPane('document')}><FileText size={17}/>{tr('Tài liệu', 'Document')}</button>
             <button type="button" aria-controls="marking-panel" aria-pressed={pane === 'fields'}
-              className={editing && selection && pane === 'document' ? 'pending-selection' : undefined}
+              className={editing && (selection || touchBlock) && pane === 'document' ? 'pending-selection' : undefined}
               onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? selection && pane === 'document'
                 ? tr('Xem gợi ý trường', 'Review suggested field') : tr('Thiết lập', 'Configure') : tr('Nhập dữ liệu', 'Enter values')}</button>
           </div>
@@ -628,22 +661,39 @@ function App() {
             {doc.tabs.map(item =>
               <button type="button" key={item.id} role="tab" aria-selected={item.id === tabId} className={item.id === tabId ? 'selected' : ''}
                 onClick={() => {
-                  setTab(item.id); setSelection(undefined); setSelectionError(''); window.getSelection()?.removeAllRanges()
+                  setTab(item.id); clearProposal()
                 }}>{item.path.split('/').length > 2 ? '↳ ' : ''}{item.title}</button>)}
           </div>}
-          {editing && doc.editable && (adjusting || !regions.length) && <div className="mobile-mark-hint">
-            <p>{adjusting ? tr('Nhấn giữ chữ rồi kéo hai đầu vùng chọn để chỉnh phạm vi.', 'Touch and hold text, then drag the selection handles to adjust the range.')
-              : tr('Nhấn giữ giá trị trong tài liệu rồi kéo hai đầu vùng chọn. Sau đó bấm Xem gợi ý trường.', 'Touch and hold a value, adjust the selection handles, then tap Review suggested field.')}</p>
-            {adjusting && <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy chỉnh phạm vi', 'Cancel range change')}</button>}
+          {editing && doc.editable && tab && <div className="mark-tools">
+            <button className="button subtle" type="button" aria-pressed={touchMode} onClick={() => {
+              clearProposal(); setTouchMode(!touchMode)
+            }}>{tr('Chọn bằng chạm', 'Tap to select')}</button>
+            <MarkSearch key={doc.id + ':' + tab.id} blocks={tab.blocks} occupied={occupied} tr={tr} choose={match => {
+              setTouchBlock(undefined)
+              if (proposeRange(match.block, match.range)) showPane('fields')
+            }}/>
+            {touchMode && <p className="muted">{tr('Chạm vào đoạn chứa nội dung cần đánh dấu.', 'Tap the paragraph containing the text to mark.')}</p>}
+            {adjusting && <button className="button subtle mobile-mark-hint" type="button" onClick={cancelSelection}>
+              {tr('Hủy chỉnh phạm vi', 'Cancel range change')}
+            </button>}
           </div>}
           <div className="paper-wrap">
             <div className="paper" tabIndex={0} ref={paper}>
-              {tab?.blocks.map(block => <p key={block.id} data-block={block.id} data-doc-start={block.start}
-                data-selectable={String(block.selectable)} className={'block-' + block.kind}>
-                {renderBlock(block, regions.filter(item => item.range.tabId === tabId), active, id => {
-                  const region = regions.find(item => item.id === id)
-                  if (region) { setActive(id); inspectField(region.fieldId) }
-                })}</p>)}
+              {tab?.blocks.map(block => {
+                const canTap = editing && doc.editable && touchMode && block.selectable && block.runs.some(run => run.text.trim())
+                const tap = canTap ? () => { clearProposal(); setTouchBlock(block); showPane('fields'); scrollMarkingToTop() } : undefined
+                return <p key={block.id} data-block={block.id} data-doc-start={block.start} data-selectable={String(block.selectable)}
+                  className={'block-' + block.kind + (canTap ? ' tap-target' : '')}
+                  role={canTap ? 'button' : undefined} tabIndex={canTap ? 0 : undefined} onClick={tap}
+                  onKeyDown={canTap ? event => {
+                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tap?.() }
+                  } : undefined}>
+                  {renderBlock(block, regions.filter(item => item.range.tabId === tabId), active, id => {
+                    const region = regions.find(item => item.id === id)
+                    if (region && !canTap) { setActive(id); inspectField(region.fieldId) }
+                  })}
+                </p>
+              })}
             </div>
           </div>
         </section>
@@ -653,7 +703,7 @@ function App() {
             <small className="mobile-doc-name">{doc.displayName || doc.title}</small>
             <small>{editing ? regions.length + ' ' + tr('vị trí','occurrences') : doc.definitions.length + ' ' + tr('trường', 'fields')}</small>
           </div></div>
-          {editing && doc.editable && activeField && !selection && !adjusting && <div className="mark-field-picker">
+          {editing && doc.editable && activeField && !selection && !adjusting && !touchBlock && <div className="mark-field-picker">
             <FieldHelp label={tr('Trường cần thiết lập', 'Field to configure')}
               help={tr('Chọn trường để sửa tên, kiểu dữ liệu và quy tắc của tất cả vị trí dùng trường đó.',
                 'Choose a field to edit the name, type and rules shared by all its occurrences.')}>
@@ -677,7 +727,7 @@ function App() {
             {doc.version && !doc.missing.length && <button className="button subtle" onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
               await saveDraft(); setEditing(false); setPane('fields'); cancelSelection(); setDirty(false)
             })}>{tr('Dùng cấu hình đã lưu', 'Use saved template')}</button>}
-            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length || !!selection || !!adjusting} onClick={() => task(tr('Đang lưu cấu hình', 'Saving template'), async () => {
+            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length || !!selection || !!adjusting || !!touchBlock} onClick={() => task(tr('Đang lưu cấu hình', 'Saving template'), async () => {
               await saveDraft()
               const item = await api<Doc>('mark', lang, {
                 id: doc.id, draftId: doc.draft.id, revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields,
@@ -713,6 +763,9 @@ function App() {
       <p className="muted">{tr('Tài liệu chỉ đọc. Tạo bản sao có quyền sửa để đánh dấu.', 'This document is read-only. Make an editable copy before marking fields.')}</p>
       {doc.copyable && !doc.version && <button className="button subtle" onClick={() => showPreview(true)}>{tr('Tạo bản sao để đánh dấu','Create editable copy')}</button>}
     </>
+    if (touchBlock) return <TapMark key={touchBlock.id} block={touchBlock} tr={tr}
+      back={() => { clearProposal(); showPane('document') }}
+      choose={range => { if (proposeRange(touchBlock, range)) setTouchBlock(undefined) }}/>
     return <>
       {!selection && !activeField && <p className="muted hint">
         {tr('Bôi đen giá trị bạn muốn thay đổi. Ví dụ, chọn 125 sau nhãn “Số hợp đồng”. LENEP sẽ gợi ý tên và kiểu dữ liệu.',
@@ -724,7 +777,7 @@ function App() {
       </div>}
       {selection && <form className="add-field" onSubmit={addRegion}>
         <div className="selection-summary">
-          <small>{tr('Giá trị đã bôi đen', 'Selected value')}</small>
+          <small>{tr('Giá trị đã chọn', 'Selected value')}</small>
           <strong>{selection.text}</strong>
         </div>
         {!adjusting && <>
@@ -737,9 +790,9 @@ function App() {
           {!adding && <>
             <div className="settings-grid mark-suggestion">
               <FieldHelp label={tr('Tên trường', 'Field name')}
-                help={tr('Tên hiển thị khi nhập dữ liệu, ví dụ Số hợp đồng. Có thể sửa tên LENEP gợi ý.',
-                  'The name shown when entering values, such as Agreement number. You can change the suggested name.')}><input value={newName}
-                onChange={event => setNewName(event.target.value)} required maxLength={80}/></FieldHelp>
+                help={tr('Nhập tên của bạn hoặc để trống để dùng tên gợi ý.',
+                  'Type your own name or leave it blank to keep the suggestion.')}><input value={newName}
+                placeholder={selection.suggestion.name} onChange={event => setNewName(event.target.value)} maxLength={80}/></FieldHelp>
               <FieldHelp label={tr('Kiểu dữ liệu', 'Data type')}
                 help={tr('Chọn văn bản, số nguyên, số thập phân hoặc ngày. Dùng văn bản cho mã và số điện thoại.',
                   'Choose text, integer, decimal or date. Use text for codes and phone numbers.')}><select value={newType}
@@ -750,9 +803,38 @@ function App() {
           </>}
           {adding && <p className="muted">{tr('Vị trí mới sẽ dùng chung giá trị và quy tắc với trường đã chọn.',
             'The new occurrence will share the selected field’s value and rules.')}</p>}
+          {!!repeated.length && <details className="disclosure repeated-marks">
+            <summary>{tr('Các vị trí trùng', 'Matching occurrences')} · {repeated.length}</summary>
+            <div className="disclosure-body">
+              <p className="muted">{tr('Chọn thêm những chỗ cần đổi cùng giá trị. Vị trí vừa chọn luôn được thêm.',
+                'Select the other places that should share this value. The original selection is included.')}</p>
+              <div className="auth-actions">
+                <button type="button" className="button subtle" disabled={edit.regions.length + repeated.length + 1 > maxOccurrences}
+                  onClick={() => { setAdditional(repeated.map(match => match.range.startIndex)); setSelectionError('') }}>
+                  {tr('Chọn tất cả', 'Select all')}</button>
+                {!!additional.length && <button type="button" className="button subtle"
+                  onClick={() => { setAdditional([]); setSelectionError('') }}>{tr('Bỏ chọn thêm', 'Deselect extras')}</button>}
+              </div>
+              <ul className="mark-matches">
+                {repeated.slice(0, visibleMatches).map(match => <li key={match.range.startIndex}>
+                  <label className="match-choice">
+                    <input type="checkbox" checked={additional.includes(match.range.startIndex)} onChange={event => {
+                      const start = match.range.startIndex
+                      setAdditional(event.target.checked ? [...additional, start] : additional.filter(index => index !== start))
+                      setSelectionError('')
+                    }}/>
+                    <MatchText match={match}/>
+                  </label>
+                </li>)}
+              </ul>
+              {visibleMatches < repeated.length && <button className="button subtle" type="button"
+                onClick={() => setVisibleMatches(visibleMatches + 12)}>{tr('Hiện thêm kết quả', 'Show more matches')}</button>}
+            </div>
+          </details>}
         </>}
         <div className="auth-actions selection-actions">
-          <button className="button primary"><Plus size={16}/>{adjusting ? tr('Cập nhật phạm vi', 'Update range') : tr('Thêm vị trí', 'Add occurrence')}</button>
+          <button className="button primary"><Plus size={16}/>{adjusting ? tr('Cập nhật phạm vi', 'Update range') :
+            additional.length ? tr(`Thêm ${additional.length + 1} vị trí`, `Add ${additional.length + 1} occurrences`) : tr('Thêm vị trí', 'Add occurrence')}</button>
           <button className="button subtle" type="button" onClick={cancelSelection}>{tr('Hủy', 'Cancel')}</button>
         </div>
       </form>}
@@ -843,6 +925,9 @@ function App() {
     if (!preview || !doc) return null
     const current = preview
     const outputDoc = doc
+    const copySuffix = tr(' · Bản sao', ' · Copy')
+    const suggestedTitle = doc.title.slice(0, 200 - copySuffix.length).replace(/[\uD800-\uDBFF]$/, '') + copySuffix
+    const copyTitle = title.trim() || suggestedTitle
     const changedRows = current.rows.filter(item => item.before !== item.after)
     const unchanged = current.rows.length - changedRows.length
     const visibleRows = showUnchanged ? current.rows : changedRows
@@ -873,8 +958,9 @@ function App() {
           <option value="existing" disabled={current.hasBlank || !doc.editable || current.copyOnly}>{tr('Ghi vào tài liệu hiện có', 'Write to the existing document')}</option>
         </select></FieldHelp>
         {mode === 'copy' ? <>
-          <FieldHelp label={tr('Tên bản sao','Copy name')} help={tr('Tên hiển thị của tệp mới trên Google Drive.',
-            'The name of the new file in Google Drive.')}><input value={title} onChange={event => setTitle(event.target.value)} maxLength={200}/></FieldHelp>
+          <FieldHelp label={tr('Tên bản sao','Copy name')} help={tr('Nhập tên riêng hoặc để trống để dùng tên gợi ý.',
+            'Type your own name or leave it blank to use the suggestion.')}><input value={title} placeholder={suggestedTitle}
+            onChange={event => setTitle(event.target.value)} maxLength={200}/></FieldHelp>
           <details className="disclosure save-folder-options" open={folder ? true : undefined}>
             <summary>{folder ? tr('Đổi thư mục đích', 'Change destination folder') : tr('Chọn thư mục khác', 'Choose another folder')}</summary>
             <div className="save-folder">
@@ -897,10 +983,10 @@ function App() {
             {!doc.editable && <span>{tr(' Chế độ chỉ đọc dùng bản xem không có đề xuất sửa.', ' Read-only previews omit suggested edits.')}</span>}</small>
         </details>
         <button className="button subtle" onClick={() => { setPreview(undefined); window.scrollTo({ top: 0 }) }}>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu','Edit data')}</button>
-        <button className="button primary" disabled={!!busy || (mode === 'copy' && (!title.trim() || !doc.copyable))} onClick={() =>
+        <button className="button primary" disabled={!!busy || (mode === 'copy' && !doc.copyable)} onClick={() =>
           task(tr('Đang xếp thao tác lưu', 'Queuing the save'), async () => {
             const status = await api<Job>('save', lang, { runId: current.id, key: current.operationKey, mode,
-              title: mode === 'copy' ? title.trim() : outputDoc.title, ...(mode === 'copy' && folder.trim() ? { folder: folder.trim() } : {}),
+              title: mode === 'copy' ? copyTitle : outputDoc.title, ...(mode === 'copy' && folder.trim() ? { folder: folder.trim() } : {}),
             })
             returnAfterSave.current = { id: status.id, draftId: outputDoc.draft.id }
             setJob(status); setPreview(undefined); window.scrollTo({ top: 0 })

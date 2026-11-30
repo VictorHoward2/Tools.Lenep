@@ -1,4 +1,5 @@
 import { FieldHelp } from './field-help.tsx'
+import type { FocusEvent } from 'react'
 import type { FieldDraft, FieldType } from '../core/fields.ts'
 import type { Language } from '../core/words.ts'
 
@@ -27,6 +28,11 @@ const kinds: Record<FieldType, Kind[]> = {
   float: ['manual', 'reference', 'formula'], date: ['manual', 'reference', 'today', 'dateAdd'],
 }
 const isNumber = (field: FieldDraft) => field.type === 'int' || field.type === 'float'
+
+function selectValue(event: FocusEvent<HTMLInputElement>) {
+  const input = event.currentTarget
+  requestAnimationFrame(() => { if (document.activeElement === input) input.select() })
+}
 export function sourceLabel(field: FieldDraft, tr: Translate) {
   const [vi, en] = sources[field.source.kind]
   return tr(vi, en)
@@ -57,7 +63,7 @@ export function FieldEditor({ field, fields, onChange, tr }: {
       <FieldHelp label={tr('Tên trường', 'Field name')}
       help={tr("Tên hiển thị khi nhập dữ liệu và xem trước, ví dụ Khách hàng.",
         "The name shown when entering values and reviewing changes, such as Customer.")}><input value={field.name}
-      maxLength={80} onChange={event => update({ name: event.target.value })}/></FieldHelp>
+      maxLength={80} onFocus={selectValue} onChange={event => update({ name: event.target.value })}/></FieldHelp>
       <FieldHelp label={tr('Kiểu dữ liệu', 'Data type')} help={tr(...typeHelp[field.type])}><select value={field.type} onChange={event => update({
         type: event.target.value as FieldType, source: { kind: 'manual' }, currency: undefined,
         decimals: undefined, dateFormat: undefined, grouping: undefined,
@@ -156,7 +162,8 @@ export function FieldEditor({ field, fields, onChange, tr }: {
       <div className="disclosure-body">
         <FieldHelp label={tr('Mã trường', 'Field code')}
           help={tr("Mã duy nhất dùng để tham chiếu trong công thức, ví dụ customer hoặc net. Dùng chữ cái không dấu, số và dấu gạch dưới, bắt đầu bằng chữ hoặc dấu gạch dưới.",
-            "A unique code for formulas, such as customer or net. Use letters, digits and underscores, starting with a letter or underscore.")}><input value={field.code} onChange={event => update({ code: event.target.value })}/></FieldHelp>
+            "A unique code for formulas, such as customer or net. Use letters, digits and underscores, starting with a letter or underscore.")}><input value={field.code}
+            onFocus={selectValue} autoCapitalize="none" spellCheck={false} onChange={event => update({ code: event.target.value })}/></FieldHelp>
         {numeric && <>
           <div className="settings-grid">
             <FieldHelp label={tr('Định dạng số', 'Number format')}

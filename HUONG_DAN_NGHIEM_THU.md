@@ -25,7 +25,7 @@ Bản HTTPS dùng cơ sở dữ liệu thử tách riêng, hết hạn tối đa
 
 Rê chuột vào biểu tượng ⓘ cạnh các nhãn như **Tên trường** và **Bắt buộc**. Giải thích xuất hiện sau một nhịp ngắn. Bấm biểu tượng để mở ngay, rồi bấm lại, bấm bên ngoài hoặc nhấn **Esc** để đóng. Mở **Mã trường và định dạng** để thấy ⓘ của **Mã trường**. Khi đang mở chú thích **Mã trường**, bấm ⓘ của **Bắt buộc**. Chỉ chú thích **Bắt buộc** được hiển thị và ô chọn giữ nguyên. Dùng **Tab** và **Enter** để kiểm tra bằng bàn phím. Đổi **Nguồn giá trị** để kiểm tra chú thích ở các thiết lập xuất hiện theo từng nguồn.
 
-1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy ô tên đã điền **Số hợp đồng** và kiểu **Số nguyên**. Sửa thử tên hoặc kiểu trước khi chọn **Thêm vị trí**.
+1. Bôi đen riêng `125` sau **Số hợp đồng**. Cần thấy tên gợi ý **Số hợp đồng** và kiểu **Số nguyên**. Gõ thử tên khác ngay vào ô tên. Nếu để trống, **Thêm vị trí** sẽ dùng tên gợi ý.
 2. Thử lần lượt `2026-11-29`, `29/11/2026`, `1.250,50` và `00125`. Cần thấy **Ngày**, **Ngày**, **Số thập phân** và **Văn bản**. Giá trị ngày có dấu gạch chéo được hiểu theo thứ tự ngày/tháng nếu cả hai cách đều hợp lệ. Số mơ hồ như `1.500` được đề xuất là văn bản để bạn chọn lại nếu cần.
 3. Thêm nhiều vị trí. **Trường cần thiết lập** phải ở đầu cột bên phải trên màn hình rộng, kể cả khi cuộn nội dung trong cột. Chọn một trường trong danh sách hoặc bấm vùng đã đánh dấu để xem quy tắc của trường đó. Mở **Các vị trí đã đánh dấu** để chỉnh phạm vi, tách hoặc xóa từng vị trí. Trên màn hình hẹp, dùng **Xem gợi ý trường** sau khi bôi đen, rồi dùng **Tài liệu** để quay lại đánh dấu tiếp.
 4. Chọn **Lưu cấu hình**. Cần thấy thông báo thành công và trang **Tài liệu của tôi**. Mở lại tài liệu từ danh sách để nhập dữ liệu. Sau khi lưu bản sao hoặc ghi trực tiếp thành công, cần trở về cùng trang này và thấy liên kết kết quả ở đầu trang.
@@ -98,6 +98,16 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 6. Trên màn hình rộng, kiểm tra tài liệu và bảng trường vẫn nằm cạnh nhau.
 
 Đã kiểm tra giao diện ở 320 và 390 px, thay đổi vùng chọn trong trình duyệt và luồng lưu trọn vẹn với Google Docs thử trên máy cục bộ. Còn chờ kiểm tra bằng ngón tay và bàn phím ảo trên iPhone hoặc Android, cùng OAuth/Picker ở địa chỉ Render và gửi email đặt lại mật khẩu với SMTP.
+
+### Chọn bằng chạm, tìm chữ và đánh dấu các chỗ trùng
+
+1. Tạo một tài liệu thử có ba dòng **Khách hàng: Nguyễn An**, **Người đại diện: Nguyễn An**, **Ghi chú: Nguyễn An** và một dòng **Khác: Nguyễn Anh**. Mở tài liệu trong LENEP. Chọn **Chọn bằng chạm**, chạm vào dòng khách hàng, rồi chạm **Nguyễn** và **An**. Chọn **Xác nhận vùng chọn**. Cần thấy đúng `Nguyễn An`. Thử lại bằng **Tìm chữ để đánh dấu** và chạm vào một kết quả có đúng ngữ cảnh.
+2. Trong **Tên trường**, gõ ngay tên riêng như **Tên người ký**. Cần thấy nội dung mới từ ký tự đầu. Nếu để trống, LENEP dùng tên gợi ý khi thêm vị trí.
+3. Mở **Các vị trí trùng**. Cần thấy hai dòng còn lại chứa `Nguyễn An`, với các ô chọn mặc định bỏ trống. Lượt tìm chỉ xét tab hiện tại và phân biệt hoa, thường và dấu. Bấm **Chọn tất cả**, bỏ chọn dòng ghi chú rồi bấm **Thêm 2 vị trí**. Nếu chỉ muốn chỗ đầu tiên, để nguyên các ô trống và bấm **Thêm vị trí**.
+4. Sau khi thêm vị trí, mở **Mã trường và định dạng**, chạm ô **Mã trường** và gõ thử mã mới. Mã đang có được chọn để gõ đè.
+5. Lưu cấu hình, mở lại từ thư viện, nhập **Trần Bình** và xem trước. Cần thấy hai vị trí của cùng một trường. Trong **Tên bản sao**, gõ tên riêng hoặc để trống để dùng tên gợi ý. Sau khi tạo bản sao, cần thấy tên khách hàng và người đại diện đã đổi. Ghi chú **Nguyễn An** và dòng **Nguyễn Anh** giữ nội dung cũ.
+
+Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
 ## 4. Chạy lại bằng lệnh
 

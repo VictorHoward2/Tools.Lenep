@@ -98,7 +98,29 @@ input::placeholder { color: #747286; }
 .selection-summary { min-width: 0; display: grid; gap: 3px; }
 .selection-summary small { color: var(--muted); font-size: .83rem; }
 .selection-summary strong { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-.mobile-brand, .mobile-help, .mobile-nav, .mobile-panes, .mobile-mark-hint { display: none; }
+.mobile-brand, .mobile-help, .mobile-nav, .mobile-panes, .button.mobile-mark-hint { display: none; }
+.mark-tools { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.mark-tools > p { flex-basis: 100%; }
+.mark-tools > button[aria-pressed="true"], .mark-words button[aria-pressed="true"] { color: var(--violet-dark); background: var(--tint); border-color: #c9bef8; }
+.mark-search { flex: 1 1 145px; }
+.mark-search[open] { flex-basis: 100%; }
+.mark-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.mark-matches { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mark-matches button { width: 100%; white-space: normal; text-align: start; justify-content: start; }
+.match-context { overflow-wrap: anywhere; white-space: pre-wrap; }
+.match-context mark { padding: 0 1px; color: #35236b; background: #eee8ff; }
+.mark-matches .match-choice {
+  display: flex; align-items: center; gap: 9px; padding: 6px 8px; min-height: 44px;
+  border: 1px solid var(--border); border-radius: 6px; color: #342b56; background: white; cursor: pointer;
+}
+.match-choice input { width: auto; margin: 0; flex: none; }
+.match-choice:has(input:checked) { border-color: #bfb4fa; background: #f6f3ff; }
+.mark-words { display: flex; flex-wrap: wrap; gap: 5px; }
+.mark-words button { max-width: 100%; min-width: 40px; padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; }
+.paper .tap-target {
+  padding: 8px 5px; border-bottom: 1px solid var(--border); cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
 .disclosure { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; }
 .disclosure summary { padding: 8px 0; cursor: pointer; color: var(--violet-dark); font-weight: 600; font-size: .9rem; }
 .disclosure-body { display: grid; gap: 10px; padding-bottom: 10px; }
@@ -253,10 +275,9 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .mobile-panes button svg { flex: none; }
   .mobile-panes button[aria-pressed="true"] { color: var(--violet-dark); background: var(--tint); }
   .mobile-panes .pending-selection { background: var(--violet); color: white; }
-  .mobile-mark-hint {
-    display: grid; justify-items: start; gap: 8px; padding: 9px 14px 11px;
-    color: var(--muted); font-size: .88rem; line-height: 1.5; border-top: 1px solid var(--border);
-  }
+  .button.mobile-mark-hint { display: inline-flex; }
+  .paper .tap-target { min-height: 44px; }
+  .mark-words button { min-width: 44px; }
   .paper-wrap { padding: 8px; }
   .paper {
     min-height: 0; max-height: none; overflow: visible; padding: 14px; line-height: 1.85;
