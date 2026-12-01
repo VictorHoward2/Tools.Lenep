@@ -19,7 +19,9 @@ await db.query('SELECT 1 FROM lenep_migrations LIMIT 1')
 const app = Fastify({
   logger: false,
   bodyLimit: 384 * 1024,
-  trustProxy: process.env.RENDER === 'true' ? (_address, hop) => hop === 0 : false,
+  trustProxy: process.env.RENDER === 'true' || process.env.LENEP_TRUST_PROXY === '1'
+    ? (_address, hop) => hop === 0
+    : false,
 })
 const localAlias = webOrigin === 'http://localhost:5173' ? 'http://127.0.0.1:5173' : webOrigin
 
