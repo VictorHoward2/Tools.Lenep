@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { InputError } from '../core/docs.ts'
 import { adminRoutes } from './admin.ts'
 import { AdminError } from './admin-access.ts'
+import { PUBLIC_SPA_PATHS } from '../web/public-routes.ts'
 import { auth, AuthError } from './auth.ts'
 import { batchRoutes } from './batches.ts'
 import { billingRoutes, startBillingWorker } from './billing.ts'
@@ -73,7 +74,9 @@ app.get('/healthz', async (_request, reply) => {
 })
 if (process.argv.includes('--serve-web')) {
   await app.register(webFiles, { root: fileURLToPath(new URL('../../dist/web/', import.meta.url)) })
-  app.get('/admin', async (_request, reply) => reply.sendFile('index.html'))
+  for (const routePath of ['/admin', ...PUBLIC_SPA_PATHS]) {
+    app.get(routePath, async (_request, reply) => reply.sendFile('index.html'))
+  }
 }
 const stop = startWorker(db)
 const stopBilling = startBillingWorker(db)

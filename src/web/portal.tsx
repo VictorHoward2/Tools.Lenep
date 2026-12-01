@@ -21,11 +21,15 @@ export type LibraryDoc = {
 }
 export const docsUrl = (id: string) => 'https://docs.google.com/document/d/' + id + '/edit'
 
-export function AuthPanel({ session, tr, busy, submit, test }: {
+export function AuthPanel({ session, tr, busy, submit, test, initialMode = 'login' }: {
   session: Session; tr: Translate; busy: boolean; submit: (path: string, body: unknown) => void; test: () => void
+  initialMode?: 'login' | 'register'
 }) {
   const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
-  const [mode, setMode] = useState(resetToken ? 'reset' : 'login')
+  const [mode, setMode] = useState(resetToken ? 'reset' : initialMode)
+  useEffect(() => {
+    if (!resetToken) setMode(initialMode)
+  }, [initialMode, resetToken])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   function send(event: FormEvent) {

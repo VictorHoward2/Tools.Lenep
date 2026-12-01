@@ -26,6 +26,9 @@ import { MarkSearch, MatchText, TapMark } from './mark-tools.tsx'
 import { pick } from './picker.ts'
 import { AccountPanel, AuthPanel, docsUrl, History, JobPanel, Library } from './portal.tsx'
 import type { Job, LibraryDoc, Session } from './portal.tsx'
+import { PublicPages } from './public-pages.tsx'
+import { matchPublicPath, PUBLIC_META } from './public-routes.ts'
+import type { PublicPath } from './public-routes.ts'
 import './style.css'
 
 type Region = Selection & { id: string; fieldId: string }
@@ -84,7 +87,11 @@ function App() {
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok')
   const [session, setSession] = useState<Session>()
   const billingReturn = new URLSearchParams(location.search).get('billing') ?? ''
+  const oauthFailed = new URLSearchParams(location.search).get('oauth') === 'failed'
   const adminRoute = location.pathname === '/admin'
+  const [publicPath, setPublicPath] = useState<PublicPath | null>(() => matchPublicPath(location.pathname))
+  const [authIntent, setAuthIntent] = useState<'login' | 'register'>(() =>
+    new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login')
   const [view, setView] = useState<View>(() => adminRoute ? 'admin' : billingReturn ? 'billing' : 'workspace')
   const [doc, setDoc] = useState<Doc>()
   const [library, setLibrary] = useState<LibraryDoc[]>([])
@@ -140,17 +147,61 @@ function App() {
   useEffect(() => {
     api<Session>('session', lang).then(async current => {
       setSession(current)
-      if (current.user && current.account && !resetRequested && !billingReturn && !adminRoute && !new URLSearchParams(location.search).has('oauth')) {
+      if (current.user && !resetRequested && !billingReturn && !adminRoute && !oauthFailed && publicPath === '/dang-nhap') {
+        window.history.replaceState(null, '', '/')
+        setPublicPath('/')
+      }
+      if (current.user && current.account && !resetRequested && !billingReturn && !adminRoute &&
+          !oauthFailed && (!publicPath || publicPath === '/' || publicPath === '/dang-nhap')) {
         await openLibrary()
       }
     }).catch((problem: Error) => setError(problem.message))
-    if (new URLSearchParams(location.search).get('oauth') === 'failed') {
+    if (oauthFailed) {
+      setPublicPath('/dang-nhap')
       setError(tr('Chưa hoàn tất OAuth Google. Hãy thử lại.', 'Google OAuth could not be completed. Please try again.'))
-      window.history.replaceState(null, '', location.pathname)
+      window.history.replaceState(null, '', '/dang-nhap')
     }
+  }, [])
+  useEffect(() => {
+    function onPopState() {
+      setPublicPath(matchPublicPath(location.pathname))
+      setAuthIntent(new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login')
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [])
   useEffect(() => { document.documentElement.lang = lang; localStorage.setItem('lenep.language', lang) }, [lang])
   useEffect(() => { localStorage.setItem('lenep.zone', zone) }, [zone])
+
+  const showPublic = !resetRequested && !billingReturn && !adminRoute && !oauthFailed &&
+    publicPath !== null && publicPath !== '/dang-nhap' && (publicPath !== '/' || !session?.user)
+
+  useEffect(() => {
+    const meta = publicPath && (showPublic || publicPath === '/dang-nhap') ? PUBLIC_META[publicPath] : null
+    document.title = meta ? (lang === 'en' ? meta.titleEn : meta.titleVi) :
+      (lang === 'en' ? 'LENEP · Document templates' : 'LENEP · Mẫu tài liệu')
+    const desc = document.querySelector('meta[name="description"]')
+    if (desc && meta) desc.setAttribute('content', lang === 'en' ? meta.descriptionEn : meta.descriptionVi)
+  }, [lang, publicPath, showPublic])
+
+  function navigatePublic(target: PublicPath, mode?: 'login' | 'register') {
+    const nextUrl = target === '/dang-nhap' && mode === 'register' ? '/dang-nhap?mode=register' : target
+    if (location.pathname + location.search !== nextUrl) {
+      window.history.pushState(null, '', nextUrl)
+    }
+    setPublicPath(target)
+    if (mode) setAuthIntent(mode)
+    setError('')
+    setNotice('')
+    window.scrollTo({ top: 0 })
+  }
+
+  function enterApp() {
+    if (location.pathname !== '/') window.history.pushState(null, '', '/')
+    setPublicPath('/')
+    if (session?.user && session.account && !doc) void openLibrary().catch(problem)
+    else window.scrollTo({ top: 0 })
+  }
 
   async function refreshSession() { setSession(await api<Session>('session', lang)) }
 
@@ -550,6 +601,10 @@ function App() {
     task(tr('Đang kết nối tài khoản thử', 'Connecting the test account'), async () => {
       await api('connect/test', lang, {})
       await refreshSession()
+      if (publicPath === '/dang-nhap') {
+        window.history.replaceState(null, '', '/')
+        setPublicPath('/')
+      }
       setNotice(tr('Đã kết nối Google Drive thử', 'Test Google Drive connected'))
     })
   }
@@ -564,6 +619,10 @@ function App() {
         return
       }
       await refreshSession()
+      if (!path.endsWith('/forgot') && publicPath === '/dang-nhap') {
+        window.history.replaceState(null, '', '/')
+        setPublicPath('/')
+      }
     })
   }
 
@@ -625,6 +684,18 @@ function App() {
   if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
     logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>
 
+  if (showPublic && publicPath) return <PublicPages
+    path={publicPath}
+    lang={lang}
+    setLang={setLang}
+    tr={tr}
+    signedIn={!!session?.user}
+    navigate={path => navigatePublic(path)}
+    openAuth={mode => navigatePublic('/dang-nhap', mode)}
+    enterApp={enterApp}
+    refreshSession={refreshSession}
+  />
+
   return <div className="app">
     <aside className="sidebar">
       {brand}
@@ -634,7 +705,8 @@ function App() {
         <button className={'nav ' + (view === 'history' ? 'active' : '')} disabled={!session?.user} onClick={() => go('history')}><Clock3 size={18}/>{pageTitles.history}</button>
       </div>}
       <div className="rail foot">
-        <button className="nav" onClick={() => setShowHelp(!showHelp)}><CircleHelp size={18}/>{tr('Hướng dẫn', 'Help')}</button>
+        <button className="nav" onClick={() => navigatePublic(session?.user ? '/huong-dan' : '/')}><FileText size={18}/>{session?.user ? tr('Hướng dẫn & Demo', 'Guide & Demo') : tr('Trang giới thiệu', 'Overview')}</button>
+        <button className="nav" onClick={() => setShowHelp(!showHelp)}><CircleHelp size={18}/>{tr('Hướng dẫn nhanh', 'Quick help')}</button>
         {session?.user && <button className={'nav ' + (view === 'account' ? 'active' : '')} onClick={() => go('account')}>
           <Settings2 size={18}/>{tr('Tài khoản', 'Account')}</button>}
         {session?.user && <div className="connection"><span className={session.account ? 'dot online' : 'dot'}/><div><strong>Google Drive</strong>
@@ -645,6 +717,7 @@ function App() {
       <header className="top">
         <div className="mobile-brand">{brand}</div>
         <div className="auth-actions">
+          {!session?.user && <button className="button subtle" onClick={() => navigatePublic('/')}>{tr('Giới thiệu', 'Overview')}</button>}
           {session?.adminRole && <button className="button subtle" onClick={() => task(tr('Đang mở quản trị', 'Opening admin'), async () => {
             await saveDraft(); location.assign('/admin')
           })}>{tr('Quản trị', 'Admin')}</button>}
@@ -678,7 +751,8 @@ function App() {
         {error && <div className="notice error" role="alert">{error}</div>}
         {view === 'billing' && !resetRequested && <BillingPanel lang={lang} tr={tr} signedIn={!!session?.user}
           returned={billingReturn} refresh={refreshSession} signIn={() => go('workspace')}/>}
-        {session && ((!session.user && view !== 'billing') || resetRequested) && <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin}/>}
+        {session && ((!session.user && view !== 'billing') || resetRequested) &&
+          <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin} initialMode={authIntent}/>}
         {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} tr={tr} zone={zone} setZone={setZone} test={testLogin}
           disconnect={() => task(tr('Đang ngắt Google Drive', 'Disconnecting Google Drive'), async () => {
             await saveDraft(); await api('disconnect', lang, {}); setDoc(undefined); setPreview(undefined); setSaveStatus(undefined)
