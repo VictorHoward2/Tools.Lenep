@@ -278,7 +278,7 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .top .auth-actions > .button:not(.mobile-help) { padding-inline: 9px; white-space: nowrap; }
   .mobile-brand { display: block; }
   .mobile-brand .brand { padding: 0; gap: 8px; font-size: 25px; }
-  .mobile-brand .brand-icon { width: 34px; height: 34px; }
+  .mobile-brand .brand-icon, .mobile-brand .brand svg { width: 34px; height: 34px; }
   .mobile-help { display: inline-flex; width: 44px; padding: 0; }
   .mobile-nav {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;

@@ -5,7 +5,7 @@
   background: #f5f6fa;
 }
 .admin-nav { background: #192038; color: #fff; padding: 1.4rem 1rem; display: flex; flex-direction: column; gap: .55rem; }
-.admin-brand { color: #fff; font-size: 1.65rem; font-weight: 800; text-decoration: none; }
+.admin-brand { display: flex; align-items: center; gap: .6rem; color: #fff; font-size: 1.65rem; font-weight: 800; text-decoration: none; }
 .admin-brand span { color: #c6b4ff; }
 .admin-nav-item { display: flex; align-items: center; gap: .55rem; padding: .65rem; border: 0; border-radius: .45rem; cursor: pointer; background: transparent; color: inherit; text-align: start; }
 .admin-nav-item[aria-current], .admin-nav-item:hover { background: #343d62; }

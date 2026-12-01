@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ClipboardList, CreditCard, LayoutGrid, LogOut, Search, Users } from 'lucide-react'
 import { api } from './api.ts'
+import { Brand } from './brand-mark.tsx'
 import type { Translate } from './field-editor.tsx'
 import type { Language } from '../core/words.ts'
 import './admin.css'
@@ -297,7 +298,7 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
   const overview = data && 'counts' in data ? data : undefined
   return <div className="admin-shell">
     <aside className="admin-nav" aria-label={tr('Điều hướng quản trị', 'Admin navigation')}>
-      <a href="/" className="admin-brand">lenep<span>.</span></a>
+      <a href="/" className="admin-brand"><Brand size={32}/></a>
       <div>{tr('Quản trị', 'Administration')} · {roleLabel[role]}</div>
       {([['overview', LayoutGrid], ['orders', CreditCard], ['accounts', Users], ['batches', ClipboardList], ['audit', ClipboardList]] as const)
         .map(([value, Icon]) => <button className="admin-nav-item" key={value} aria-current={tab === value ? 'page' : undefined}

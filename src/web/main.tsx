@@ -3,8 +3,9 @@ import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, Check, ChevronRight, CircleHelp, Clock3, Cloud, Copy, FileText, FolderOpen, Grid2X2,
-  Highlighter, Layers, Link2, LoaderCircle, Pencil, Plus, Redo2, Save, Settings2, Sparkles, Trash2, Undo2, Unlink,
+  Highlighter, Link2, LoaderCircle, Pencil, Plus, Redo2, Save, Settings2, Sparkles, Trash2, Undo2, Unlink,
 } from 'lucide-react'
+import './style.css'
 import type { Block, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
 import { maxOccurrences } from '../core/docs.ts'
 import { defaultField } from '../core/fields.ts'
@@ -29,7 +30,7 @@ import type { Job, LibraryDoc, Session } from './portal.tsx'
 import { PublicPages } from './public-pages.tsx'
 import { matchPublicPath, PUBLIC_META } from './public-routes.ts'
 import type { PublicPath } from './public-routes.ts'
-import './style.css'
+import { Brand } from './brand-mark.tsx'
 
 type Region = Selection & { id: string; fieldId: string }
 type Field = Occurrence & Region
@@ -679,7 +680,7 @@ function App() {
     workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
     history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), admin: tr('Quản trị LENEP', 'LENEP admin'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
-  const brand = <div className="brand"><div className="brand-icon"><Layers size={22}/></div><div className="brand-word">lenep<span>.</span></div></div>
+  const brand = <div className="brand"><Brand size={38}/></div>
 
   if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
     logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>

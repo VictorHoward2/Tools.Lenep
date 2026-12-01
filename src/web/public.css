@@ -60,7 +60,7 @@
   gap: 8px;
 }
 
-.public-menu-trigger {
+.public-nav .public-menu-trigger {
   display: none;
 }
 
@@ -383,7 +383,7 @@
 }
 
 @media (max-width: 820px) {
-  .public-menu-trigger {
+  .public-nav .public-menu-trigger {
     display: inline-flex;
     anchor-name: --public-menu-btn;
   }

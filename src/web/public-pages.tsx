@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
-import { ArrowRight, Check, FileSpreadsheet, FileText, Layers, Menu } from 'lucide-react'
+import { ArrowRight, Check, FileSpreadsheet, FileText, Menu } from 'lucide-react'
 import { NumberValue } from '../core/formula.ts'
 import { words } from '../core/words.ts'
 import type { Language } from '../core/words.ts'
 import { api } from './api.ts'
 import { BillingPanel } from './billing-panel.tsx'
+import { Brand } from './brand-mark.tsx'
 import type { Translate } from './field-editor.tsx'
 import type { PublicPath } from './public-routes.ts'
 import './public.css'
@@ -117,8 +118,7 @@ function PublicHeader({
       </a>
       <div className="public-header-inner">
         <Link href="/" navigate={navigate} className="brand public-brand">
-          <div className="brand-icon" aria-hidden="true"><Layers size={22} /></div>
-          <div className="brand-word">lenep<span>.</span></div>
+          <Brand size={38} />
         </Link>
 
         <nav className="public-nav" aria-label={tr('Điều hướng chính', 'Primary')}>
