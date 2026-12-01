@@ -124,19 +124,6 @@
   border-radius: 16px;
 }
 
-.public-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--tint);
-  color: var(--violet-dark);
-  font-size: .82rem;
-  font-weight: 700;
-}
-
 .public-hero-copy {
   display: grid;
   gap: 14px;

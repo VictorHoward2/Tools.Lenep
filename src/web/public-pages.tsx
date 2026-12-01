@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
-import { ArrowRight, Check, FileSpreadsheet, FileText, Layers, Menu, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, FileSpreadsheet, FileText, Layers, Menu } from 'lucide-react'
 import { NumberValue } from '../core/formula.ts'
 import { words } from '../core/words.ts'
 import type { Language } from '../core/words.ts'
@@ -473,20 +473,16 @@ export function PublicPages({
       <>
         <section className="public-hero">
           <div className="public-hero-copy">
-            <span className="public-eyebrow">
-              <Sparkles size={14} aria-hidden="true" />
-              {tr('Mẫu Google Docs thông minh · Giữ nguyên định dạng', 'Smart Google Docs templates · Formatting preserved')}
-            </span>
             <h1>
               {tr(
-                'Đánh dấu và điền hợp đồng Google Docs chính xác — không vỡ bố cục.',
-                'Mark and fill Google Docs contracts accurately without breaking layout.',
+                'Điền mẫu Google Docs nhanh, giữ nguyên định dạng.',
+                'Fill Google Docs templates without breaking layout.',
               )}
             </h1>
             <p className="public-lead">
               {tr(
-                'LENEP giúp bạn bôi đen các vị trí cần thay trực tiếp trên Google Docs, tính toán Decimal, đọc tiền thành chữ Việt/Anh, xem trước từng dòng thay đổi rồi tạo bản sao hoặc xuất hàng loạt từ bảng và Google Sheets.',
-                'Select text directly inside your Google Docs, compute with Decimal precision, spell currency in Vietnamese or English, preview every replacement, and export single copies or batches from tables and Google Sheets.',
+                'Chọn vùng cần thay ngay trên Docs, xem trước rõ ràng rồi xuất bản sao hoặc hàng loạt từ Sheets và CSV.',
+                'Mark regions on Docs, preview every change, and export single copies or batches from Sheets and CSV.',
               )}
             </p>
             <div className="auth-actions">
@@ -495,58 +491,51 @@ export function PublicPages({
                   {tr('Vào khu làm việc', 'Open workspace')}<ArrowRight size={16} aria-hidden="true" />
                 </button>
               ) : (
-                <>
-                  <button type="button" className="button primary" onClick={() => openAuth('register')}>
-                    {tr('Dùng thử miễn phí', 'Try for free')}<ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                  <button type="button" className="button subtle" onClick={() => openAuth('login')}>
-                    {tr('Đăng nhập', 'Sign in')}
-                  </button>
-                </>
+                <button type="button" className="button primary" onClick={() => openAuth('register')}>
+                  {tr('Dùng thử miễn phí', 'Try for free')}<ArrowRight size={16} aria-hidden="true" />
+                </button>
               )}
               <Link href="/huong-dan" navigate={navigate} className="button subtle">
-                {tr('Xem demo Docs / Sheets giả', 'Try interactive demo')}
+                {tr('Xem demo', 'Try demo')}
               </Link>
+              {!signedIn && (
+                <button type="button" className="link-button" onClick={() => openAuth('login')}>
+                  {tr('Đăng nhập', 'Sign in')}
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="public-hero-card" aria-label={tr('Minh họa thay đổi trên Google Docs', 'Sample Google Docs replacement')}>
-            <small>{tr('Ví dụ: 1 lần nhập → cập nhật đồng bộ nhiều vị trí', 'Example: one input updates multiple linked regions')}</small>
+          <div className="public-hero-card" aria-label={tr('Ví dụ điền mẫu hợp đồng', 'Sample contract fill')}>
+            <small>{tr('Bản sao #126 · Tự động giữ kiểu chữ gốc', 'Copy #126 · Original styling preserved')}</small>
             <div className="public-doc-sample">
               <p><strong>{tr('HỢP ĐỒNG SỐ', 'CONTRACT NO.')}</strong> <span className="demo-mark">126</span></p>
               <p>{tr('Khách hàng:', 'Client:')} <span className="demo-mark">Công ty TNHH An Khang</span></p>
-              <p>{tr('Tổng giá trị:', 'Total:')} <span className="demo-mark">3.750.000 đ</span> (<span className="demo-mark">{tr('Ba triệu bảy trăm năm mươi nghìn đồng chẵn', 'Three million seven hundred fifty thousand Vietnamese dong')}</span>)</p>
-              <p className="muted">{tr('Bảng biểu, tiêu đề, chữ đậm/nghiêng, Phụ lục và tab phụ được giữ nguyên.', 'Tables, headers, bold/italic styles, appendices, and child tabs stay intact.')}</p>
+              <p>{tr('Tổng cộng:', 'Total:')} <span className="demo-mark">3.750.000 đ</span></p>
             </div>
-            <div className="auth-actions">
-              <Link href="/bang-gia" navigate={navigate} className="link-button">
-                {plans?.pilot
-                  ? tr('Đang mở dùng thử Premium miễn phí →', 'Premium is free during testing →')
-                  : tr('Xem bảng giá và trạng thái mở bán →', 'View pricing and availability →')}
-              </Link>
-            </div>
+            <Link href="/bang-gia" navigate={navigate} className="link-button">
+              {plans?.pilot
+                ? tr('Đang mở dùng thử Premium miễn phí →', 'Premium is free during testing →')
+                : tr('Xem bảng giá →', 'View pricing →')}
+            </Link>
           </div>
         </section>
 
         <section className="stack" aria-labelledby="how-it-works">
-          <h2 id="how-it-works">{tr('Cách tạo tài liệu đầu tiên trong 4 bước', 'Create your first document in 4 steps')}</h2>
+          <h2 id="how-it-works">{tr('3 bước tạo tài liệu đầu tiên', '3 steps to your first document')}</h2>
           <div className="public-grid">
             {[
               [
-                tr('Chọn đúng tệp Google Docs', 'Choose your Google Docs file'),
-                tr('Kết nối Google Drive với quyền theo từng tệp (drive.file) qua Google Picker — LENEP chỉ truy cập tài liệu bạn chọn.', 'Connect Google Drive with per-file access (drive.file) via Google Picker — LENEP only sees files you explicitly select.'),
+                tr('Chọn & đánh dấu trên Docs', 'Select & mark on Docs'),
+                tr('Bôi đen đoạn chữ cần thay ngay trên tài liệu. LENEP chỉ truy cập tệp bạn chọn.', 'Highlight text to replace directly in your document. LENEP only accesses files you pick.'),
               ],
               [
-                tr('Đánh dấu & đặt quy tắc trường', 'Mark regions & configure rules'),
-                tr('Bôi đen hoặc chạm để chọn đoạn chữ cần thay, gộp nhiều chỗ dùng chung giá trị, đặt công thức Decimal, tiền thành chữ VI/EN hoặc ngày.', 'Select text by mouse, touch, or search; link repeated locations; add Decimal formulas, VI/EN words, or date rules.'),
+                tr('Nhập dữ liệu & xem trước', 'Fill & preview changes'),
+                tr('Tự tính công thức, đọc tiền thành chữ và đối chiếu Trước / Sau trước khi ghi.', 'Auto-calculate formulas, spell amounts in words, and verify Before / After values.'),
               ],
               [
-                tr('Xem trước từng vị trí Trước / Sau', 'Review Before / After preview'),
-                tr('Kiểm tra bảng đối chiếu thay đổi trước khi ghi. Xác nhận ngày chốt theo múi giờ và phát hiện sớm xung đột revision.', 'Inspect every replacement before saving, with timezone-pinned dates and revision conflict protection.'),
-              ],
-              [
-                tr('Lưu bản sao hoặc xuất hàng loạt', 'Save copy or export in batches'),
-                tr('Ghi đè bản hiện có, tạo bản sao mới giữ nguyên mẫu gốc, hoặc xuất hàng loạt từ bảng LENEP, CSV UTF-8 và Google Sheets.', 'Write directly, save as a new copy, or batch export from LENEP tables, UTF-8 CSV, and Google Sheets.'),
+                tr('Xuất bản sao hoặc hàng loạt', 'Export copies or batches'),
+                tr('Lưu thành bản sao mới giữ nguyên mẫu gốc, hoặc xuất nhiều tệp từ CSV và Google Sheets.', 'Save clean copies without altering the template, or batch export from CSV and Sheets.'),
               ],
             ].map(([heading, body], index) => (
               <article key={heading} className="card public-card">
@@ -558,37 +547,17 @@ export function PublicPages({
           </div>
         </section>
 
-        <section className="public-grid" aria-label={tr('Điểm nổi bật kỹ thuật', 'Key technical guarantees')}>
-          <article className="card public-card">
-            <ShieldCheck size={20} color="#5447c6" aria-hidden="true" />
-            <h3>{tr('Quyền tối thiểu theo từng tệp', 'Least-privilege file access')}</h3>
-            <p>
-              {tr(
-                'Sử dụng phạm vi Google drive.file thay vì quyền đọc toàn bộ Drive. Token được mã hóa AES-256-GCM và có thể ngắt kết nối bất cứ lúc nào.',
-                'Uses Google’s per-file drive.file scope instead of full-Drive access. OAuth tokens are encrypted with AES-256-GCM and revocable at any time.',
-              )}
+        <section className="card public-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div className="stack" style={{ gap: 4 }}>
+            <h2>{tr('Miễn phí cho từng tài liệu · Premium cho xuất hàng loạt', 'Free for single docs · Premium for batch exports')}</h2>
+            <p className="muted">
+              {tr('Xem hướng dẫn chi tiết, thử với Docs/Sheets giả hoặc kiểm tra bảng giá hiện hành.', 'See the step-by-step guide, try the sample Docs/Sheets demo, or check current pricing.')}
             </p>
-          </article>
-          <article className="card public-card">
-            <FileText size={20} color="#5447c6" aria-hidden="true" />
-            <h3>{tr('Kiểm tra toàn vẹn tài liệu', 'Document integrity verification')}</h3>
-            <p>
-              {tr(
-                'Xử lý chuẩn tọa độ UTF-16, NamedRange và dấu vân tay cấu trúc toàn bộ tab để tránh cắt nhầm ký tự tiếng Việt hay làm xô lệch Phụ lục.',
-                'Handles UTF-16 coordinates, NamedRanges, and whole-document tab fingerprints to avoid splitting combining characters or altering appendices.',
-              )}
-            </p>
-          </article>
-          <article className="card public-card">
-            <FileSpreadsheet size={20} color="#5447c6" aria-hidden="true" />
-            <h3>{tr('Sẵn sàng cho Miễn phí và Premium', 'Ready for single docs and batches')}</h3>
-            <p>
-              {tr(
-                'Gói Miễn phí phục vụ cập nhật từng tài liệu; gói Premium bổ sung Gợi ý đánh dấu và Xuất hàng loạt tới 100 dòng mỗi lô.',
-                'The Free plan covers single-document templates and updates; Premium adds Suggested Marks and batch exports up to 100 rows per batch.',
-              )}
-            </p>
-          </article>
+          </div>
+          <div className="auth-actions">
+            <Link href="/huong-dan" navigate={navigate} className="button subtle">{tr('Hướng dẫn & Demo', 'Guide & Demo')}</Link>
+            <Link href="/bang-gia" navigate={navigate} className="button primary">{tr('Xem bảng giá', 'View pricing')}</Link>
+          </div>
         </section>
       </>
     )
