@@ -1,18 +1,20 @@
 import Fastify from 'fastify'
 import webFiles from '@fastify/static'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { InputError } from '../core/docs.ts'
 import { adminRoutes } from './admin.ts'
 import { AdminError } from './admin-access.ts'
-import { PUBLIC_SPA_PATHS } from '../web/public-routes.ts'
+import { matchPublicPath, PUBLIC_SPA_PATHS } from '../web/public-routes.ts'
 import { auth, AuthError } from './auth.ts'
 import { batchRoutes } from './batches.ts'
-import { billingRoutes, startBillingWorker } from './billing.ts'
+import { billingRoutes, publicPlans, startBillingWorker } from './billing.ts'
 import { database } from './db.ts'
 import { documentRoutes } from './documents.ts'
 import { GoogleError } from './google.ts'
 import { logServerError, startOpsMonitor } from './ops.ts'
 import { startWorker } from './save-queue.ts'
+import { buildRobotsTxt, buildSitemapXml, renderSeoHtml } from './seo.ts'
 import { databaseUrl, webOrigin } from './settings.ts'
 
 if (!databaseUrl) throw new Error('Thiếu DATABASE_URL. Xem README.md để cấu hình và chạy migration.')
@@ -26,11 +28,28 @@ const app = Fastify({
     : false,
 })
 const localAlias = webOrigin === 'http://localhost:5173' ? 'http://127.0.0.1:5173' : webOrigin
+const canonicalOrigin = new URL(webOrigin)
+const serveWeb = process.argv.includes('--serve-web')
 
 app.addHook('onRequest', async (request, reply) => {
   reply.header('Cache-Control', 'no-store')
   reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
   reply.header('X-Content-Type-Options', 'nosniff')
+  const pathOnly = request.url.split('?')[0]
+  if (pathOnly.startsWith('/api/') || pathOnly.startsWith('/auth/') || pathOnly === '/admin' || pathOnly === '/dang-nhap') {
+    reply.header('X-Robots-Tag', 'noindex, nofollow')
+  }
+  if (serveWeb && (request.method === 'GET' || request.method === 'HEAD') &&
+      pathOnly !== '/healthz' && !pathOnly.startsWith('/api/') && !pathOnly.startsWith('/auth/')) {
+    const reqHost = (request.headers.host || '').split(':')[0].toLowerCase()
+    const cleanPath = pathOnly.length > 1 ? pathOnly.replace(/\/+$/, '') : '/'
+    const search = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')) : ''
+    const wrongHost = !!reqHost && !['127.0.0.1', 'localhost'].includes(reqHost) && reqHost !== canonicalOrigin.hostname.toLowerCase()
+    const trailingSlash = pathOnly.length > 1 && pathOnly.endsWith('/') && (matchPublicPath(pathOnly) !== null || cleanPath === '/admin')
+    if (wrongHost || trailingSlash) {
+      return reply.redirect(webOrigin + cleanPath + search, 301)
+    }
+  }
   if (request.method === 'POST' && request.headers.origin &&
       ![webOrigin, localAlias].includes(request.headers.origin)) {
     return reply.code(403).send({ error: 'Origin không được phép.', errorEn: 'Origin is not allowed.' })
@@ -73,10 +92,22 @@ app.get('/healthz', async (_request, reply) => {
     return reply.code(503).send({ status: 'unavailable' })
   }
 })
-if (process.argv.includes('--serve-web')) {
-  await app.register(webFiles, { root: fileURLToPath(new URL('../../dist/web/', import.meta.url)) })
-  for (const routePath of ['/admin', ...PUBLIC_SPA_PATHS]) {
-    app.get(routePath, async (_request, reply) => reply.sendFile('index.html'))
+app.get('/robots.txt', async (_request, reply) => {
+  reply.header('Cache-Control', 'public, max-age=3600')
+  return reply.type('text/plain; charset=utf-8').send(buildRobotsTxt(webOrigin))
+})
+app.get('/sitemap.xml', async (_request, reply) => {
+  reply.header('Cache-Control', 'public, max-age=3600')
+  return reply.type('application/xml; charset=utf-8').send(buildSitemapXml(webOrigin))
+})
+if (serveWeb) {
+  const webRoot = fileURLToPath(new URL('../../dist/web/', import.meta.url))
+  const templateHtml = await readFile(new URL('../../dist/web/index.html', import.meta.url), 'utf8')
+  await app.register(webFiles, { root: webRoot, index: false })
+  for (const routePath of ['/', ...PUBLIC_SPA_PATHS, '/admin'] as const) {
+    app.get(routePath, async (_request, reply) => {
+      return reply.type('text/html; charset=utf-8').send(renderSeoHtml(templateHtml, routePath, webOrigin, publicPlans()))
+    })
   }
 }
 const stop = startWorker(db)

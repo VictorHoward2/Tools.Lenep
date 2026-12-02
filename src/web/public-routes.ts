@@ -9,6 +9,16 @@ export type PublicPath =
   | '/hoan-tien'
   | '/dang-nhap'
 
+export const INDEXABLE_PUBLIC_PATHS: readonly PublicPath[] = [
+  '/',
+  '/bang-gia',
+  '/huong-dan',
+  '/ho-tro',
+  '/dieu-khoan',
+  '/rieng-tu',
+  '/hoan-tien',
+]
+
 export const PUBLIC_SPA_PATHS: readonly PublicPath[] = [
   '/gioi-thieu',
   '/bang-gia',
@@ -19,6 +29,10 @@ export const PUBLIC_SPA_PATHS: readonly PublicPath[] = [
   '/hoan-tien',
   '/dang-nhap',
 ]
+
+export function canonicalPathFor(path: PublicPath): PublicPath {
+  return path === '/gioi-thieu' ? '/' : path
+}
 
 export type PublicMeta = {
   titleVi: string

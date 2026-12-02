@@ -159,9 +159,18 @@ export async function manualPaymentReview(db: Database, code: number, action: 'a
   }
 }
 
+export function publicPlans(provider = paymentProvider()) {
+  return {
+    premium: price(),
+    pilot: premiumPilotOpen(),
+    checkout: checkoutEnabled(provider),
+    policies: policies(),
+  }
+}
+
 export function billingRoutes(db: Database, app: FastifyInstance, requireUser: ReturnType<typeof auth>['requireUser'],
   provider = paymentProvider()) {
-  app.get('/api/billing/plans', async () => ({ premium: price(), pilot: premiumPilotOpen(), checkout: checkoutEnabled(provider), policies: policies() }))
+  app.get('/api/billing/plans', async () => publicPlans(provider))
   app.get('/api/billing', async request => {
     const user = await requireUser(request)
     const orders = await db.query<Order>(select + ' WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [user.id])

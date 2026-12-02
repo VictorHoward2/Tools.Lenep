@@ -28,7 +28,7 @@ import { pick } from './picker.ts'
 import { AccountPanel, AuthPanel, docsUrl, History, JobPanel, Library } from './portal.tsx'
 import type { Job, LibraryDoc, Session } from './portal.tsx'
 import { PublicPages } from './public-pages.tsx'
-import { matchPublicPath, PUBLIC_META } from './public-routes.ts'
+import { canonicalPathFor, matchPublicPath, PUBLIC_META } from './public-routes.ts'
 import type { PublicPath } from './public-routes.ts'
 import { Brand } from './brand-mark.tsx'
 
@@ -183,6 +183,10 @@ function App() {
       (lang === 'en' ? 'LENEP · Document templates' : 'LENEP · Mẫu tài liệu')
     const desc = document.querySelector('meta[name="description"]')
     if (desc && meta) desc.setAttribute('content', lang === 'en' ? meta.descriptionEn : meta.descriptionVi)
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (canonical && publicPath && showPublic) {
+      canonical.href = new URL(canonicalPathFor(publicPath), location.origin).href
+    }
   }, [lang, publicPath, showPublic])
 
   function navigatePublic(target: PublicPath, mode?: 'login' | 'register') {

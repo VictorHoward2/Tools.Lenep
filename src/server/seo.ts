@@ -1,0 +1,229 @@
+import { canonicalPathFor, INDEXABLE_PUBLIC_PATHS, PUBLIC_META } from '../web/public-routes.ts'
+import type { PublicPath } from '../web/public-routes.ts'
+
+export type PublicPlanSummary = {
+  pilot: boolean
+  checkout: boolean
+  premium: { amount: number; days: number; quota: number; currency: 'VND' } | null
+  policies: { seller: string; support: string }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: string; bodyHtml: string } {
+  const seller = escapeHtml(plan?.policies.seller || 'LENEP')
+  const support = plan?.policies.support
+    ? `<p>Email hỗ trợ: <a href="mailto:${escapeHtml(plan.policies.support)}">${escapeHtml(plan.policies.support)}</a>.</p>`
+    : '<p>Kênh email hỗ trợ chính thức sẽ được hiển thị tại đây khi mở bán thương mại.</p>'
+
+  switch (path) {
+    case '/':
+    case '/gioi-thieu':
+      return {
+        h1: 'Điền mẫu Google Docs nhanh, giữ nguyên định dạng.',
+        bodyHtml: `
+          <p>Chọn vùng cần thay ngay trên Google Docs, tính toán Decimal, đọc tiền thành chữ Việt/Anh, xem trước rõ ràng rồi xuất bản sao hoặc hàng loạt từ Google Sheets và CSV.</p>
+          <p><a href="/dang-nhap?mode=register">Dùng thử miễn phí</a> · <a href="/huong-dan">Xem hướng dẫn &amp; Demo</a> · <a href="/bang-gia">Xem bảng giá</a></p>
+          <h2>3 bước tạo tài liệu đầu tiên</h2>
+          <ol>
+            <li><strong>Chọn &amp; đánh dấu trên Docs:</strong> Bôi đen đoạn chữ cần thay trực tiếp trong tài liệu. LENEP chỉ truy cập tệp bạn chọn.</li>
+            <li><strong>Nhập dữ liệu &amp; xem trước:</strong> Tự tính công thức Decimal, đọc tiền thành chữ và đối chiếu Trước / Sau trước khi ghi.</li>
+            <li><strong>Xuất bản sao hoặc hàng loạt:</strong> Lưu thành bản sao mới giữ nguyên mẫu gốc, hoặc xuất nhiều tệp từ CSV và Google Sheets.</li>
+          </ol>`,
+      }
+    case '/bang-gia': {
+      const priceText = plan?.pilot
+        ? 'Miễn phí trong giai đoạn thử nghiệm.'
+        : plan?.premium
+          ? `${new Intl.NumberFormat('vi-VN').format(plan.premium.amount)} VND / ${plan.premium.days} ngày (${plan.premium.quota} lượt xuất thành công).`
+          : 'Đang cập nhật bảng giá mở bán.'
+      return {
+        h1: 'Bảng giá và gói dịch vụ LENEP',
+        bodyHtml: `
+          <p>So sánh tính năng giữa gói Miễn phí và gói Premium trả trước.</p>
+          <h2>Gói Miễn phí (0 VND)</h2>
+          <ul>
+            <li>Tạo và quản lý mẫu Google Docs.</li>
+            <li>Xem trước Trước / Sau và lưu từng tài liệu.</li>
+          </ul>
+          <h2>Gói LENEP Premium</h2>
+          <p><strong>Trạng thái:</strong> ${escapeHtml(priceText)}</p>
+          <ul>
+            <li>Gợi ý vùng đánh dấu tự động trên tài liệu mới.</li>
+            <li>Xuất hàng loạt từ bảng LENEP, CSV UTF-8 và Google Sheets (tối đa 100 dòng, 80 cột mỗi lô).</li>
+          </ul>
+          <p><a href="/huong-dan">Thử demo Docs / Sheets giả</a> · <a href="/dang-nhap?mode=register">Tạo tài khoản miễn phí</a></p>`,
+      }
+    }
+    case '/huong-dan':
+      return {
+        h1: 'Hướng dẫn sử dụng và Demo LENEP',
+        bodyHtml: `
+          <p>Từ lúc kết nối Google Drive đến khi tạo xong bản sao đầu tiên chỉ mất vài phút.</p>
+          <ol>
+            <li><strong>Đăng nhập và kết nối Drive:</strong> Tạo tài khoản hoặc đăng nhập Google, sau đó kết nối Google Drive theo từng tệp (drive.file).</li>
+            <li><strong>Mở Google Docs qua Picker:</strong> Chọn tài liệu mẫu từ Google Drive của bạn.</li>
+            <li><strong>Đánh dấu vị trí và lưu mẫu:</strong> Chọn văn bản, đặt kiểu dữ liệu (số, công thức Decimal, đọc tiền VI/EN, ngày) và lưu mẫu.</li>
+            <li><strong>Nhập dữ liệu, xem trước và lưu:</strong> Đối chiếu Trước / Sau rồi tạo bản sao mới hoặc ghi trực tiếp.</li>
+          </ol>
+          <p>Trang này cung cấp demo tương tác với hợp đồng Google Docs giả và bảng Google Sheets / CSV giả ngay trên trình duyệt. <a href="/bang-gia">Xem bảng giá</a></p>`,
+      }
+    case '/ho-tro':
+      return {
+        h1: 'Hỗ trợ và Câu hỏi thường gặp',
+        bodyHtml: `
+          <h2>Kênh hỗ trợ kỹ thuật &amp; đơn hàng</h2>
+          ${support}
+          <p>Khi gửi yêu cầu hỗ trợ, vui lòng chỉ cung cấp mã đơn hàng hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.</p>
+          <h2>Câu hỏi thường gặp</h2>
+          <ul>
+            <li><strong>LENEP có đọc toàn bộ Google Drive không?</strong> Không. Ứng dụng chỉ dùng phạm vi drive.file kết hợp Google Picker cho các tệp bạn chọn.</li>
+            <li><strong>Có làm hỏng kiểu chữ, bảng biểu hay Phụ lục không?</strong> Không. LENEP thay đúng tọa độ UTF-16 đã đánh dấu và kiểm tra dấu vân tay toàn tài liệu trước khi ghi.</li>
+            <li><strong>Mất kết nối giữa lúc sao chép thì sao?</strong> Worker đối soát idempotent trên PostgreSQL kiểm tra lại kết quả trên Drive để tránh tạo trùng.</li>
+          </ul>`,
+      }
+    case '/dieu-khoan':
+      return {
+        h1: 'Điều khoản sử dụng LENEP',
+        bodyHtml: `
+          <p>Đơn vị vận hành: ${seller}.</p>
+          <h2>1. Phạm vi dịch vụ</h2>
+          <p>LENEP cung cấp công cụ web hỗ trợ đánh dấu vùng biến trên Google Docs, kiểm tra quy tắc dữ liệu, xem trước thay đổi và tạo bản sao hoặc xuất hàng loạt qua API chính thức của Google.</p>
+          <h2>2. Tài khoản và nội dung người dùng</h2>
+          <p>Người dùng tự bảo mật thông tin đăng nhập và chịu trách nhiệm về tính hợp pháp của tài liệu và dữ liệu nguồn.</p>
+          <h2>3. Gói Miễn phí và Premium</h2>
+          <p>Giá, kỳ hạn và hạn mức tại thời điểm xác nhận đơn hàng được ghi nhận cố định cho đơn hàng đó.</p>`,
+      }
+    case '/rieng-tu':
+      return {
+        h1: 'Chính sách riêng tư và Dữ liệu Google',
+        bodyHtml: `
+          <p>Đơn vị vận hành: ${seller}.</p>
+          <h2>1. Dữ liệu LENEP lưu trữ</h2>
+          <p>LENEP lưu email tài khoản, mật khẩu băm bằng scrypt, định danh Google, token OAuth mã hóa bằng AES-256-GCM trong PostgreSQL, cấu hình vùng đánh dấu, bản nháp, bản xem trước, lô xuất và đơn hàng.</p>
+          <h2>2. Phạm vi truy cập Google API</h2>
+          <p>LENEP chỉ xin quyền Google Drive theo từng tệp (drive.file) thông qua Google Picker, không quét toàn bộ Drive và không dùng dữ liệu tài liệu để huấn luyện AI hay chia sẻ cho bên thứ ba.</p>
+          <h2>3. Ngắt kết nối</h2>
+          <p>Người dùng có thể ngắt kết nối Google Drive trong mục Tài khoản hoặc thu hồi quyền trong phần Bảo mật tài khoản Google.</p>`,
+      }
+    case '/hoan-tien':
+      return {
+        h1: 'Chính sách hoàn tiền và gia hạn',
+        bodyHtml: `
+          <p>Đơn vị vận hành: ${seller}.</p>
+          <h2>1. Cơ chế trả trước</h2>
+          <p>Gói Premium sử dụng theo kỳ trả trước, không tự động trừ tiền định kỳ. Gia hạn trước hạn sẽ cộng nối tiếp vào cuối kỳ hiện tại.</p>
+          <h2>2. Đối soát và hoàn tiền</h2>
+          <p>Giao dịch bất thường được đưa vào trạng thái Cần đối soát. Yêu cầu hoàn tiền hợp lệ được xử lý qua kênh thanh toán của đơn vị bán và thu hồi kỳ Premium tương ứng.</p>`,
+      }
+    case '/dang-nhap':
+      return {
+        h1: 'Đăng nhập hoặc tạo tài khoản LENEP',
+        bodyHtml: `<p>Đăng nhập bằng email/mật khẩu hoặc tài khoản Google để bắt đầu đánh dấu và xuất mẫu Google Docs. <a href="/">Quay về trang giới thiệu</a></p>`,
+      }
+  }
+}
+
+export function buildRobotsTxt(origin: string): string {
+  const sitemapUrl = new URL('/sitemap.xml', origin).href
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /auth/',
+    'Disallow: /admin',
+    'Disallow: /dang-nhap',
+    '',
+    `Sitemap: ${sitemapUrl}`,
+    '',
+  ].join('\n')
+}
+
+export function buildSitemapXml(origin: string): string {
+  const urls = INDEXABLE_PUBLIC_PATHS.map(route => {
+    const loc = new URL(route, origin).href
+    const priority = route === '/' ? '1.0' : ['/bang-gia', '/huong-dan'].includes(route) ? '0.9' : '0.7'
+    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`
+  })
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls,
+    '</urlset>',
+    '',
+  ].join('\n')
+}
+
+export function renderSeoHtml(
+  templateHtml: string,
+  route: PublicPath | '/admin',
+  origin: string,
+  plan?: PublicPlanSummary,
+): string {
+  const isAdmin = route === '/admin'
+  const noindex = isAdmin || route === '/dang-nhap'
+  const title = isAdmin ? 'Quản trị · LENEP' : PUBLIC_META[route].titleVi
+  const description = isAdmin ? 'Trang quản trị vận hành LENEP.' : PUBLIC_META[route].descriptionVi
+  const canonicalUrl = isAdmin ? '' : new URL(canonicalPathFor(route), origin).href
+  const ogImage = new URL('/logo-512.png', origin).href
+
+  const headTags = [
+    noindex
+      ? '<meta name="robots" content="noindex, nofollow" />'
+      : `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+    ...(!noindex
+      ? [
+          '<meta property="og:type" content="website" />',
+          '<meta property="og:site_name" content="LENEP" />',
+          '<meta property="og:locale" content="vi_VN" />',
+          `<meta property="og:title" content="${escapeHtml(title)}" />`,
+          `<meta property="og:description" content="${escapeHtml(description)}" />`,
+          `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
+          `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
+        ]
+      : []),
+  ].join('\n    ')
+
+  let html = templateHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${escapeHtml(description)}" />`,
+    )
+    .replace('</head>', `    ${headTags}\n  </head>`)
+
+  if (!isAdmin) {
+    const { h1, bodyHtml } = pageHeadingAndBody(route, plan)
+    const fallback = [
+      '<div id="root">',
+      '  <header>',
+      '    <nav aria-label="Điều hướng chính">',
+      '      <a href="/">LENEP</a> · ',
+      '      <a href="/bang-gia">Bảng giá</a> · ',
+      '      <a href="/huong-dan">Hướng dẫn &amp; Demo</a> · ',
+      '      <a href="/ho-tro">Hỗ trợ</a> · ',
+      '      <a href="/dang-nhap">Đăng nhập</a>',
+      '    </nav>',
+      '  </header>',
+      '  <main>',
+      `    <h1>${escapeHtml(h1)}</h1>`,
+      bodyHtml,
+      '  </main>',
+      '  <footer>',
+      '    <a href="/dieu-khoan">Điều khoản</a> · ',
+      '    <a href="/rieng-tu">Riêng tư</a> · ',
+      '    <a href="/hoan-tien">Hoàn tiền</a>',
+      '  </footer>',
+      '</div>',
+    ].join('\n')
+    html = html.replace('<div id="root"></div>', fallback)
+  }
+
+  return html
+}
