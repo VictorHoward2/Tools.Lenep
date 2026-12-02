@@ -180,7 +180,7 @@ function App() {
   useEffect(() => {
     const meta = publicPath && (showPublic || publicPath === '/dang-nhap') ? PUBLIC_META[publicPath] : null
     document.title = meta ? (lang === 'en' ? meta.titleEn : meta.titleVi) :
-      (lang === 'en' ? 'LENEP · Document templates' : 'LENEP · Mẫu tài liệu')
+      (lang === 'en' ? 'LENEP · Open Google Docs' : 'LENEP · Mở Google Docs')
     const desc = document.querySelector('meta[name="description"]')
     if (desc && meta) desc.setAttribute('content', lang === 'en' ? meta.descriptionEn : meta.descriptionVi)
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
@@ -684,7 +684,7 @@ function App() {
   }
 
   const pageTitles: Record<View, string> = {
-    workspace: tr('Mẫu tài liệu', 'Document templates'), library: tr('Tài liệu của tôi', 'My documents'),
+    workspace: tr('Mở Google Docs', 'Open Google Docs'), library: tr('Thư viện mẫu', 'Template library'),
     history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), admin: tr('Quản trị LENEP', 'LENEP admin'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
   const brand = <div className="brand"><Brand size={38}/></div>
@@ -738,7 +738,7 @@ function App() {
       </header>
       {session?.user && !resetRequested && <nav className="mobile-nav" aria-label={tr('Điều hướng chính', 'Main navigation')}>
         {([
-          ['workspace', Grid2X2, tr('Mẫu', 'Templates')], ['library', FolderOpen, tr('Tài liệu', 'Files')],
+          ['workspace', Grid2X2, tr('Mở Docs', 'Open Docs')], ['library', FolderOpen, tr('Thư viện', 'Templates')],
           ['history', Clock3, tr('Lịch sử', 'History')], ['account', Settings2, tr('Tài khoản', 'Account')],
         ] as const).map(([target, Icon, label]) => <button key={target} type="button"
           aria-label={pageTitles[target]} aria-current={view === target ? 'page' : undefined} onClick={() => go(target)}>
@@ -747,7 +747,7 @@ function App() {
       </nav>}
       <section className="content">
         <div className="masthead">
-          <h1>{view === 'billing' ? pageTitles.billing : session?.user ? view === 'workspace' && !doc ? tr('Mở tài liệu', 'Open a document') : pageTitles[view] : 'LENEP'}</h1>
+          <h1>{view === 'billing' ? pageTitles.billing : session?.user ? view === 'workspace' && doc ? tr('Đánh dấu & điền mẫu', 'Mark & fill template') : pageTitles[view] : 'LENEP'}</h1>
           {session?.user && view === 'workspace' && doc && <button className="button subtle"
             aria-expanded={showDocChooser} onClick={() => setShowDocChooser(value => !value)}>
             <FolderOpen size={16}/>{showDocChooser ? tr('Đóng bộ chọn', 'Close chooser') : tr('Đổi tài liệu', 'Switch document')}
@@ -803,7 +803,8 @@ function App() {
           <History jobs={history} tr={tr} lang={lang} show={item => setHistoryJobId(item.id)} reuse={reuse}/>
         </>}
         {session?.user && !resetRequested && view === 'batches' &&
-          <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}/>}
+          <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}
+            openLibrary={() => { void openLibrary() }} openWorkspace={() => go('workspace')}/>}
         {session?.user && !resetRequested && view === 'workspace' && workspace()}
       </section>
     </main>
@@ -1253,7 +1254,7 @@ function App() {
           {mode === 'copy' ? <Copy size={16}/> : <Save size={16}/>}
           {mode === 'copy' ? tr('Tạo bản sao','Create copy') : tr('Ghi vào tài liệu này','Write to this document')}</button>}
         {previewJob?.state === 'done' && <button className="button primary" onClick={() => void showLibraryResult(previewJob).catch(problem)}>
-          {tr('Về Tài liệu của tôi', 'Back to My documents')}</button>}
+          {tr('Về Thư viện mẫu', 'Back to Template library')}</button>}
       </div>
     </section>
   }

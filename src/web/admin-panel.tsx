@@ -171,13 +171,23 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
       {(list.items as Batch[]).map(item => <tr key={item.id}><td><button className="link-button" onClick={() => show('batches', item.id)}>{item.id}</button></td>
         <td>{badge(item.paused ? 'paused' : item.started ? 'started' : 'draft')}</td><td>{item.done}/{item.total}</td>
         <td>{item.attention}</td><td>{date(item.updated_at)}</td></tr>)}</Table>
-    return <div className="stack">{(list.items as Audit[]).map(item => <div className="admin-event-row" key={item.id}>
-      {journal([item])}
-      <button className="link-button" onClick={() => {
-        const kind = item.entity_kind === 'order' ? 'orders' : item.entity_kind === 'batch' ? 'batches' : 'accounts'
-        show(kind, kind === 'accounts' ? item.user_id : item.entity_key)
-      }}>{tr('Mở đối tượng', 'Open record')} · {item.entity_key}</button>
-    </div>)}</div>
+    return <div className="stack">{(list.items as Audit[]).map(item => {
+      const kind = item.entity_kind === 'order' ? 'orders' : item.entity_kind === 'batch' ? 'batches' : 'accounts'
+      const recordLabel = kind === 'orders'
+        ? tr(`Xem đơn hàng #${item.entity_key}`, `View order #${item.entity_key}`)
+        : kind === 'batches'
+          ? tr('Xem lô tài liệu', 'View batch')
+          : tr('Xem tài khoản', 'View account')
+      return <div className="admin-event-row" key={item.id}>
+        {journal([item])}
+        {item.entity_key && <small className="muted admin-id">{tr('Mã đối tượng:', 'Record ID:')} {item.entity_key}</small>}
+        <div>
+          <button className="link-button" onClick={() => show(kind, kind === 'accounts' ? item.user_id : item.entity_key)}>
+            {recordLabel}
+          </button>
+        </div>
+      </div>
+    })}</div>
   }
   function details() {
     if (!detail) return null
@@ -264,7 +274,8 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
         </li>)}</ul>
         <div className="auth-actions">{orders.map(item => <button key={item.order_code} className="link-button" onClick={() => show('orders', String(item.order_code))}>
           #{item.order_code} · {status[item.state]}</button>)}</div>
-        <div className="auth-actions">{batches.map(item => <button key={item.id} className="link-button admin-id" onClick={() => show('batches', item.id)}>{item.id}</button>)}</div>
+        <div className="auth-actions">{batches.map(item => <button key={item.id} className="link-button" onClick={() => show('batches', item.id)}>
+          {tr('Xem lô', 'View batch')} · {item.id.slice(0, 8)}</button>)}</div>
       </>
     }
     const { batch, operations, notes } = detail.data
@@ -298,19 +309,31 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
   const overview = data && 'counts' in data ? data : undefined
   return <div className="admin-shell">
     <aside className="admin-nav" aria-label={tr('Điều hướng quản trị', 'Admin navigation')}>
-      <a href="/" className="admin-brand"><Brand size={32}/></a>
-      <div>{tr('Quản trị', 'Administration')} · {roleLabel[role]}</div>
-      {([['overview', LayoutGrid], ['orders', CreditCard], ['accounts', Users], ['batches', ClipboardList], ['audit', ClipboardList]] as const)
-        .map(([value, Icon]) => <button className="admin-nav-item" key={value} aria-current={tab === value ? 'page' : undefined}
-          onClick={() => navigate(value)}><Icon size={17}/>{name[value]}</button>)}
+      <div className="admin-nav-head">
+        <div className="admin-nav-title">
+          <a href="/" className="admin-brand"><Brand size={32}/></a>
+          <div className="admin-role-label">{tr('Quản trị', 'Administration')} · {roleLabel[role]}</div>
+        </div>
+        <div className="admin-mobile-actions">
+          <a href="/" className="button subtle">{tr('Về LENEP', 'Back')}</a>
+          <button className="button subtle" aria-label={tr('Đăng xuất', 'Sign out')} onClick={() => void run(logout)}><LogOut size={16}/></button>
+        </div>
+      </div>
+      <div className="admin-nav-tabs">
+        {([['overview', LayoutGrid], ['orders', CreditCard], ['accounts', Users], ['batches', ClipboardList], ['audit', ClipboardList]] as const)
+          .map(([value, Icon]) => <button className="admin-nav-item" key={value} aria-current={tab === value ? 'page' : undefined}
+            onClick={() => navigate(value)}><Icon size={17}/>{name[value]}</button>)}
+      </div>
     </aside>
     <main className="admin-main">
       <header className="admin-top">
         <form className="admin-search" onSubmit={searchEverywhere}><label className="sr-only" htmlFor="admin-global">{tr('Tìm nhanh', 'Quick search')}</label>
           <input id="admin-global" value={global} onChange={event => setGlobal(event.target.value)} placeholder={tr('Mã đơn, email, mã lô', 'Order code, email, batch ID')}/>
           <button className="button subtle" aria-label={tr('Tìm nhanh', 'Quick search')}><Search size={17}/></button></form>
-        <a href="/" className="button subtle">{tr('Về LENEP', 'Back to LENEP')}</a>
-        <button className="button subtle" onClick={() => void run(logout)}><LogOut size={16}/>{tr('Đăng xuất', 'Sign out')}</button>
+        <div className="admin-top-actions">
+          <a href="/" className="button subtle">{tr('Về LENEP', 'Back to LENEP')}</a>
+          <button className="button subtle" onClick={() => void run(logout)}><LogOut size={16}/>{tr('Đăng xuất', 'Sign out')}</button>
+        </div>
       </header>
       {error && <div className="notice error" role="alert">{error}</div>}
       {notice && <div className="notice success" role="status">{notice}</div>}
@@ -332,7 +355,7 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
               {!!(overview.orders.length || overview.batches.length) && <Table headers={[tr('Mã', 'Reference'), tr('Vấn đề', 'Issue'), tr('Từ lúc', 'Since')]}>
                 {overview.orders.map(item => <tr key={item.code}><td><button className="link-button" onClick={() => show('orders', String(item.code))}>#{item.code}</button></td>
                   <td>{badge(item.state)}</td><td>{date(item.since)}</td></tr>)}
-                {overview.batches.map(item => <tr key={item.id}><td><button className="link-button" onClick={() => show('batches', item.id)}>{item.id}</button></td>
+                {overview.batches.map(item => <tr key={item.id}><td><button className="link-button" onClick={() => show('batches', item.id)}>{tr('Xem lô', 'Batch')} · {item.id.slice(0, 8)}</button></td>
                   <td>{badge('paused')}</td><td>{date(item.since)}</td></tr>)}</Table>}
             </div>
           </>}

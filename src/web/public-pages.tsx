@@ -139,11 +139,20 @@ function PublicHeader({
                 </Link>
               </li>
             ))}
+            <li className="public-nav-lang">
+              <label className="language public-menu-lang">
+                <span>{tr('Ngôn ngữ', 'Language')}</span>
+                <select value={lang} onChange={event => { setLang(event.target.value as Language); closeMenu() }}>
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+            </li>
           </ul>
         </nav>
 
         <div className="public-header-actions">
-          <label className="language">
+          <label className="language public-header-lang">
             <span className="sr-only">{tr('Ngôn ngữ giao diện', 'Interface language')}</span>
             <select value={lang} onChange={event => setLang(event.target.value as Language)}>
               <option value="vi">Tiếng Việt</option>
