@@ -2,15 +2,12 @@
   <defs>
     <linearGradient id="lenep-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#6e5ce6"/>
-      <stop offset="100%" stop-color="#4c3ec0"/>
+      <stop offset="100%" stop-color="#4536b8"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#lenep-bg)"/>
-  <path d="M19 11H38.5L48 20.5V50A3 3 0 0 1 45 53H19A3 3 0 0 1 16 50V14A3 3 0 0 1 19 11Z" fill="#FFFFFF"/>
-  <path d="M38.5 11V18.5A2 2 0 0 0 40.5 20.5H48L38.5 11Z" fill="#D5CCFA"/>
-  <rect x="21" y="21" width="13" height="3.2" rx="1.6" fill="#C9C1EB"/>
-  <rect x="20" y="29" width="24" height="9" rx="2.5" fill="#EBE5FF"/>
-  <rect x="20" y="29" width="3.6" height="9" rx="1.6" fill="#5447C6"/>
-  <rect x="26" y="32" width="14" height="3" rx="1.5" fill="#5447C6"/>
-  <rect x="21" y="43" width="18" height="3.2" rx="1.6" fill="#C9C1EB"/>
+  <path d="M16 9H39L50 20V51A4 4 0 0 1 46 55H16A4 4 0 0 1 12 51V13A4 4 0 0 1 16 9Z" fill="#FFFFFF" fill-opacity="0.16"/>
+  <path d="M39 9V17.5A2.5 2.5 0 0 0 41.5 20H50L39 9Z" fill="#FFFFFF" fill-opacity="0.32"/>
+  <path d="M17 19C17 17.3431 18.3431 16 20 16H23.5C25.1569 16 26.5 17.3431 26.5 19V37.5H32.5C34.1569 37.5 35.5 38.8431 35.5 40.5V44C35.5 45.6569 34.1569 47 32.5 47H20C18.3431 47 17 45.6569 17 44V19Z" fill="#FFFFFF"/>
+  <circle cx="41.8" cy="43" r="3.9" fill="#4ADE80"/>
 </svg>
