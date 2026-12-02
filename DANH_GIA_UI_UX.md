@@ -42,3 +42,25 @@ Website sản xuất được duyệt bằng trình duyệt ở 1440 × 900 và 
 5. Trên quản trị, tìm một đơn đã hủy, mở chủ tài khoản và quay lại danh sách. Bộ lọc, vị trí cuộn và nhãn trạng thái phải còn rõ.
 
 Các trạng thái cần nghiệm thu riêng gồm nhập giá trị sau khi lưu cấu hình mẫu, xem trước, xác nhận ghi, nhập CSV/Sheets, ghép cột và tiến độ lô, chi tiết lô có dữ liệu, khôi phục bằng liên kết email và checkout payOS. Phiên xem trực tiếp dừng trước các bước cần ghi cấu hình lên tài liệu, gửi thư hoặc phát sinh giao dịch. Không có dữ liệu tài liệu hay thông tin xác thực trong báo cáo.
+
+## Kiểm tra lại tại CSS viewport 423 × 919 px
+
+Đã đo trực tiếp trên website trong 31 màn hình hoặc trạng thái. Mỗi lần đo, trình duyệt báo innerWidth 423 và innerHeight 919. Chênh lệch scrollWidth − clientWidth bằng 0 trên cả 31 trạng thái. Trang có thanh cuộn dọc còn 408 px cho nội dung. Bảng dưới ghi chiều cao trang bằng CSS pixel.
+
+| Nhóm | Màn hình và chiều cao đo được |
+|---|---|
+| Công khai | Trang chủ 1645, Giới thiệu 1645, Bảng giá 2310, Hướng dẫn & Demo 2347, Hỗ trợ 934, Menu mở tại Hỗ trợ 934, Điều khoản 1390, Riêng tư 1541, Hoàn tiền 1088 |
+| Xác thực | Đăng nhập, tạo tài khoản, quên mật khẩu đều 919 |
+| Ứng dụng | Mở Google Docs 919, bảng giá thành viên 2198, tài khoản và kết nối 919, mở phần đổi mật khẩu 933, mở thêm phần múi giờ 1065, lịch sử 919, thư viện 919, xuất lô chưa có mẫu cấu hình 919 |
+| Biên tập | Đánh dấu 3066, tìm chữ 3120, gợi ý 2178, mở chỉnh một gợi ý 2447. Chiều cao phụ thuộc tài liệu |
+| Quản trị | Tổng quan, đơn hàng, tài khoản, lô, chi tiết đơn và chi tiết tài khoản đều 919. Nhật ký 2457 |
+
+### Nghiệm thu lại
+
+1. Đặt viewport 423 × 919 và mở Hỗ trợ khi đăng xuất. Logo, Menu, Đăng nhập, tiêu đề và các câu hỏi hiện trọn trong ảnh kiểm tra. Mở Menu vẫn vừa chiều ngang.
+2. Tại Bảng giá chọn gói Năm. Dấu chọn và phần tóm tắt cùng hiện 229.000 ₫, 365 ngày và 1.500 lượt. Trên trang demo, thay tên khách hàng và quan sát giá trị mới trong bản xem trước.
+3. Mở Lịch sử cập nhật rồi Lô tài liệu khi chưa có mẫu đã cấu hình. Giao diện nêu điều kiện cần và hiện nút Chọn tài liệu để đánh dấu.
+4. Mở tài liệu dài rồi Tìm chữ, Gợi ý và Chỉnh một gợi ý. Kiểm tra vị trí cuộn bằng ngón tay trên điện thoại thật trước khi kết luận về thao tác cảm ứng. Ưu tiên giảm quãng cuộn giữa tài liệu, vùng nhập và kết quả.
+5. Mở Nhật ký quản trị, kiểm tra tìm và đọc các sự kiện ở cuối danh sách. Trang đo được gần 2,7 lần chiều cao viewport.
+
+Chưa đo trực tiếp ở kích thước này các trạng thái cần liên kết khôi phục hợp lệ, mẫu đã lưu cấu hình, lô có dữ liệu hoặc giao dịch payOS. Kết quả về chiều ngang áp dụng cho toàn trang và dữ liệu hiển thị trong lần thử.
