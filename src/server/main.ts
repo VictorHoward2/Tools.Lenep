@@ -11,6 +11,7 @@ import { billingRoutes, startBillingWorker } from './billing.ts'
 import { database } from './db.ts'
 import { documentRoutes } from './documents.ts'
 import { GoogleError } from './google.ts'
+import { logServerError, startOpsMonitor } from './ops.ts'
 import { startWorker } from './save-queue.ts'
 import { databaseUrl, webOrigin } from './settings.ts'
 
@@ -36,7 +37,7 @@ app.addHook('onRequest', async (request, reply) => {
   }
 })
 
-app.setErrorHandler((error, _request, reply) => {
+app.setErrorHandler((error, request, reply) => {
   if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message, errorEn: error.messageEn })
   if (error instanceof AuthError) return reply.code(401).send({
     error: error.message, errorEn: error.messageEn ?? 'Sign in again or reconnect the correct Google Drive account.',
@@ -55,7 +56,7 @@ app.setErrorHandler((error, _request, reply) => {
       'Google could not complete the request. Check the connection and permissions.']
     return reply.code(error.status).send({ error: vi, errorEn: en, reason: error.reason })
   }
-  console.error('LENEP request failed')
+  logServerError('http_error', error, { method: request.method, path: request.url.split('?')[0], status: 500 })
   return reply.code(500).send({ error: 'Có lỗi khi xử lý yêu cầu.', errorEn: 'The request could not be completed.' })
 })
 
@@ -80,7 +81,8 @@ if (process.argv.includes('--serve-web')) {
 }
 const stop = startWorker(db)
 const stopBilling = startBillingWorker(db)
-app.addHook('onClose', async () => { await Promise.all([stop(), stopBilling()]); await db.end() })
+const stopOps = startOpsMonitor(db)
+app.addHook('onClose', async () => { await Promise.all([stop(), stopBilling(), stopOps()]); await db.end() })
 const port = Number(process.env.LENEP_PORT || process.env.PORT || 8000)
 const host = process.env.LENEP_HOST || '127.0.0.1'
 await app.listen({ port, host })

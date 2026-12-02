@@ -79,6 +79,15 @@ function unseal(userId: string, value: string): Secret {
   return JSON.parse(Buffer.concat([decipher.update(stored.subarray(28)), decipher.final()]).toString('utf8'))
 }
 
+export function canUnsealDriveSecret(userId: string, value: string): boolean {
+  try {
+    const parsed = unseal(userId, value)
+    return typeof parsed?.access === 'string' && parsed.access.length > 0
+  } catch {
+    return false
+  }
+}
+
 export async function connection(db: Query, userId: string) {
   return row<Connection>(db, 'SELECT subject,email,secret,expires_at,revoked FROM drive_connections WHERE user_id=$1', [userId])
 }
