@@ -14,11 +14,13 @@ import type { Database, Query } from './db.ts'
 import { fileId, newDraft, ownedDocument, uuid, versionOf } from './documents.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
+import { pdfForFile, sendDownload } from './pdf.ts'
 import { enqueueInTransaction, getJob, publicStatus } from './save-queue.ts'
 import type { Pin } from './save-queue.ts'
 import { quotaForBatch, requirePremium } from './entitlements.ts'
 import { assertSource, buildPreview } from './workflow.ts'
 import { fingerprint } from './integrity.ts'
+import { buildZip, uniqueEntryName } from './zip.ts'
 
 type Review = BatchReview & { pins: { id: string; title: string; pin: Pin }[] }
 type Batch = {
@@ -422,6 +424,56 @@ export function batchRoutes(db: Database, app: FastifyInstance, requireUser: Ret
       return newId
     })
     return details(user, await batch(db, user, id))
+  })
+
+  app.get<{ Params: { id: string } }>('/api/premium/batches/:id/pdf-zip', async (request, reply) => {
+    const user = (await requireUser(request)).id
+    const record = await batch(db, user, request.params.id)
+    if (!record.jobs?.length) {
+      throw new InputError('Lô chưa có tệp hoàn tất để xuất PDF.', 'This batch has no completed files to export as PDF.')
+    }
+    const done = await db.query<{ id: string; target_id: string; title: string; google_sub: string }>(
+      `SELECT s.id, s.target_id, coalesce(o.title, s.intent->>'title') AS title, r.google_sub
+       FROM save_operations s
+       JOIN update_runs r ON r.id = s.run_id
+       LEFT JOIN output_documents o ON o.operation_id = s.id
+       WHERE s.user_id=$1 AND s.batch_id=$2 AND s.phase='done' AND s.target_id IS NOT NULL`,
+      [user, record.id],
+    )
+    const byId = new Map(done.rows.map(item => [item.id, item]))
+    const ordered = record.jobs.flatMap(item => {
+      const found = byId.get(item.job)
+      return found ? [found] : []
+    })
+    if (!ordered.length) {
+      throw new InputError('Lô chưa có tệp hoàn tất để xuất PDF.', 'This batch has no completed files to export as PDF.')
+    }
+
+    const gateways = new Map<string, Google>()
+    for (const subject of new Set(ordered.map(item => item.google_sub))) {
+      gateways.set(subject, (await access(db, user, subject)).gateway)
+    }
+
+    const usedNames = new Set<string>()
+    const targets = ordered.map(item => ({
+      name: uniqueEntryName(item.title, usedNames),
+      targetId: item.target_id,
+      gateway: gateways.get(item.google_sub)!,
+    }))
+
+    const results = new Array<{ name: string; data: Buffer }>(targets.length)
+    let cursor = 0
+    const workers = Array.from({ length: Math.min(4, targets.length) }, async () => {
+      while (cursor < targets.length) {
+        const index = cursor++
+        const target = targets[index]
+        results[index] = { name: target.name, data: await pdfForFile(target.gateway, target.targetId) }
+      }
+    })
+    await Promise.all(workers)
+
+    const archiveName = uniqueEntryName(record.title || 'lenep-batch', new Set(), '.zip')
+    return sendDownload(reply, buildZip(results), 'application/zip', archiveName)
   })
 
 }

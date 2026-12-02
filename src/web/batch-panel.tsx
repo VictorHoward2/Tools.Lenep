@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { cellText, columnLabel, matchingColumn, maxBatchColumns, maxBatchRows, parseCsv } from '../core/batch.ts'
 import type { BatchDraft, BatchReview, BatchRow, Binding, Cell, Column } from '../core/batch.ts'
 import type { Language } from '../core/words.ts'
-import { api, ApiError } from './api.ts'
+import { api, ApiError, download } from './api.ts'
 import { sourceLabel } from './field-editor.tsx'
 import type { Translate } from './field-editor.tsx'
 import { pick } from './picker.ts'
@@ -284,6 +284,7 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary
   const manual = draft.fields.filter(field => field.source.kind === 'manual')
   const automatic = draft.fields.filter(field => field.source.kind !== 'manual')
   const currentJob = activeJob ? statuses.get(activeJob) : undefined
+  const doneJobs = batch.jobs?.filter(item => item.status.state === 'done' && item.status.target) ?? []
   const retried = new Set(batch.retried)
   const canRetry = batch.jobs && draft.rows.some(row => {
     if (retried.has(row.id)) return false
@@ -544,7 +545,10 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary
             <td>{job ? <>{batch.paused && job.state === 'queued' ? tr('Tạm dừng', 'Paused') : statusText(job, tr)}
               {outcome && <> · {outcome}</>}
               {!job.active && job.target && <> · <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">
-                {job.state === 'done' ? tr('Mở kết quả', 'Open result') : tr('Mở tệp để kiểm tra', 'Open file for review')}</a></>}</> : result?.error ?
+                {job.state === 'done' ? tr('Mở kết quả', 'Open result') : tr('Mở tệp để kiểm tra', 'Open file for review')}</a>
+                {job.state === 'done' && <> · <button type="button" className="link-button" onClick={() =>
+                  void run(() => download('save/' + job.id + '/pdf', lang, (result?.title || job.title || 'document') + '.pdf'))}>
+                  {tr('Tải PDF', 'Download PDF')}</button></>}</>}</> : result?.error ?
               <span role="status">{field ? field.name + ' · ' : ''}{lang === 'en' ? result.errorEn || result.error : result.error}</span> :
               row.skip ? tr('Không xuất', 'Excluded') : tr('Hợp lệ', 'Valid')}
               {retried.has(row.id) && <small className="muted"> · {tr('Đã chuyển sang nháp mới', 'Moved to a new draft')}</small>}
@@ -563,11 +567,25 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary
         </tr>)}</tbody>
       </table></div> : null}
       {currentJob && <JobPanel job={currentJob} tr={tr} showTarget={!currentJob.active} close={() => setActiveJob('')}
+        pdf={currentJob.state === 'done' && currentJob.target ? () => void run(() =>
+          download('save/' + currentJob.id + '/pdf', lang, (currentJob.title || 'document') + '.pdf')) : undefined}
         closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')} resolve={(action, target) => void run(async () => {
         await api('save/' + currentJob.id + '/resolve', lang, { action, target })
         setBatch(await api(path + '/' + batch.id, lang))
       })}/>}
       {batch.jobs && <div className="auth-actions">
+        {doneJobs.length === 1 && (
+          <button type="button" className="button subtle" onClick={() => void run(() =>
+            download('save/' + doneJobs[0].status.id + '/pdf', lang, (doneJobs[0].status.title || batch.title || 'document') + '.pdf'))}>
+            {tr('Tải PDF', 'Download PDF')}
+          </button>
+        )}
+        {doneJobs.length >= 2 && (
+          <button type="button" className="button primary" onClick={() => void run(() =>
+            download('premium/batches/' + batch.id + '/pdf-zip', lang, (batch.title || 'lenep-batch') + '.zip'))}>
+            {tr(`Tải ${doneJobs.length} PDF (.zip)`, `Download ${doneJobs.length} PDFs (.zip)`)}
+          </button>
+        )}
         {batch.paused && <>
           <p role="status">{tr('Lô tạm dừng các dòng chưa xử lý. Kiểm tra quyền và nguồn trước khi tiếp tục.',
             'The batch paused pending rows. Check permissions and the source before resuming.')}</p>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowUpRight, Clock3, Ellipsis, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Clock3, Ellipsis, FileDown, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
 import type { Role } from './admin-panel.tsx'
 import type { Translate } from './field-editor.tsx'
 
@@ -200,9 +200,10 @@ function access(doc: LibraryDoc, tr: Translate) {
   }
 }
 
-export function Library({ docs, tr, lang, open, rename, remove, add, batch }: {
+export function Library({ docs, tr, lang, open, rename, remove, add, batch, pdf }: {
   docs: LibraryDoc[]; tr: Translate; lang: string; open: (id: string) => void
   rename: (id: string, name: string) => void; remove: (id: string) => void; add: () => void; batch?: (id: string) => void
+  pdf?: (doc: LibraryDoc) => void
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('recent')
@@ -249,6 +250,8 @@ export function Library({ docs, tr, lang, open, rename, remove, add, batch }: {
             </button>
           </div>
           {actions === item.file_id && <div className="auth-actions portal-row-actions">
+            {pdf && <button type="button" className="button subtle" onClick={() => { pdf(item); setActions('') }}>
+              <FileDown size={16}/>{tr('Tải PDF', 'Download PDF')}</button>}
             {batch && item.configured && <button className="button subtle" onClick={() => batch(item.file_id)}>
               {tr('Xuất hàng loạt', 'Batch export')}</button>}
 
@@ -290,8 +293,8 @@ export function outcomeText(job: Job, tr: Translate) {
   }
 }
 
-export function History({ jobs, tr, lang, show, reuse }: {
-  jobs: Job[]; tr: Translate; lang: string; show: (job: Job) => void; reuse: (job: Job) => void
+export function History({ jobs, tr, lang, show, reuse, pdf }: {
+  jobs: Job[]; tr: Translate; lang: string; show: (job: Job) => void; reuse: (job: Job) => void; pdf?: (job: Job) => void
 }) {
   return <section className="card">
     {!jobs.length ? <div className="portal-empty"><Clock3 size={19}/>{tr('Chưa có lần cập nhật.', 'No updates yet.')}</div> :
@@ -301,8 +304,12 @@ export function History({ jobs, tr, lang, show, reuse }: {
           <small>{statusText(job, tr)} · {new Date(job.updatedAt).toLocaleString(lang)}</small>
           {!!job.numbers.length && <small>{tr('Số đã giữ', 'Reserved numbers')} {job.numbers.map(item =>
             item.number + (item.state === 'void' ? tr(' (đã bỏ)', ' (void)') : '')).join(', ')}</small>}
-          {job.target && <a className="result-link" href={docsUrl(job.target)} target="_blank" rel="noreferrer">
-            {tr('Mở kết quả', 'Open result')}<ArrowUpRight size={14}/></a>}
+          {job.target && <div className="auth-actions">
+            <a className="result-link" href={docsUrl(job.target)} target="_blank" rel="noreferrer">
+              {tr('Mở kết quả', 'Open result')}<ArrowUpRight size={14}/></a>
+            {job.state === 'done' && pdf && <button type="button" className="link-button" onClick={() => pdf(job)}>
+              <FileDown size={14}/>{tr('Tải PDF', 'Download PDF')}</button>}
+          </div>}
           </div>
           {job.state === 'done' && <button className="button subtle" onClick={() => reuse(job)}>
             {tr('Dùng lại dữ liệu', 'Reuse inputs')}</button>}
@@ -311,9 +318,9 @@ export function History({ jobs, tr, lang, show, reuse }: {
   </section>
 }
 
-export function JobPanel({ job, tr, resolve, adopt, close, closeLabel, showTarget = true }: {
+export function JobPanel({ job, tr, resolve, adopt, pdf, close, closeLabel, showTarget = true }: {
   job: Job; tr: Translate; resolve: (action: 'resume' | 'void', target?: string) => void; adopt?: () => void
-  close?: () => void; closeLabel?: string; showTarget?: boolean
+  pdf?: () => void; close?: () => void; closeLabel?: string; showTarget?: boolean
 }) {
   const [chosen, setChosen] = useState('')
   useEffect(() => setChosen(job.target ?? (job.alternatives.length === 1 ? job.alternatives[0] : '')), [job.id, job.target, job.alternatives.join(',')])
@@ -324,7 +331,11 @@ export function JobPanel({ job, tr, resolve, adopt, close, closeLabel, showTarge
         {job.numbers.length ? ' · ' + tr('Số', 'Number') + ' ' + job.numbers.map(item => item.number).join(', ') : ''}</small>
     </div>
     {close && <button className="button subtle job-close" aria-label={closeLabel} onClick={close}>{tr('Đóng', 'Close')}</button>}
-    {showTarget && job.target && <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>}
+    {showTarget && job.target && <div className="auth-actions">
+      <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>
+      {job.state === 'done' && pdf && <button type="button" className="button subtle" onClick={pdf}>
+        <FileDown size={16}/>{tr('Tải PDF', 'Download PDF')}</button>}
+    </div>}
     {job.state === 'done' && adopt && <button className="button subtle" onClick={adopt}>{tr('Dùng kết quả cho lần tiếp theo', 'Use result for the next update')}</button>}
     {job.state === 'verify_manual' && <div className="auth-actions">
       {job.alternatives.length > 1 && job.alternatives.map((file, index) =>

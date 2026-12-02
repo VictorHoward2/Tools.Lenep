@@ -18,7 +18,7 @@ import type { MarkChoice } from './auto-mark-panel.tsx'
 import { BatchPanel } from './batch-panel.tsx'
 import { AdminPanel } from './admin-panel.tsx'
 import { BillingPanel } from './billing-panel.tsx'
-import { api, ApiError } from './api.ts'
+import { api, ApiError, download } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
 import { FieldHelp } from './field-help.tsx'
 import { inspectMark, matchingMarks, overlaps } from './mark-selection.ts'
@@ -602,6 +602,10 @@ function App() {
     })
   }
 
+  function downloadPdf(path: string, fallback: string) {
+    task(tr('Đang xuất PDF', 'Exporting PDF'), () => download(path, lang, fallback))
+  }
+
   function testLogin() {
     task(tr('Đang kết nối tài khoản thử', 'Connecting the test account'), async () => {
       await api('connect/test', lang, {})
@@ -779,6 +783,7 @@ function App() {
           })}/>}
         {session?.user && !resetRequested && view === 'library' && <>
           {libraryResult && <JobPanel job={libraryResult} tr={tr} adopt={() => adopt(libraryResult)}
+            pdf={() => downloadPdf('save/' + libraryResult.id + '/pdf', libraryResult.title + '.pdf')}
             close={() => setLibraryResult(undefined)} closeLabel={tr('Đóng thông báo lưu', 'Dismiss save notification')}
             resolve={(action, target) => resolveSave(libraryResult, action, target)}/>}
           <Library docs={library} tr={tr} lang={lang}
@@ -787,6 +792,7 @@ function App() {
             setPickerExpected(''); setSaveStatus(undefined); setLibraryResult(undefined); setNotice('')
           })}
           batch={session.premium ? openBatches : () => go('billing')}
+          pdf={item => downloadPdf('documents/' + item.file_id + '/pdf', (item.display_name || item.title) + '.pdf')}
           open={id => task(tr('Đang mở tài liệu', 'Opening document'), () => open(id))}
           rename={(id, name) => task(tr('Đang đổi tên', 'Renaming'), async () => {
             await api('documents/rename', lang, { id, name }); setLibrary(await api<LibraryDoc[]>('documents', lang))
@@ -798,9 +804,11 @@ function App() {
         {session?.user && !resetRequested && view === 'history' && <>
           <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>
           {historyJob && <JobPanel job={historyJob} tr={tr} adopt={() => adopt(historyJob)}
+            pdf={() => downloadPdf('save/' + historyJob.id + '/pdf', historyJob.title + '.pdf')}
             close={() => setHistoryJobId(undefined)} closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')}
             resolve={(action, target) => resolveSave(historyJob, action, target)}/>}
-          <History jobs={history} tr={tr} lang={lang} show={item => setHistoryJobId(item.id)} reuse={reuse}/>
+          <History jobs={history} tr={tr} lang={lang} show={item => setHistoryJobId(item.id)} reuse={reuse}
+            pdf={item => downloadPdf('save/' + item.id + '/pdf', item.title + '.pdf')}/>
         </>}
         {session?.user && !resetRequested && view === 'batches' &&
           <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}
@@ -1193,6 +1201,7 @@ function App() {
           {tr('Đang gửi yêu cầu lưu', 'Submitting save')}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
         {previewJob && <JobPanel job={previewJob} tr={tr}
+          pdf={() => downloadPdf('save/' + previewJob.id + '/pdf', previewJob.title + '.pdf')}
           adopt={() => adopt(previewJob)} resolve={(action, target) => resolveSave(previewJob, action, target)}/>}
         {previewJob && <button className="link-button" onClick={() => go('history', previewJob.id)}>
           {tr('Xem trong lịch sử cập nhật', 'View in update history')}</button>}

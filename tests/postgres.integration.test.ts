@@ -615,3 +615,76 @@ test('PostgreSQL: đổi mật khẩu xác minh mật khẩu cũ, xoay phiên v�
       assert.equal(googleAttempt.statusCode, 409)
     } finally { await app.close() }
   }))
+
+test('PostgreSQL: xuất PDF cho tài liệu, bản lưu hoàn tất và gói ZIP theo lô', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { documentRoutes } = await import('../src/server/documents.ts')
+    const { batchRoutes } = await import('../src/server/batches.ts')
+    const { InputError } = await import('../src/core/docs.ts')
+    const fixture = await seed(db)
+    const app = Fastify()
+    const exported: string[] = []
+    const drive = {
+      ...fakeDrive(fixture, {}),
+      gateway: {
+        ...fakeDrive(fixture, {}).gateway,
+        async exportPdf(id: string) {
+          exported.push(id)
+          return Buffer.from(`%PDF-${id}`, 'utf8')
+        },
+      },
+    }
+    const requireUser = async () => ({ id: fixture.user, email: null, local: true, google: false, authenticated_at: new Date() })
+    documentRoutes(db, app, requireUser, async () => drive as never)
+    batchRoutes(db, app, requireUser, async () => drive as never)
+    app.setErrorHandler((error, _request, reply) => reply.code(error instanceof InputError ? 409 : 500)
+      .send({ error: error instanceof Error ? error.message : String(error) }))
+
+    try {
+      const sourcePdf = await app.inject({ method: 'GET', url: `/api/documents/${fixture.source}/pdf` })
+      assert.equal(sourcePdf.statusCode, 200, sourcePdf.body)
+      assert.equal(sourcePdf.headers['content-type'], 'application/pdf')
+      assert.equal(sourcePdf.body, `%PDF-${fixture.source}`)
+
+      const queuedId = randomUUID()
+      await enqueue(db, fixture.user, queuedId, { runId: await fixture.run('125', '126'), mode: 'copy', title: 'Chưa xong' })
+      const notDone = await app.inject({ method: 'GET', url: `/api/save/${queuedId}/pdf` })
+      assert.equal(notDone.statusCode, 409)
+
+      const doneOp1 = randomUUID(), doneOp2 = randomUUID(), queuedOp = randomUUID(), batchId = randomUUID()
+      const r1 = await fixture.run('126', '127'), r2 = await fixture.run('127', '128'), r3 = await fixture.run('128', '129')
+      await db.query('INSERT INTO document_batches(id,user_id,file_id,draft,day,jobs) VALUES($1,$2,$3,$4,$5,$6)', [
+        batchId, fixture.user, fixture.source,
+        JSON.stringify({ version: 'v1', fields: [], source: 'web', columns: [], rows: [], bindings: {}, aliases: {}, folder: '', title: '', zone: 'Asia/Bangkok' }),
+        '2026-12-02',
+        JSON.stringify([{ id: 'row1', job: doneOp1 }, { id: 'row2', job: doneOp2 }, { id: 'row3', job: queuedOp }]),
+      ])
+      await db.query(`INSERT INTO save_operations(id,user_id,operation_key,run_id,intent,phase,target_id,batch_id) VALUES
+        ($1,$4,$1,$5,$8,'done','target_1',$10),
+        ($2,$4,$2,$6,$8,'done','target_2',$10),
+        ($3,$4,$3,$7,$9,'queued',NULL,$10)`,
+        [doneOp1, doneOp2, queuedOp, fixture.user, r1, r2, r3,
+          JSON.stringify({ runId: r1, mode: 'copy', title: 'Hợp đồng A' }),
+          JSON.stringify({ runId: r3, mode: 'copy', title: 'Hợp đồng B' }),
+          batchId])
+
+      const singlePdf = await app.inject({ method: 'GET', url: `/api/save/${doneOp1}/pdf` })
+      assert.equal(singlePdf.statusCode, 200, singlePdf.body)
+      assert.equal(singlePdf.headers['content-type'], 'application/pdf')
+      assert.match(String(singlePdf.headers['content-disposition']), /filename\*=UTF-8''H%E1%BB%A3p%20%C4%91%E1%BB%93ng%20A\.pdf/)
+      assert.equal(singlePdf.body, '%PDF-target_1')
+
+      const zipRes = await app.inject({ method: 'GET', url: `/api/premium/batches/${batchId}/pdf-zip` })
+      assert.equal(zipRes.statusCode, 200, zipRes.body)
+      assert.equal(zipRes.headers['content-type'], 'application/zip')
+      const zipBuf = zipRes.rawPayload
+      const eocd = zipBuf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+      assert.equal(zipBuf.readUInt16LE(eocd + 8), 2)
+      assert.ok(zipBuf.includes(Buffer.from('Hợp đồng A.pdf', 'utf8')))
+      assert.ok(zipBuf.includes(Buffer.from('Hợp đồng A (2).pdf', 'utf8')))
+      assert.ok(zipBuf.includes(Buffer.from('%PDF-target_1', 'utf8')))
+      assert.ok(zipBuf.includes(Buffer.from('%PDF-target_2', 'utf8')))
+      assert.ok(!exported.includes('null'))
+    } finally { await app.close() }
+  }))
