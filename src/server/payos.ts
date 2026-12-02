@@ -36,7 +36,7 @@ export function paymentProvider() {
       body: payload === undefined ? undefined : JSON.stringify(payload), signal: AbortSignal.timeout(8000),
     })
     const result = await response.json()
-    if (method === 'GET' && response.status === 404) return undefined
+    if (method === 'GET' && (response.status === 404 || result?.code === '101')) return undefined
     if (!response.ok || result?.code !== '00' || !result.data) throw new Error('payOS request failed')
     return result.data as T
   }
