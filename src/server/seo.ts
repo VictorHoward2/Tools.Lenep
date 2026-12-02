@@ -95,25 +95,27 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       return {
         h1: 'Điều khoản sử dụng LENEP',
         bodyHtml: `
-          <p>Đơn vị vận hành: ${seller}.</p>
+          <p>Đơn vị bán / vận hành: ${seller}.</p>
           <h2>1. Phạm vi dịch vụ</h2>
           <p>LENEP cung cấp công cụ web hỗ trợ đánh dấu vùng biến trên Google Docs, kiểm tra quy tắc dữ liệu, xem trước thay đổi và tạo bản sao hoặc xuất hàng loạt qua API chính thức của Google.</p>
           <h2>2. Tài khoản và nội dung người dùng</h2>
           <p>Người dùng tự bảo mật thông tin đăng nhập và chịu trách nhiệm về tính hợp pháp của tài liệu và dữ liệu nguồn.</p>
           <h2>3. Gói Miễn phí và Premium</h2>
-          <p>Giá, kỳ hạn và hạn mức tại thời điểm xác nhận đơn hàng được ghi nhận cố định cho đơn hàng đó.</p>`,
+          <p>Giá, kỳ hạn và hạn mức tại thời điểm xác nhận đơn hàng được ghi nhận cố định cho đơn hàng đó.</p>
+          <h2>4. Thanh toán, thuế và hóa đơn</h2>
+          <p>Giá niêm yết bằng VND tại Bảng giá. Khi cần hỗ trợ chứng từ gắn với đơn hàng, vui lòng liên hệ kênh hỗ trợ kèm mã đơn (#order_code) và email tài khoản đã mua.</p>`,
       }
     case '/rieng-tu':
       return {
         h1: 'Chính sách riêng tư và Dữ liệu Google',
         bodyHtml: `
           <p>Đơn vị vận hành: ${seller}.</p>
-          <h2>1. Dữ liệu LENEP lưu trữ</h2>
-          <p>LENEP lưu email tài khoản, mật khẩu băm bằng scrypt, định danh Google, token OAuth mã hóa bằng AES-256-GCM trong PostgreSQL, cấu hình vùng đánh dấu, bản nháp, bản xem trước, lô xuất và đơn hàng.</p>
+          <h2>1. Dữ liệu LENEP thực sự lưu trữ</h2>
+          <p>LENEP lưu email tài khoản, mật khẩu băm scrypt, định danh Google, phiên web (14 ngày), luồng OAuth tạm (10 phút), mã đặt lại mật khẩu (30 phút), token OAuth mã hóa AES-256-GCM trong PostgreSQL, cấu hình vùng đánh dấu, bản nháp, bản xem trước, lô xuất và đơn hàng.</p>
           <h2>2. Phạm vi truy cập Google API</h2>
-          <p>LENEP chỉ xin quyền Google Drive theo từng tệp (drive.file) thông qua Google Picker, không quét toàn bộ Drive và không dùng dữ liệu tài liệu để huấn luyện AI hay chia sẻ cho bên thứ ba.</p>
-          <h2>3. Ngắt kết nối</h2>
-          <p>Người dùng có thể ngắt kết nối Google Drive trong mục Tài khoản hoặc thu hồi quyền trong phần Bảo mật tài khoản Google.</p>`,
+          <p>LENEP chỉ xin quyền Google Drive theo từng tệp (drive.file) thông qua Google Picker cho Docs/Sheets bạn chọn, không quét toàn bộ Drive và không dùng dữ liệu tài liệu để huấn luyện AI hay chia sẻ cho bên thứ ba.</p>
+          <h2>3. Ngắt kết nối và xóa dữ liệu</h2>
+          <p>Người dùng có thể ngắt kết nối Google Drive trong mục Tài khoản hoặc thu hồi quyền ở Google Account. Yêu cầu xóa tài khoản qua Hỗ trợ sẽ xóa thông tin đăng nhập, mẫu và nháp; dữ liệu đơn hàng được lưu giữ hoặc ẩn danh theo nghĩa vụ kế toán áp dụng.</p>`,
       }
     case '/hoan-tien':
       return {

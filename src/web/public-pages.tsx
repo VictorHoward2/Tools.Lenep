@@ -745,7 +745,10 @@ export function PublicPages({
     return (
       <article className="card public-article">
         <h1>{tr('Điều khoản sử dụng LENEP', 'LENEP Terms of Service')}</h1>
-        <p className="muted">{tr('Đơn vị vận hành:', 'Operator:')} {sellerName}</p>
+        <p className="muted">
+          {tr('Đơn vị bán / vận hành:', 'Seller / Operator:')} {sellerName}
+          {supportEmail && <> · {tr('Hỗ trợ:', 'Support:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
+        </p>
         <h2>{tr('1. Phạm vi dịch vụ', '1. Scope of service')}</h2>
         <p>
           {tr(
@@ -766,6 +769,13 @@ export function PublicPages({
             'Plan capabilities and limits are published on the Pricing page. When purchasing a prepaid term, the price, duration, and export quota shown at confirmation are locked for that order.',
           )}
         </p>
+        <h2>{tr('4. Thanh toán, thuế và hóa đơn', '4. Payment, tax, and invoicing')}</h2>
+        <p>
+          {tr(
+            'Giá niêm yết bằng VND tại Bảng giá. Email xác nhận từ hệ thống ghi nhận trạng thái kích hoạt gói và tách riêng với hóa đơn/chứng từ (nếu áp dụng theo loại hình chủ thể bán). Khi cần hỗ trợ chứng từ gắn với đơn hàng, vui lòng liên hệ kênh hỗ trợ kèm mã đơn (#order_code) và email tài khoản đã mua.',
+            'Prices are listed in VND on the Pricing page. Automated confirmation emails record plan activation separately from official tax invoices (where applicable). For billing records tied to an order, contact support with your order code and account email.',
+          )}
+        </p>
       </article>
     )
   }
@@ -774,25 +784,29 @@ export function PublicPages({
     return (
       <article className="card public-article">
         <h1>{tr('Chính sách riêng tư và Dữ liệu Google', 'Privacy Policy & Google Data')}</h1>
-        <p className="muted">{tr('Đơn vị vận hành:', 'Operator:')} {sellerName}</p>
-        <h2>{tr('1. Dữ liệu LENEP lưu trữ', '1. Data stored by LENEP')}</h2>
+        <p className="muted">
+          {tr('Đơn vị vận hành:', 'Operator:')} {sellerName}
+          {supportEmail && <> · {tr('Liên hệ dữ liệu:', 'Data contact:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
+        </p>
+        <h2>{tr('1. Dữ liệu LENEP thực sự lưu trữ', '1. Data actually stored by LENEP')}</h2>
         <ul>
-          <li>{tr('Thông tin tài khoản: địa chỉ email đăng ký, mật khẩu đã băm bằng thuật toán scrypt (nếu dùng mật khẩu) và mã định danh Google (nếu đăng nhập Google).', 'Account details: email address, scrypt-hashed password (for local accounts), and Google subject identifier (for Google sign-in).')}</li>
-          <li>{tr('Kết nối Google Drive: token truy cập/làm mới được mã hóa bằng AES-256-GCM trước khi lưu trong PostgreSQL.', 'Google Drive connection: OAuth access/refresh tokens encrypted with AES-256-GCM before storage in PostgreSQL.')}</li>
-          <li>{tr('Dữ liệu mẫu và lịch sử: tọa độ vùng đánh dấu, cấu hình trường, bản nháp, bản xem trước, dữ liệu dòng của lô xuất và trạng thái đơn hàng.', 'Templates & history: marked region coordinates, field rules, drafts, previews, batch row values, and billing order records.')}</li>
+          <li>{tr('Tài khoản và phiên: email đăng ký, mật khẩu băm bằng scrypt (nếu dùng mật khẩu), mã định danh Google (issuer/subject), phiên đăng nhập web (hiệu lực 14 ngày), phiên OAuth tạm (10 phút) và mã đặt lại mật khẩu dùng một lần (30 phút).', 'Accounts & sessions: email address, scrypt-hashed password (for local accounts), Google identifier (issuer/subject), 14-day web sessions, 10-minute OAuth states, and single-use 30-minute password reset tokens.')}</li>
+          <li>{tr('Kết nối Google: token OAuth (access/refresh) được mã hóa AES-256-GCM trước khi lưu trong PostgreSQL.', 'Google connection: OAuth access/refresh tokens encrypted with AES-256-GCM before storage in PostgreSQL.')}</li>
+          <li>{tr('Mẫu, nháp và lô xuất: mã tệp Docs/Sheets, tên tệp, tọa độ vùng đánh dấu, quy tắc trường, bản nháp nhập liệu, bản xem trước, dữ liệu dòng của lô xuất và lịch sử tạo bản sao.', 'Templates, drafts & batches: Docs/Sheets file IDs, file titles, marked coordinates, field rules, drafts, previews, batch row values, and save history.')}</li>
+          <li>{tr('Đơn hàng và đối soát: mã đơn hàng, gói mua, số tiền, trạng thái thanh toán/hoàn tiền và nhật ký đối soát vận hành.', 'Orders & audit: order code, plan details, amount, payment/refund status, and reconciliation logs.')}</li>
         </ul>
         <h2>{tr('2. Phạm vi truy cập Google API', '2. Google API scope')}</h2>
         <p>
           {tr(
-            'LENEP chỉ yêu cầu quyền Google Drive theo từng tệp (drive.file) kết hợp với Google Picker. Ứng dụng không quét toàn bộ Drive của bạn và không chia sẻ dữ liệu tài liệu cho bên thứ ba hoặc dùng để huấn luyện mô hình AI.',
-            'LENEP requests only per-file Google Drive access (drive.file) paired with Google Picker. It does not scan your Drive and does not sell or share document data with third parties or use it to train AI models.',
+            'LENEP chỉ yêu cầu quyền Google Drive theo từng tệp (drive.file) kết hợp Google Picker cho Google Docs và Google Sheets mà bạn chủ động chọn. Ứng dụng không quét toàn bộ Drive, không bán hay chia sẻ dữ liệu tài liệu cho bên thứ ba và không dùng dữ liệu người dùng để huấn luyện mô hình AI.',
+            'LENEP requests only per-file Google Drive access (drive.file) paired with Google Picker for Docs and Sheets you explicitly select. It does not scan your Drive, never sells or shares document data with third parties, and never uses user data to train AI models.',
           )}
         </p>
-        <h2>{tr('3. Ngắt kết nối và xóa dữ liệu', '3. Disconnecting and data removal')}</h2>
+        <h2>{tr('3. Ngắt kết nối, thời hạn lưu và xóa dữ liệu', '3. Disconnection, retention, and data deletion')}</h2>
         <p>
           {tr(
-            'Bạn có thể bấm Ngắt kết nối Google Drive bất cứ lúc nào trong mục Tài khoản hoặc thu hồi quyền trực tiếp trong phần Bảo mật của tài khoản Google. Nếu cần hỗ trợ xử lý dữ liệu tài khoản, hãy liên hệ qua trang Hỗ trợ.',
-            'You may disconnect Google Drive at any time from Account settings or revoke access in your Google Account security settings. Contact Support for account data inquiries.',
+            'Bạn có thể bấm Ngắt kết nối Google Drive bất cứ lúc nào trong mục Tài khoản (xóa token đã lưu khỏi PostgreSQL) hoặc thu hồi quyền trong phần Bảo mật của tài khoản Google. Khi có yêu cầu xóa tài khoản qua kênh Hỗ trợ, LENEP xóa thông tin đăng nhập, mẫu và bản nháp cá nhân; dữ liệu đơn hàng và nhật ký giao dịch được lưu giữ hoặc ẩn danh theo thời hạn tối thiểu của nghĩa vụ kế toán và pháp luật áp dụng.',
+            'You may disconnect Google Drive anytime in Account settings (removing stored tokens from PostgreSQL) or revoke access in your Google Account security settings. Upon an account deletion request via Support, LENEP removes credentials, templates, and personal drafts; billing orders and reconciliation logs may be retained or anonymized as required by applicable accounting and tax laws.',
           )}
         </p>
       </article>
