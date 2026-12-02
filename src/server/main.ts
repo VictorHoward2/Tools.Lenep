@@ -28,7 +28,7 @@ const localAlias = webOrigin === 'http://localhost:5173' ? 'http://127.0.0.1:517
 
 app.addHook('onRequest', async (request, reply) => {
   reply.header('Cache-Control', 'no-store')
-  reply.header('Referrer-Policy', 'no-referrer')
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
   reply.header('X-Content-Type-Options', 'nosniff')
   if (request.method === 'POST' && request.headers.origin &&
       ![webOrigin, localAlias].includes(request.headers.origin)) {
