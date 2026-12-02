@@ -25,6 +25,51 @@
 | Tuần 7–9 | P2 · Nội dung và kỹ thuật | Dùng truy vấn và phản hồi hỗ trợ để quyết định bài thứ ba. Bổ sung ví dụ hoặc sửa bước có nhiều người bỏ dở. Kiểm tra URL mới trong Search Console sau khi Google thu thập lại. |
 | Tuần 10–13 | P2 · Phụ trách tăng trưởng và sản phẩm | So sánh hai cửa sổ 28 ngày theo nhóm trang và tuổi bài. Chọn cụ thể một trang cần mở rộng, một điểm rơi chuyển đổi cần sửa và một chủ đề tiếp theo có bằng chứng. |
 
+## Kế hoạch thu hút người mới và phân công cụ thể
+
+Giả định khởi động ở Việt Nam, dùng kênh miễn phí, bạn dành khoảng 2 giờ mỗi tuần. Các con số về bài, buổi trao đổi và video là khối lượng thử nghiệm đề xuất. Chốt mục tiêu lượt truy cập sau khi có số nền. Trong báo cáo, ghi cả số người mới đến website theo kênh và số người xuất tài liệu đầu tiên trong 7 ngày. Chỉ số thứ nhất đo độ phủ, chỉ số thứ hai cho biết nên đầu tư thêm vào kênh nào.
+
+### Hai nhóm nên tiếp cận trước
+
+| Người có nhu cầu | Điều họ có thể gõ hoặc hỏi | Nội dung dẫn họ tới LENEP |
+|---|---|---|
+| Nhân viên hành chính hoặc nhân sự có danh sách và phải tạo nhiều tài liệu giống nhau | “Tạo nhiều file Google Docs từ Google Sheets”, “trộn thư từ Google Sheets sang Google Docs” | Bài hướng dẫn và video dùng một bảng ba dòng để tạo ba tài liệu. Đặt bảng mẫu, hình kết quả và liên kết demo ngay trong bài. |
+| Nhân viên kinh doanh hoặc trợ lý thường xuyên sao chép cùng một hợp đồng | “Cách điền thông tin vào mẫu hợp đồng Google Docs”, “thay tên và số tiền trong hợp đồng mẫu” | Bài minh họa một bản sao trước và sau khi điền. Cho xem vị trí thay đổi, phần định dạng được giữ và cách thử bằng dữ liệu giả. |
+
+Bắt đầu với nhóm thứ nhất vì có thể nhìn thấy ngay quan hệ giữa dòng dữ liệu và tài liệu đầu ra. Đây là giả thuyết về mức phù hợp với sản phẩm. Nếu bạn dễ tiếp cận người làm hợp đồng hơn, đổi thứ tự hai bài sau các cuộc trao đổi đầu tiên.
+
+### Lịch bàn giao giữa bạn và mình
+
+| Khi nào | Bạn làm | Mình làm khi triển khai | Cả hai làm và dấu hiệu hoàn tất |
+|---|---|---|---|
+| Ngày 1 | Mở Google Search Console bằng tài khoản quản lý website. Chọn thuộc tính hiện có hoặc thêm loại “Tiền tố URL” cho https://lenep.svg-2m.com/. Hoàn tất xác minh bằng phương thức phù hợp với quyền của bạn. Trong mục Sơ đồ trang web, gửi sitemap.xml. | Nếu cần thẻ xác minh, mình chuẩn bị thay đổi website. Mình lập danh sách trang cần kiểm tra và mẫu báo cáo 28 ngày. | Bạn xác nhận đúng website và trạng thái đọc sitemap. Mình đối chiếu số URL với danh sách công khai. Nếu thuộc tính mới, ghi ngày bắt đầu có dữ liệu. |
+| Ngày 2–3 | Hỏi ba người hay làm tài liệu về lần gần nhất họ phải sao chép mẫu. Ghi nguyên văn câu họ sẽ gõ vào Google và bước mất thời gian nhất. | Gom câu trả lời theo ý định. Rà kết quả Google tiếng Việt cho từng nhóm, ghi năm kết quả đầu, loại nội dung và câu hỏi còn bỏ ngỏ. | Chọn một tác vụ có thể tái hiện bằng dữ liệu giả và một cụm từ người dùng thực sự dùng. Chốt tiêu đề, người đọc và bản xuất họ sẽ nhận. |
+| Ngày 4–7 | Làm thử demo hiện tại như người mới và ghi lại chỗ bạn phải dừng để suy nghĩ. Chọn một cộng đồng bạn có thể chia sẻ bài đúng nội quy. | Chuẩn bị bản nháp đầu, bảng ba dòng, lời dẫn quay video và bản xem trước trang. Lập sơ đồ đo từ liên kết ngoài đến demo, đăng ký, xuất lần đầu. | Cùng chạy thử ví dụ. Chốt hình kết quả, từ ngữ đúng nghiệp vụ và cách tính một người mới. |
+| Tuần 2–3 | Duyệt ví dụ, quyền truy cập được mô tả, gói nào dùng được và thông tin thương hiệu. | Triển khai đo nguồn và sự kiện, sửa lỗi SEO đã xác nhận, thêm liên kết từ trang hướng dẫn. Kiểm thử rồi bàn giao bản chạy thử và commit. | Theo một liên kết thử trên điện thoại, đi hết luồng. Đạt khi báo cáo nhận đúng nguồn, sự kiện xuất thành công chỉ xuất hiện một lần và loại được phiên thử. |
+| Tuần 4 | Sau khi bài đầu lên web, đăng video hoặc bài chia sẻ trên tài khoản bạn quản lý. Trả lời câu hỏi và ghi lại từ ngữ người đọc dùng. | Hoàn thiện bài xuất lô, chuẩn bị caption, phụ đề và liên kết đo riêng từng kênh. Kiểm tra URL công khai và nút demo sau phát hành. | Một người chưa dùng LENEP làm theo ví dụ. Ghi bước họ dừng, sửa bước đó và đọc số người mới sau 7 ngày. |
+| Tuần 5–6 | Mời một người làm hợp đồng thử bài thứ hai. Giới thiệu bộ ví dụ cho một người hướng dẫn Google Workspace hoặc quản trị cộng đồng có nhu cầu. | Hoàn thiện bài hợp đồng, một bản trình diễn ngắn và gói tài liệu để người hướng dẫn dùng lại. Tổng hợp hiệu quả đợt một. | So sánh hai bài ở cùng số ngày sau phát hành. Chọn một chủ đề để làm sâu và một kênh để thử lại. |
+| Tuần 7–13 | Mỗi tuần dành 30 phút trả lời đúng câu hỏi đang phát sinh. Mỗi tháng chọn đối tác hoặc cộng đồng tiếp theo dựa trên phản hồi. | Phân tích dữ liệu được cung cấp, sửa trang có nhiều hiển thị nhưng ít nhấp, bổ sung ví dụ cho trang có người đến nhưng ít mở demo. | Ngày 30, 60 và 90 xem số người mới, số kích hoạt và giờ đã bỏ ra theo kênh. Ghi quyết định cụ thể cho tháng sau. |
+
+Chủ website giữ quyền xác minh và phát ngôn trên các kênh chính thức. Để mình phân tích Search Console, bạn có thể cung cấp bản xuất báo cáo Hiệu suất gồm trang và truy vấn tổng hợp. [Hướng dẫn thêm thuộc tính Search Console](https://support.google.com/webmasters/answer/34592)
+
+### Cách đưa một bài đến nhiều người
+
+| Nơi người dùng phát hiện bài | Thao tác trong đợt thử đầu | Đo sau phát hành |
+|---|---|---|
+| Google Search | Mình đặt tiêu đề theo câu hỏi đã xác minh, viết từng bước có kết quả minh họa, gắn liên kết từ /huong-dan và thêm URL vào sitemap. Bạn kiểm tra URL trong Search Console sau phát hành. | Lượt hiển thị và nhấp của truy vấn ngoài thương hiệu, trang đích và người mới từ tìm kiếm. Xem theo cửa sổ 28 ngày. |
+| YouTube | Mình soạn kịch bản 60–90 giây. Bạn quay màn hình bằng dữ liệu giả, cho xem ba tài liệu kết quả ngay đầu video, rồi thao tác lại. Đặt tên video theo tác vụ và dẫn về đúng bài hướng dẫn ở vị trí kênh hỗ trợ liên kết. | Xem lượt xem, người mới tới đúng bài và số lần mở demo sau 7 ngày. |
+| Nhóm Facebook, Zalo hoặc cộng đồng Google Sheets | Bạn chọn một nơi đã có người hỏi đúng vấn đề. Mình soạn câu trả lời có thể dùng ngay gồm ảnh kết quả, ba bước chính và liên kết mở ví dụ. Bạn chỉnh giọng văn, đăng khi phù hợp nội quy rồi trả lời bình luận. | Số người mới theo liên kết chiến dịch, câu hỏi lặp lại và lượt thử demo sau 7 ngày. |
+| Đối tác đào tạo và cộng đồng nghề nghiệp | Mình chuẩn bị bảng mẫu, bài tập và hướng dẫn kết quả. Bạn trao đổi với một giảng viên hoặc quản trị viên phù hợp để họ thử trong một buổi học. Nếu thấy hữu ích, họ có thể dẫn nguồn tới bài hướng dẫn. | Số người dùng mới qua liên kết đối tác, lượt xuất đầu tiên và thời gian chuẩn bị cho mỗi buổi. |
+
+Ví dụ liên kết cho đợt thử với trang demo hiện có là `https://lenep.svg-2m.com/huong-dan?utm_source=facebook&utm_medium=social&utm_campaign=tao_docs_tu_sheets`. Khi bài chuyên sâu lên web, thay đường dẫn bằng URL bài đó. Quy ước nguồn theo kênh, giữ cùng tên chiến dịch cho cùng tác vụ. Chỉ gắn tham số trên liên kết đăng bên ngoài. Nếu dùng hệ thống thống kê nội bộ, đọc ba tham số chiến dịch trước khi bỏ chuỗi truy vấn và lưu trang đích sạch. [Hướng dẫn đo liên kết chiến dịch](https://support.google.com/analytics/answer/10917952)
+
+### Nghiệm thu hiệu quả thu hút người mới
+
+1. Trước lần chia sẻ đầu, ghi ngày, trang đích, kênh, tên chiến dịch, thời gian chuẩn bị và số người mới trong kỳ nền. Chạy một lượt thử để xác nhận nguồn xuất hiện đúng trong báo cáo.
+2. Sau 7 ngày, điền số người mới, số mở demo và câu hỏi nhận được theo kênh. Với lứa người mới đó, đợi đủ cửa sổ 7 ngày của từng người trước khi chốt số kích hoạt. Báo số người mới toàn website đã loại trùng theo khả năng đo, rồi trình bày thêm phân bổ theo nguồn đầu tiên.
+3. Sau 28 ngày, nếu một bài có ít lượt hiển thị trên Google, kiểm tra lập chỉ mục, truy vấn thực tế và liên kết dẫn đến bài. Nếu video có nhiều lượt xem nhưng ít người vào web, thử đổi lời mời sang lợi ích cụ thể như “mở bảng ba dòng để làm theo” và kiểm tra liên kết trên điện thoại.
+4. Khi một kênh có người mới và có lượt xuất thành công trong hai đợt liên tiếp, dành thêm một lượt xuất bản cho kênh đó. Khi kết quả còn ít, báo số tuyệt đối và thử thêm một đợt tương đương trước khi chuyển nguồn lực. Xếp ưu tiên theo cả số người mới và số người kích hoạt trên mỗi giờ thực hiện.
+
 ## Bản đồ nhu cầu tìm kiếm và lịch nội dung
 
 Các cụm bên dưới là giả thuyết tiếng Việt. Tuần đầu, đối chiếu truy vấn Search Console và xem kết quả tìm kiếm tại Việt Nam cho từng cụm. Ghi loại trang xuất hiện, câu hỏi chưa được giải đáp và mức khớp với tính năng LENEP. Ưu tiên chủ đề có nhu cầu rõ và có thể minh họa trọn quy trình. Khi dữ liệu ít, dùng câu hỏi hỗ trợ đã tổng hợp và ẩn danh để chọn bài thử.
