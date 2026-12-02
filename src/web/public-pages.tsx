@@ -693,8 +693,8 @@ export function PublicPages({
           </p>
           <p className="muted">
             {tr(
-              'Khi gửi yêu cầu hỗ trợ về lô tài liệu hoặc đơn thanh toán, vui lòng chỉ gửi mã đơn hàng (#code) hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.',
-              'When requesting help with a batch or payment order, share only your order code or batch ID — never send confidential document contents.',
+              'Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ về lô tài liệu hoặc đơn thanh toán, vui lòng chỉ gửi mã đơn hàng (#code) hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.',
+              'Expected response time: within 24 business hours. When requesting help with a batch or payment order, share only your order code or batch ID — never send confidential document contents.',
             )}
           </p>
         </section>
@@ -746,7 +746,7 @@ export function PublicPages({
       <article className="card public-article">
         <h1>{tr('Điều khoản sử dụng LENEP', 'LENEP Terms of Service')}</h1>
         <p className="muted">
-          {tr('Đơn vị bán / vận hành:', 'Seller / Operator:')} {sellerName}
+          {tr('Đơn vị bán / vận hành:', 'Seller / Operator:')} {sellerName} · {tr('Địa chỉ: Yên Phong, Bắc Ninh', 'Address: Yen Phong, Bac Ninh')}
           {supportEmail && <> · {tr('Hỗ trợ:', 'Support:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
         </p>
         <h2>{tr('1. Phạm vi dịch vụ', '1. Scope of service')}</h2>
@@ -772,8 +772,8 @@ export function PublicPages({
         <h2>{tr('4. Thanh toán, thuế và hóa đơn', '4. Payment, tax, and invoicing')}</h2>
         <p>
           {tr(
-            'Giá niêm yết bằng VND tại Bảng giá. Email xác nhận từ hệ thống ghi nhận trạng thái kích hoạt gói và tách riêng với hóa đơn/chứng từ (nếu áp dụng theo loại hình chủ thể bán). Khi cần hỗ trợ chứng từ gắn với đơn hàng, vui lòng liên hệ kênh hỗ trợ kèm mã đơn (#order_code) và email tài khoản đã mua.',
-            'Prices are listed in VND on the Pricing page. Automated confirmation emails record plan activation separately from official tax invoices (where applicable). For billing records tied to an order, contact support with your order code and account email.',
+            'Các gói cá nhân được niêm yết theo giá trọn gói bằng VND tại trang Bảng giá. Sau khi xác nhận thanh toán, hệ thống tự động gửi email xác nhận kích hoạt gói gắn với mã đơn (#order_code); hiện tại chưa hỗ trợ xuất hóa đơn GTGT doanh nghiệp cho các gói cá nhân này. Khi cần đối soát hoặc tra cứu chứng từ đơn hàng, vui lòng liên hệ email hỗ trợ kèm mã đơn.',
+            'Personal plans are listed as all-inclusive VND prices on the Pricing page. Once payment is confirmed, the system automatically sends an activation confirmation email tied to your order code (#order_code); corporate VAT invoices are not issued for these personal plans. Contact support with your order code for billing inquiries.',
           )}
         </p>
       </article>
@@ -785,7 +785,7 @@ export function PublicPages({
       <article className="card public-article">
         <h1>{tr('Chính sách riêng tư và Dữ liệu Google', 'Privacy Policy & Google Data')}</h1>
         <p className="muted">
-          {tr('Đơn vị vận hành:', 'Operator:')} {sellerName}
+          {tr('Đơn vị vận hành:', 'Operator:')} {sellerName} · {tr('Địa chỉ: Yên Phong, Bắc Ninh', 'Address: Yen Phong, Bac Ninh')}
           {supportEmail && <> · {tr('Liên hệ dữ liệu:', 'Data contact:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
         </p>
         <h2>{tr('1. Dữ liệu LENEP thực sự lưu trữ', '1. Data actually stored by LENEP')}</h2>
@@ -817,7 +817,10 @@ export function PublicPages({
     return (
       <article className="card public-article">
         <h1>{tr('Chính sách hoàn tiền và gia hạn', 'Refund & Renewal Policy')}</h1>
-        <p className="muted">{tr('Đơn vị vận hành:', 'Operator:')} {sellerName}</p>
+        <p className="muted">
+          {tr('Đơn vị vận hành:', 'Operator:')} {sellerName} · {tr('Địa chỉ: Yên Phong, Bắc Ninh', 'Address: Yen Phong, Bac Ninh')}
+          {supportEmail && <> · {tr('Hỗ trợ:', 'Support:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
+        </p>
         <h2>{tr('1. Cơ chế trả trước và gia hạn', '1. Prepaid terms and renewal')}</h2>
         <p>
           {tr(

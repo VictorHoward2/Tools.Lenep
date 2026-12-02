@@ -83,7 +83,7 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
         bodyHtml: `
           <h2>Kênh hỗ trợ kỹ thuật &amp; đơn hàng</h2>
           ${support}
-          <p>Khi gửi yêu cầu hỗ trợ, vui lòng chỉ cung cấp mã đơn hàng hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.</p>
+          <p>Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ, vui lòng chỉ cung cấp mã đơn hàng hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.</p>
           <h2>Câu hỏi thường gặp</h2>
           <ul>
             <li><strong>LENEP có đọc toàn bộ Google Drive không?</strong> Không. Ứng dụng chỉ dùng phạm vi drive.file kết hợp Google Picker cho các tệp bạn chọn.</li>
@@ -95,7 +95,7 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       return {
         h1: 'Điều khoản sử dụng LENEP',
         bodyHtml: `
-          <p>Đơn vị bán / vận hành: ${seller}.</p>
+          <p>Đơn vị bán / vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
           <h2>1. Phạm vi dịch vụ</h2>
           <p>LENEP cung cấp công cụ web hỗ trợ đánh dấu vùng biến trên Google Docs, kiểm tra quy tắc dữ liệu, xem trước thay đổi và tạo bản sao hoặc xuất hàng loạt qua API chính thức của Google.</p>
           <h2>2. Tài khoản và nội dung người dùng</h2>
@@ -103,13 +103,13 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
           <h2>3. Gói Miễn phí và Premium</h2>
           <p>Giá, kỳ hạn và hạn mức tại thời điểm xác nhận đơn hàng được ghi nhận cố định cho đơn hàng đó.</p>
           <h2>4. Thanh toán, thuế và hóa đơn</h2>
-          <p>Giá niêm yết bằng VND tại Bảng giá. Khi cần hỗ trợ chứng từ gắn với đơn hàng, vui lòng liên hệ kênh hỗ trợ kèm mã đơn (#order_code) và email tài khoản đã mua.</p>`,
+          <p>Các gói cá nhân niêm yết giá trọn gói bằng VND tại Bảng giá; hệ thống gửi email xác nhận tự động gắn với mã đơn (#order_code) và chưa hỗ trợ xuất hóa đơn GTGT doanh nghiệp.</p>`,
       }
     case '/rieng-tu':
       return {
         h1: 'Chính sách riêng tư và Dữ liệu Google',
         bodyHtml: `
-          <p>Đơn vị vận hành: ${seller}.</p>
+          <p>Đơn vị vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
           <h2>1. Dữ liệu LENEP thực sự lưu trữ</h2>
           <p>LENEP lưu email tài khoản, mật khẩu băm scrypt, định danh Google, phiên web (14 ngày), luồng OAuth tạm (10 phút), mã đặt lại mật khẩu (30 phút), token OAuth mã hóa AES-256-GCM trong PostgreSQL, cấu hình vùng đánh dấu, bản nháp, bản xem trước, lô xuất và đơn hàng.</p>
           <h2>2. Phạm vi truy cập Google API</h2>
@@ -121,7 +121,7 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       return {
         h1: 'Chính sách hoàn tiền và gia hạn',
         bodyHtml: `
-          <p>Đơn vị vận hành: ${seller}.</p>
+          <p>Đơn vị vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
           <h2>1. Cơ chế trả trước</h2>
           <p>Gói Premium sử dụng theo kỳ trả trước, không tự động trừ tiền định kỳ. Gia hạn trước hạn sẽ cộng nối tiếp vào cuối kỳ hiện tại.</p>
           <h2>2. Đối soát và hoàn tiền</h2>
