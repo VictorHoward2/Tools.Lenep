@@ -613,7 +613,10 @@ function App() {
   function authSubmit(path: string, body: unknown) {
     task(tr('Đang xử lý tài khoản', 'Updating account'), async () => {
       await api(path, lang, body)
-      if (path.endsWith('/forgot')) setNotice(tr('Nếu email tồn tại, liên kết khôi phục sẽ được gửi.', 'If the address exists, a reset link will be sent.'))
+      if (path.endsWith('/forgot')) setNotice(tr(
+        'Nếu email tồn tại, liên kết khôi phục sẽ được gửi. Hãy kiểm tra thêm mục Thư rác / Spam nếu chưa thấy thư.',
+        'If the address exists, a reset link will be sent. Check your Spam / Junk folder if you do not see it.',
+      ))
       if (path.endsWith('/reset')) {
         window.history.replaceState(null, '', location.pathname)
         location.reload()

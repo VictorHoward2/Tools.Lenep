@@ -50,6 +50,10 @@ export function AuthPanel({ session, tr, busy, submit, test, initialMode = 'logi
         autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
         onChange={event => setPassword(event.target.value)} required/></label>}
       <button className="button primary" disabled={busy}>{captions[mode]}</button>
+      {mode === 'forgot' && <p className="muted">
+        {tr('Nếu không thấy thư trong hộp thư đến, hãy kiểm tra thêm mục Thư rác / Spam.',
+          'If you do not see the email in your inbox, please check your Spam / Junk folder.')}
+      </p>}
     </form>
     <div className="auth-actions">
       {mode !== 'login' && <button className="button subtle" onClick={() => {
