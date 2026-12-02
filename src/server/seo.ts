@@ -40,31 +40,28 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       }
     case '/bang-gia': {
       const list = plan?.packages?.length ? plan.packages : plan?.premium ? [plan.premium] : []
+      const tierName = (days: number) => (days <= 31 ? 'Premium Tháng' : days <= 185 ? 'Premium 6 Tháng' : 'Premium Năm')
       const tierItems = list
-        .map(item => `<li>${new Intl.NumberFormat('vi-VN').format(item.amount)} VND / ${item.days} ngày · ${new Intl.NumberFormat('vi-VN').format(item.quota)} lượt xuất thành công</li>`)
+        .map(item => `<li><strong>${tierName(item.days)}:</strong> ${new Intl.NumberFormat('vi-VN').format(item.amount)} VND / ${item.days} ngày — ${new Intl.NumberFormat('vi-VN').format(item.quota)} lượt xuất trong suốt ${item.days} ngày</li>`)
         .join('')
       const statusText = plan?.pilot
-        ? '<p><strong>Trạng thái hiện tại:</strong> Miễn phí trong giai đoạn thử nghiệm.</p>'
+        ? '<p><strong>Trạng thái hiện tại:</strong> Đang mở dùng thử miễn phí toàn bộ tính năng Premium.</p>'
         : plan?.checkout
           ? '<p><strong>Trạng thái hiện tại:</strong> Đang mở đăng ký trả trước.</p>'
           : '<p><strong>Trạng thái hiện tại:</strong> Thanh toán trực tuyến chưa mở.</p>'
       return {
-        h1: 'Bảng giá và gói dịch vụ LENEP',
+        h1: 'Bảng giá LENEP',
         bodyHtml: `
-          <p>So sánh tính năng giữa gói Miễn phí và gói Premium trả trước.</p>
-          <h2>Gói Miễn phí (0 VND)</h2>
+          <p>Miễn phí cho cập nhật từng tài liệu. Chọn gói Premium trả trước theo kỳ khi cần Gợi ý đánh dấu và Xuất hàng loạt.</p>
+          <h2>Gói Khởi đầu · Miễn phí (0 VND)</h2>
           <ul>
             <li>Tạo và quản lý mẫu Google Docs.</li>
             <li>Xem trước Trước / Sau và lưu từng tài liệu.</li>
           </ul>
-          <h2>Gói LENEP Premium</h2>
+          <h2>Các gói LENEP Premium</h2>
           ${statusText}
           ${tierItems ? `<ul>${tierItems}</ul>` : ''}
-          <ul>
-            <li>Gợi ý vùng đánh dấu tự động trên tài liệu mới.</li>
-            <li>Xuất hàng loạt từ bảng LENEP, CSV UTF-8 và Google Sheets (tối đa 100 dòng, 80 cột mỗi lô).</li>
-          </ul>
-          <p><a href="/huong-dan">Thử demo Docs / Sheets giả</a> · <a href="/dang-nhap?mode=register">Tạo tài khoản miễn phí</a></p>`,
+          <p>1 lượt = 1 tài liệu tạo thành công từ lô xuất, tính trên toàn bộ kỳ hạn của gói (không giới hạn theo ngày). <a href="/huong-dan">Thử demo Docs / Sheets giả</a> · <a href="/dang-nhap?mode=register">Tạo tài khoản miễn phí</a></p>`,
       }
     }
     case '/huong-dan':

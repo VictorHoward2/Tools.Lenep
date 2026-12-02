@@ -567,11 +567,11 @@ export function PublicPages({
     return (
       <>
         <div className="public-page-head">
-          <h1>{tr('Bảng giá và gói dịch vụ LENEP', 'LENEP Plans and Pricing')}</h1>
+          <h1>{tr('Bảng giá LENEP', 'LENEP Pricing')}</h1>
           <p className="muted">
             {tr(
-              'Xem chi tiết tính năng giữa gói Miễn phí và Premium trả trước, cũng như trạng thái mở bán hiện tại của hệ thống.',
-              'Compare Free and prepaid Premium features along with current availability.',
+              'Miễn phí cho cập nhật từng tài liệu. Chọn gói Premium trả trước theo kỳ khi cần Gợi ý đánh dấu và Xuất hàng loạt — không tự động gia hạn.',
+              'Free for single-document updates. Choose a prepaid Premium term for mark suggestions and batch exports — no auto-renewal.',
             )}
           </p>
         </div>
@@ -586,49 +586,37 @@ export function PublicPages({
         />
 
         <section className="card public-card">
-          <h2>{tr('Đối chiếu nhanh theo nhu cầu sử dụng', 'Quick feature comparison')}</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{tr('Tính năng', 'Feature')}</th>
-                  <th scope="col">{tr('Miễn phí', 'Free')}</th>
-                  <th scope="col">Premium</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">{tr('Đánh dấu Google Docs, công thức Decimal, đọc tiền VI/EN', 'Google Docs marking, Decimal formulas, VI/EN words')}</th>
-                  <td>{tr('Có', 'Included')}</td>
-                  <td>{tr('Có', 'Included')}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{tr('Xem trước Trước/Sau và lưu từng bản sao hoặc ghi đè', 'Before/After preview and single-doc save')}</th>
-                  <td>{tr('Có', 'Included')}</td>
-                  <td>{tr('Có', 'Included')}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{tr('Gợi ý đánh dấu tự động trên tài liệu mới', 'Automatic mark suggestions')}</th>
-                  <td>—</td>
-                  <td>{tr('Có', 'Included')}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{tr('Xuất hàng loạt từ bảng LENEP, CSV UTF-8 và Google Sheets', 'Batch export from LENEP tables, UTF-8 CSV & Google Sheets')}</th>
-                  <td>—</td>
-                  <td>{tr('Tối đa 100 dòng / 80 cột mỗi lô', 'Up to 100 rows / 80 columns per batch')}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <h2>{tr('Quy tắc tính lượt và gia hạn', 'How quota and renewals work')}</h2>
+          <ul>
+            <li>
+              <strong>{tr('Tính lượt trên tổng thời gian gói:', 'Quota covers the full term:')}</strong>{' '}
+              {tr(
+                '1 lượt = 1 tài liệu tạo thành công từ lô xuất. Định mức (100 / 600 / 1.500 lượt) dùng linh hoạt trong suốt kỳ hạn của gói, không giới hạn số lượt theo ngày.',
+                '1 export = 1 document successfully created from a batch. Your quota applies across the entire term with no daily cap.',
+              )}
+            </li>
+            <li>
+              <strong>{tr('Gia hạn chủ động:', 'Manual renewal:')}</strong>{' '}
+              {tr(
+                'Không tự động trừ tiền. Nếu mua gia hạn trước khi hết hạn, ngày hiệu lực mới được cộng nối tiếp vào cuối kỳ hiện tại.',
+                'No automatic recurring charges. Renewing early extends from the end of your active term.',
+              )}
+            </li>
+            <li>
+              <strong>{tr('Hoàn tiền trong 7 ngày:', '7-day refund:')}</strong>{' '}
+              {tr(
+                'Hoàn 100% nếu phát sinh lỗi kỹ thuật hoặc thanh toán nhầm và chưa dùng lượt xuất nào.',
+                '100% refund within 7 days for technical issues or mistaken payments with zero exports used.',
+              )}
+            </li>
+          </ul>
           <div className="auth-actions">
             <Link href="/huong-dan" navigate={navigate} className="button subtle">
-              {tr('Thử demo Docs / Sheets trước khi đăng nhập', 'Try interactive demo first')}
+              {tr('Xem demo Docs / Sheets giả', 'Try interactive demo')}
             </Link>
-            {!signedIn && (
-              <button type="button" className="button primary" onClick={() => openAuth('register')}>
-                {tr('Tạo tài khoản miễn phí', 'Create free account')}
-              </button>
-            )}
+            <Link href="/hoan-tien" navigate={navigate} className="link-button">
+              {tr('Xem chính sách hoàn tiền →', 'Read refund policy →')}
+            </Link>
           </div>
         </section>
       </>

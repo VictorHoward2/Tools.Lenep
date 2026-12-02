@@ -60,69 +60,157 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
   }, [waiting])
 
   const packages = plans?.packages?.length ? plans.packages : plans?.premium ? [plans.premium] : []
-  const chosenPlan = packages[tierIndex] ?? packages[0] ?? null
+  const activeIndex = tierIndex < packages.length ? tierIndex : 0
+  const chosenPlan = packages[activeIndex] ?? packages[0] ?? null
+  const baseDailyRate = packages[0] ? packages[0].amount / packages[0].days : 0
+
+  function describePackage(item: PlanOption, idx: number) {
+    const name = item.days <= 31
+      ? tr('Premium Tháng', 'Monthly')
+      : item.days <= 185
+        ? tr('Premium 6 Tháng', '6-Month')
+        : tr('Premium Năm', 'Annual')
+    const dailyRate = item.amount / item.days
+    const savePct = idx > 0 && baseDailyRate > 0 ? Math.round((1 - dailyRate / baseDailyRate) * 100) : 0
+    const badge = item.days > 31 && item.days <= 185
+      ? tr('Phổ biến', 'Popular')
+      : savePct >= 10
+        ? tr(`Tiết kiệm ${savePct}%`, `Save ${savePct}%`)
+        : ''
+    return { name, badge, perDoc: Math.round(item.amount / item.quota) }
+  }
 
   return <div className="stack">
     {error && <div className="notice error" role="alert">{error}</div>}
-    <div className="billing-plans">
-      <section className="card billing-card stack">
-        <h2>{tr('Miễn phí', 'Free')}</h2>
-        <strong>{money(0)}</strong>
-        <ul><li>{tr('Tạo và quản lý mẫu Google Docs', 'Create and manage Google Docs templates')}</li>
-          <li>{tr('Xem trước và lưu từng tài liệu', 'Preview and save individual documents')}</li></ul>
+    {plans?.pilot && (
+      <div className="notice billing-pilot-bar">
+        <span>
+          {tr(
+            'Đang mở dùng thử miễn phí toàn bộ tính năng Premium · Bảng giá bên dưới áp dụng khi mở bán chính thức.',
+            'Free Premium access is currently active for all accounts · Plans below apply once commercial checkout opens.',
+          )}
+        </span>
+        {!signedIn && (
+          <button className="button primary" onClick={signIn}>{tr('Dùng thử Premium', 'Try Premium free')}</button>
+        )}
+      </div>
+    )}
+    <div className="billing-grid">
+      <section className="card billing-card billing-tier-card">
+        <div className="billing-card-head">
+          <h2>{tr('Khởi đầu', 'Starter')}</h2>
+          <span className="billing-badge subtle-badge">{tr('Miễn phí', 'Free')}</span>
+        </div>
+        <div className="billing-price">
+          <strong>{money(0)}</strong>
+          <span>{tr('Không giới hạn thời gian', 'Free forever')}</span>
+        </div>
+        <div className="billing-quota-box">
+          <strong>{tr('Từng tài liệu', 'Single documents')}</strong>
+          <small>{tr('Đánh dấu, tính công thức & tạo bản sao từng tệp', 'Mark templates, calculate & save individual copies')}</small>
+        </div>
+        <ul>
+          <li>{tr('Tạo và quản lý mẫu Google Docs', 'Create & manage Google Docs templates')}</li>
+          <li>{tr('Xem trước Trước / Sau chuẩn xác', 'Accurate Before / After preview')}</li>
+        </ul>
       </section>
-      <section className="card billing-card stack">
-        <h2>Premium</h2>
-        {plans?.pilot ? <strong>{tr('Miễn phí trong giai đoạn thử', 'Free during testing')}</strong> : chosenPlan &&
-          <strong>{money(chosenPlan.amount)} / {chosenPlan.days} {tr('ngày', 'days')}</strong>}
-        <ul><li>{tr('Gợi ý vùng đánh dấu', 'Suggested document marks')}</li>
-          <li>{tr('Xuất hàng loạt từ bảng LENEP, Google Sheets và CSV', 'Batch export from LENEP tables, Google Sheets and CSV')}</li></ul>
-        {!!packages.length && <div className="billing-tiers" role={plans?.checkout ? 'radiogroup' : undefined}
-          aria-label={tr('Các gói Premium', 'Premium packages')}>
-          {packages.map((item, idx) => {
-            const label = `${money(item.amount)} / ${item.days} ${tr('ngày', 'days')}`
-            const quotaLabel = `${new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en').format(item.quota)} ${tr('lượt xuất thành công', 'successful exports')}`
-            return plans?.checkout ? (
-              <label key={`${item.amount}-${item.days}-${item.quota}`} className="billing-tier">
-                <input type="radio" name="lenep-premium-tier" checked={idx === (tierIndex < packages.length ? tierIndex : 0)}
-                  onChange={() => setTierIndex(idx)} />
-                <span><strong>{label}</strong><small>{quotaLabel}</small></span>
-              </label>
-            ) : (
-              <div key={`${item.amount}-${item.days}-${item.quota}`} className="billing-tier">
-                <span><strong>{label}</strong><small>{quotaLabel}</small></span>
-              </div>
-            )
-          })}
-        </div>}
-        {plans?.policies.seller && <small>{tr('Đơn vị bán', 'Seller')} · {plans.policies.seller}</small>}
-        {plans && <div className="auth-actions">
-          {[[plans.policies.terms, tr('Điều khoản', 'Terms')], [plans.policies.privacy, tr('Riêng tư', 'Privacy')],
-            [plans.policies.refund, tr('Hoàn tiền', 'Refund policy')]].map(([url, label]) => url &&
-              <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>)}
-        </div>}
-        {plans?.pilot ? <>
-          <p>{tr('Premium tự bật cho mọi tài khoản LENEP trong giai đoạn thử.', 'Premium is automatically enabled for every LENEP account during testing.')}</p>
-          {!signedIn && <button className="button primary" onClick={signIn}>{tr('Đăng nhập để dùng Premium', 'Sign in to use Premium')}</button>}
-        </> : plans?.checkout && chosenPlan ? <>
-          <p>{tr('Trả trước, chủ động gia hạn. Mỗi kỳ bắt đầu sau khi kỳ hiện tại kết thúc hoặc từ lúc xác nhận nếu gói đã hết hạn.',
-            'Prepaid with manual renewal. A term begins when the current term ends or when payment is confirmed if access expired.')}</p>
-          {signedIn ? <>
-            {account?.account && <small>{tr('Tài khoản nhận gói', 'Account receiving access')} · {account.account}</small>}
-            <label className="match-choice"><input type="checkbox" checked={agree} onChange={event => setAgree(event.target.checked)}/>
-              {tr('Tôi đồng ý với điều khoản và xác nhận mua gói đã chọn cho tài khoản này.', 'I accept the terms and confirm this purchase for this account.')}</label>
-            <button className="button primary" disabled={busy || !agree} onClick={() => void run(async () => {
-              const result = await api<Order>('billing/orders', lang, { ...chosenPlan, consent: agree })
-              setSelected(result.id)
-              setAgree(false)
-              if (result.checkout && result.amount === chosenPlan.amount && result.days === chosenPlan.days &&
-                result.quota === chosenPlan.quota) window.location.assign(result.checkout)
-              else await loadAccount()
-            })}>{account?.premium ? tr('Gia hạn Premium', 'Renew Premium') : tr('Mua Premium', 'Buy Premium')}</button>
-          </> : <button className="button primary" onClick={signIn}>{tr('Đăng nhập để mua', 'Sign in to buy')}</button>}
-        </> : plans && <small>{tr('Thanh toán trực tuyến chưa mở.', 'Online checkout is currently unavailable.')}</small>}
-      </section>
+
+      {packages.map((item, idx) => {
+        const { name, badge, perDoc } = describePackage(item, idx)
+        const selectedTier = !!plans?.checkout && idx === activeIndex
+        const featured = item.days > 31 && item.days <= 185
+        return (
+          <section
+            key={`${item.amount}-${item.days}-${item.quota}`}
+            className={
+              'card billing-card billing-tier-card' +
+              (featured ? ' is-featured' : '') +
+              (selectedTier ? ' is-selected' : '')
+            }
+          >
+            <div className="billing-card-head">
+              <h2>{name}</h2>
+              {badge && <span className={'billing-badge' + (featured ? ' accent' : '')}>{badge}</span>}
+            </div>
+            <div className="billing-price">
+              <strong>{money(item.amount)}</strong>
+              <span>/ {item.days} {tr('ngày', 'days')}</span>
+            </div>
+            <div className="billing-quota-box">
+              <strong>
+                {new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en').format(item.quota)} {tr('lượt xuất', 'exports')}
+              </strong>
+              <small>
+                {tr(`Dùng trong suốt ${item.days} ngày (tính cả kỳ, ~${money(perDoc)}/lượt)`,
+                  `Total across the ${item.days}-day term (~${money(perDoc)}/doc)`)}
+              </small>
+            </div>
+            <ul>
+              <li>{tr('Gợi ý đánh dấu tự động', 'Automatic mark suggestions')}</li>
+              <li>{tr('Xuất hàng loạt bảng, CSV & Google Sheets', 'Batch export: tables, CSV & Sheets')}</li>
+              <li>{tr('Tối đa 100 dòng / lô · giữ số thứ tự', 'Up to 100 rows / batch · atomic numbering')}</li>
+            </ul>
+            {plans?.checkout && (
+              <button
+                type="button"
+                className={'button ' + (selectedTier ? 'primary' : 'subtle')}
+                aria-pressed={selectedTier}
+                onClick={() => setTierIndex(idx)}
+              >
+                {selectedTier ? tr('Đang chọn gói này', 'Selected') : tr('Chọn gói này', 'Select plan')}
+              </button>
+            )}
+          </section>
+        )
+      })}
     </div>
+
+    {plans?.checkout && chosenPlan && (
+      <section className="card billing-card billing-checkout-bar">
+        <div className="stack" style={{ gap: 6 }}>
+          <strong>
+            {tr('Gói đang chọn:', 'Selected plan:')}{' '}
+            {describePackage(chosenPlan, activeIndex).name} · {money(chosenPlan.amount)} / {chosenPlan.days} {tr('ngày', 'days')} ({new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en').format(chosenPlan.quota)} {tr('lượt suốt kỳ', 'exports total')})
+          </strong>
+          <small className="muted">
+            {tr('Trả trước, chủ động gia hạn. Kỳ mới nối tiếp ngày hết hạn nếu gói vẫn còn hạn.',
+              'Prepaid with manual renewal. Renewals extend from your current expiration date if still active.')}
+          </small>
+          {plans.policies.seller && <small className="muted">{tr('Đơn vị bán', 'Seller')} · {plans.policies.seller}</small>}
+          <div className="auth-actions">
+            {[[plans.policies.terms, tr('Điều khoản', 'Terms')], [plans.policies.privacy, tr('Riêng tư', 'Privacy')],
+              [plans.policies.refund, tr('Hoàn tiền', 'Refund policy')]].map(([url, label]) => url &&
+                <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>)}
+          </div>
+          {signedIn ? (
+            <>
+              {account?.account && <small>{tr('Tài khoản nhận gói', 'Account receiving access')} · {account.account}</small>}
+              <label className="match-choice">
+                <input type="checkbox" checked={agree} onChange={event => setAgree(event.target.checked)} />
+                {tr('Tôi đồng ý với điều khoản và xác nhận mua gói đã chọn cho tài khoản này.',
+                  'I accept the terms and confirm this purchase for this account.')}
+              </label>
+              <div>
+                <button className="button primary" disabled={busy || !agree} onClick={() => void run(async () => {
+                  const result = await api<Order>('billing/orders', lang, { ...chosenPlan, consent: agree })
+                  setSelected(result.id)
+                  setAgree(false)
+                  if (result.checkout && result.amount === chosenPlan.amount && result.days === chosenPlan.days &&
+                    result.quota === chosenPlan.quota) window.location.assign(result.checkout)
+                  else await loadAccount()
+                })}>{account?.premium ? tr('Gia hạn gói đã chọn', 'Renew selected plan') : tr('Mua gói đã chọn', 'Buy selected plan')}</button>
+              </div>
+            </>
+          ) : (
+            <div><button className="button primary" onClick={signIn}>{tr('Đăng nhập để mua', 'Sign in to buy')}</button></div>
+          )}
+        </div>
+      </section>
+    )}
+
+    {!plans?.pilot && !plans?.checkout && plans && (
+      <p className="muted">{tr('Thanh toán trực tuyến đang tạm đóng. Bạn vẫn có thể xem trước bảng giá các gói bên trên.', 'Online checkout is currently closed. You can review the upcoming package pricing above.')}</p>
+    )}
     {account && <>
       <section className="card billing-card stack">
         <h2>{tr('Gói của tôi', 'My plan')}</h2>

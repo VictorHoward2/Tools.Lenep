@@ -56,7 +56,7 @@ test('SEO HTML injects unique metadata, canonical URL, readable body content, an
     policies: { seller: 'LENEP', support: '' },
   })
   assert.match(pricing, /<title>Bảng giá · LENEP<\/title>/)
-  assert.match(pricing, /Miễn phí trong giai đoạn thử nghiệm/)
+  assert.match(pricing, /Đang mở dùng thử miễn phí/)
 
   const admin = renderSeoHtml(sampleIndex, '/admin', origin)
   assert.match(admin, /<meta name="robots" content="noindex, nofollow" \/>/)
