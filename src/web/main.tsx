@@ -762,6 +762,12 @@ function App() {
         {session && ((!session.user && view !== 'billing') || resetRequested) &&
           <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin} initialMode={authIntent}/>}
         {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} tr={tr} zone={zone} setZone={setZone} test={testLogin}
+          changePassword={async (currentPassword, newPassword) => {
+            await api('auth/change-password', lang, { currentPassword, newPassword })
+            await refreshSession()
+            setNotice(tr('Đã đổi mật khẩu. Các phiên đăng nhập khác đã được đăng xuất.',
+              'Password updated. Other active sessions have been signed out.'))
+          }}
           disconnect={() => task(tr('Đang ngắt Google Drive', 'Disconnecting Google Drive'), async () => {
             await saveDraft(); await api('disconnect', lang, {}); setDoc(undefined); setPreview(undefined); setSaveStatus(undefined)
             setLibraryResult(undefined); await refreshSession()

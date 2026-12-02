@@ -260,6 +260,41 @@ export function auth(db: Database, app: FastifyInstance) {
     return { ok: true }
   })
 
+  app.post<{ Body: { currentPassword?: string; newPassword?: string } }>('/api/auth/change-password', async (request, reply) => {
+    limit(request)
+    const user = await requireUser(request)
+    const { currentPassword, newPassword } = request.body ?? {}
+    if (!passwordValid(newPassword)) {
+      throw new InputError('Mật khẩu mới phải có từ 12 đến 256 ký tự.', 'Use a new password from 12 to 256 characters.')
+    }
+    const found = await row<{ password_hash: string | null }>(db, 'SELECT password_hash FROM app_users WHERE id=$1', [user.id])
+    if (!found?.password_hash) {
+      throw new InputError('Tài khoản này đăng nhập bằng Google nên chưa dùng mật khẩu riêng.',
+        'This account uses Google sign-in and does not have a local password.')
+    }
+    if (!passwordValid(currentPassword) || !await matchesPassword(currentPassword, found.password_hash)) {
+      throw new AuthError('Mật khẩu hiện tại không đúng.', 'The current password is incorrect.')
+    }
+    if (currentPassword === newPassword) {
+      throw new InputError('Mật khẩu mới cần khác mật khẩu hiện tại.', 'Choose a new password different from your current one.')
+    }
+    const passwordHash = await hashPassword(newPassword)
+    const token = opaque()
+    await tx(db, async client => {
+      await client.query('SELECT id FROM app_users WHERE id=$1 FOR UPDATE', [user.id])
+      const locked = await row<{ password_hash: string | null }>(client, 'SELECT password_hash FROM app_users WHERE id=$1', [user.id])
+      if (locked?.password_hash !== found.password_hash) {
+        throw new AuthError('Phiên đăng nhập vừa thay đổi. Hãy đăng nhập lại rồi thử lại.', 'Sign in again and retry changing your password.')
+      }
+      await client.query('UPDATE app_users SET password_hash=$2 WHERE id=$1', [user.id, passwordHash])
+      await client.query('DELETE FROM password_resets WHERE user_id=$1', [user.id])
+      await client.query('DELETE FROM website_sessions WHERE user_id=$1', [user.id])
+      await client.query('INSERT INTO website_sessions(digest,user_id) VALUES ($1,$2)', [digest(token), user.id])
+    })
+    reply.header('Set-Cookie', 'lenep=' + token + '; Max-Age=1209600' + cookieFlags)
+    return { ok: true }
+  })
+
   app.get<{ Params: { intent: string } }>('/api/oauth/:intent', async (request, reply) => {
     limit(request)
     const intent = request.params.intent

@@ -528,3 +528,90 @@ test('PostgreSQL: quản trị phân quyền, chống cấp kỳ lặp và lọc
       await get('overview', support, 403)
     } finally { await app.close() }
   }))
+
+test('PostgreSQL: đổi mật khẩu xác minh mật khẩu cũ, xoay phiên và chặn tài khoản Google không có mật khẩu', { skip: !url },
+  async () => withDb(async db => {
+    const { default: Fastify } = await import('fastify')
+    const { auth, AuthError } = await import('../src/server/auth.ts')
+    const { InputError } = await import('../src/core/docs.ts')
+    const app = Fastify()
+    auth(db, app)
+    app.setErrorHandler((error, _request, reply) => {
+      if (error instanceof AuthError) return reply.code(401).send({ error: error.message })
+      if (error instanceof InputError) return reply.code(409).send({ error: error.message })
+      return reply.code(500).send({ error: error instanceof Error ? error.message : String(error) })
+    })
+    const email = `pw-${randomUUID()}@example.invalid`
+    const firstPass = 'initial-password-123'
+    const nextPass = 'updated-password-456'
+    const extractCookie = (header: string | string[] | undefined) => {
+      const value = Array.isArray(header) ? header[0] : header
+      return value?.match(/lenep=([^;]+)/)?.[1] ?? ''
+    }
+    try {
+      const reg = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email, password: firstPass } })
+      assert.equal(reg.statusCode, 200, reg.body)
+      const cookieA = extractCookie(reg.headers['set-cookie'])
+      assert.ok(cookieA)
+
+      const secondLogin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: firstPass } })
+      assert.equal(secondLogin.statusCode, 200)
+      const cookieB = extractCookie(secondLogin.headers['set-cookie'])
+      assert.ok(cookieB)
+
+      const wrongCurrent = await app.inject({
+        method: 'POST', url: '/api/auth/change-password',
+        headers: { cookie: `lenep=${cookieA}` },
+        payload: { currentPassword: 'wrong-password-999', newPassword: nextPass },
+      })
+      assert.equal(wrongCurrent.statusCode, 401)
+
+      const tooShort = await app.inject({
+        method: 'POST', url: '/api/auth/change-password',
+        headers: { cookie: `lenep=${cookieA}` },
+        payload: { currentPassword: firstPass, newPassword: 'short' },
+      })
+      assert.equal(tooShort.statusCode, 409)
+
+      const samePass = await app.inject({
+        method: 'POST', url: '/api/auth/change-password',
+        headers: { cookie: `lenep=${cookieA}` },
+        payload: { currentPassword: firstPass, newPassword: firstPass },
+      })
+      assert.equal(samePass.statusCode, 409)
+
+      const changed = await app.inject({
+        method: 'POST', url: '/api/auth/change-password',
+        headers: { cookie: `lenep=${cookieA}` },
+        payload: { currentPassword: firstPass, newPassword: nextPass },
+      })
+      assert.equal(changed.statusCode, 200, changed.body)
+      const cookieC = extractCookie(changed.headers['set-cookie'])
+      assert.ok(cookieC && cookieC !== cookieA)
+
+      const sessA = (await app.inject({ method: 'GET', url: '/api/session', headers: { cookie: `lenep=${cookieA}` } })).json()
+      const sessB = (await app.inject({ method: 'GET', url: '/api/session', headers: { cookie: `lenep=${cookieB}` } })).json()
+      const sessC = (await app.inject({ method: 'GET', url: '/api/session', headers: { cookie: `lenep=${cookieC}` } })).json()
+      assert.equal(sessA.user, null)
+      assert.equal(sessB.user, null)
+      assert.equal(sessC.user.email, email)
+
+      const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: firstPass } })
+      assert.equal(oldLogin.statusCode, 401)
+      const newLogin = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password: nextPass } })
+      assert.equal(newLogin.statusCode, 200)
+
+      const googleUserId = randomUUID()
+      const googleToken = `google-sess-${randomUUID()}`
+      const { createHash } = await import('node:crypto')
+      await db.query('INSERT INTO app_users(id,email) VALUES ($1,$2)', [googleUserId, `g-${randomUUID()}@example.invalid`])
+      await db.query('INSERT INTO website_sessions(digest,user_id) VALUES ($1,$2)',
+        [createHash('sha256').update(googleToken).digest('base64url'), googleUserId])
+      const googleAttempt = await app.inject({
+        method: 'POST', url: '/api/auth/change-password',
+        headers: { cookie: `lenep=${googleToken}` },
+        payload: { currentPassword: firstPass, newPassword: nextPass },
+      })
+      assert.equal(googleAttempt.statusCode, 409)
+    } finally { await app.close() }
+  }))

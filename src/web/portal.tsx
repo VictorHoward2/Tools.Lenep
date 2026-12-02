@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowUpRight, Clock3, Ellipsis, FileText, FolderOpen, LogOut, Pencil, Search, Trash2 } from 'lucide-react'
 import type { Role } from './admin-panel.tsx'
@@ -72,18 +72,99 @@ export function AuthPanel({ session, tr, busy, submit, test, initialMode = 'logi
   </section>
 }
 
-export function AccountPanel({ session, tr, disconnect, logout, test, zone, setZone }: {
-  session: Session; tr: Translate; disconnect: () => void; logout: () => void; test: () => void
-  zone: string; setZone: (value: string) => void
+export function AccountPanel({ session, tr, disconnect, logout, changePassword, test, zone, setZone }: {
+  session: Session; tr: Translate; disconnect: () => void; logout: () => void
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
+  test: () => void; zone: string; setZone: (value: string) => void
 }) {
   const [input, setInput] = useState(zone)
   const [invalid, setInvalid] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [showPasswords, setShowPasswords] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [changing, setChanging] = useState(false)
+  const currentId = useId()
+  const newId = useId()
+  const helpId = useId()
+  const pwErrId = useId()
+  const currentRef = useRef<HTMLInputElement>(null)
+  const newRef = useRef<HTMLInputElement>(null)
+
+  async function submitPassword(event: FormEvent) {
+    event.preventDefault()
+    if (changing) return
+    setPwError('')
+    if (newPassword.length < 12 || newPassword.length > 256) {
+      setPwError(tr('Mật khẩu mới phải có từ 12 đến 256 ký tự.', 'Use a new password from 12 to 256 characters.'))
+      newRef.current?.focus()
+      return
+    }
+    if (newPassword === currentPassword) {
+      setPwError(tr('Mật khẩu mới cần khác mật khẩu hiện tại.', 'Choose a new password different from your current one.'))
+      newRef.current?.focus()
+      return
+    }
+    setChanging(true)
+    try {
+      await changePassword(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setShowPasswords(false)
+      setPwOpen(false)
+    } catch (failure) {
+      setPwError(failure instanceof Error ? failure.message : String(failure))
+      currentRef.current?.focus()
+    } finally {
+      setChanging(false)
+    }
+  }
+
   return <section className="card account-panel stack">
     <div><h2>{tr('Tài khoản LENEP', 'LENEP account')}</h2><p>{session.user?.email || tr('Tài khoản Google', 'Google account')}</p></div>
     <div className="auth-actions">
       {session.configured && !session.user?.google && <a className="button subtle" href="/api/oauth/link">{tr('Liên kết đăng nhập Google', 'Link Google sign-in')}</a>}
-      <button className="button subtle" onClick={logout}><LogOut size={16}/>{tr('Đăng xuất', 'Sign out')}</button>
+      <button type="button" className="button subtle" onClick={logout}><LogOut size={16}/>{tr('Đăng xuất', 'Sign out')}</button>
     </div>
+    {session.user?.local ? (
+      <details className="disclosure" open={pwOpen} onToggle={event => setPwOpen(event.currentTarget.open)}>
+        <summary>{tr('Đổi mật khẩu', 'Change password')}</summary>
+        <form className="stack disclosure-body" onSubmit={submitPassword}>
+          <label htmlFor={currentId}>{tr('Mật khẩu hiện tại', 'Current password')}</label>
+          <input ref={currentRef} id={currentId} name="currentPassword"
+            type={showPasswords ? 'text' : 'password'} autoComplete="current-password"
+            value={currentPassword} aria-invalid={!!pwError || undefined}
+            aria-describedby={pwError ? pwErrId : undefined}
+            onChange={event => { setCurrentPassword(event.target.value); if (pwError) setPwError('') }} required/>
+          <label htmlFor={newId}>{tr('Mật khẩu mới', 'New password')}</label>
+          <input ref={newRef} id={newId} name="newPassword"
+            type={showPasswords ? 'text' : 'password'} minLength={12} maxLength={256}
+            autoComplete="new-password" value={newPassword} aria-invalid={!!pwError || undefined}
+            aria-describedby={pwError ? `${helpId} ${pwErrId}` : helpId}
+            onChange={event => { setNewPassword(event.target.value); if (pwError) setPwError('') }} required/>
+          <small id={helpId} className="muted">
+            {tr('Từ 12 đến 256 ký tự, khác mật khẩu hiện tại. Các phiên đăng nhập khác sẽ được đăng xuất.',
+              '12 to 256 characters, different from your current password. Other active sessions will be signed out.')}
+          </small>
+          {pwError && <span id={pwErrId} className="field-error" role="alert" aria-live="polite">{pwError}</span>}
+          <div className="auth-actions">
+            <button type="submit" className="button primary" disabled={changing}>
+              {changing ? tr('Đang đổi mật khẩu...', 'Updating password...') : tr('Cập nhật mật khẩu', 'Update password')}
+            </button>
+            <button type="button" className="button subtle" aria-pressed={showPasswords}
+              onClick={() => setShowPasswords(visible => !visible)}>
+              {showPasswords ? tr('Ẩn mật khẩu', 'Hide passwords') : tr('Hiện mật khẩu', 'Show passwords')}
+            </button>
+          </div>
+        </form>
+      </details>
+    ) : (
+      <small className="muted">
+        {tr('Tài khoản này đăng nhập bằng Google nên không dùng mật khẩu riêng.',
+          'This account uses Google sign-in and does not use a separate LENEP password.')}
+      </small>
+    )}
     <hr/>
     <div><h2>Google Drive</h2><p>{session.account || (session.driveState === 'revoked' ?
       tr('Quyền đã bị thu hồi', 'Access revoked') : tr('Chưa kết nối', 'Disconnected'))}</p></div>
