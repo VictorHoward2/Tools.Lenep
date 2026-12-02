@@ -91,6 +91,10 @@
   color: var(--violet-dark);
 }
 
+.public-nav-lang {
+  display: none;
+}
+
 .public-nav-list a[aria-current="page"] {
   background: var(--tint);
   color: var(--violet-dark);
@@ -320,18 +324,23 @@
 .public-faq {
   display: grid;
   gap: 10px;
+  width: 100%;
   max-width: 820px;
+  min-width: 0;
 }
 
 .public-faq details {
   background: white;
   padding: 4px 14px;
+  min-width: 0;
 }
 
 .public-faq summary {
   min-height: 44px;
+  padding-block: 10px;
   display: flex;
   align-items: center;
+  line-height: 1.42;
 }
 
 .public-faq p {
@@ -383,9 +392,39 @@
 }
 
 @media (max-width: 820px) {
+  .public-brand {
+    margin-inline-end: auto;
+  }
+
   .public-nav .public-menu-trigger {
     display: inline-flex;
     anchor-name: --public-menu-btn;
+  }
+
+  .public-header-lang {
+    display: none;
+  }
+
+  .public-nav-lang {
+    display: block;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+    padding: 8px 6px 4px;
+  }
+
+  .public-menu-lang {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: .9rem;
+    font-weight: 600;
+    color: #3c3857;
+  }
+
+  .public-menu-lang select {
+    width: auto;
+    min-height: 40px;
   }
 
   .public-nav-list[popover] {
@@ -426,7 +465,20 @@
     gap: 6px;
   }
 
+  .public-brand {
+    gap: 8px;
+    font-size: 23px;
+  }
+
+  .public-brand .brand-icon,
+  .public-brand svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .public-nav .public-menu-trigger,
   .public-header-actions .button {
     padding-inline: 10px;
+    font-size: .86rem;
   }
 }

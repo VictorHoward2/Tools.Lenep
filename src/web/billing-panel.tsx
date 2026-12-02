@@ -19,7 +19,7 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(returned === 'plans' ? '' : returned)
-  const [tierIndex, setTierIndex] = useState(0)
+  const [tierIndex, setTierIndex] = useState<number | null>(null)
   const [agree, setAgree] = useState(false)
   const date = (value: string) => new Date(value).toLocaleString(lang)
   const money = (amount: number) => new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en', { style: 'currency', currency: 'VND' }).format(amount)
@@ -60,9 +60,12 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
   }, [waiting])
 
   const packages = plans?.packages?.length ? plans.packages : plans?.premium ? [plans.premium] : []
-  const activeIndex = tierIndex < packages.length ? tierIndex : 0
-  const chosenPlan = packages[activeIndex] ?? packages[0] ?? null
+  const activeIndex = tierIndex !== null && tierIndex < packages.length
+    ? tierIndex
+    : packages.length === 1 ? 0 : null
+  const chosenPlan = activeIndex !== null ? packages[activeIndex] ?? null : null
   const baseDailyRate = packages[0] ? packages[0].amount / packages[0].days : 0
+  const prioritizeAccount = !!(account && (account.premium || account.orders.some(order => ['creating', 'pending', 'review'].includes(order.state))))
 
   function describePackage(item: PlanOption, idx: number) {
     const name = item.days <= 31
@@ -80,8 +83,39 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
     return { name, badge, perDoc: Math.round(item.amount / item.quota) }
   }
 
+  const accountSections = account && <>
+    <section className="card billing-card stack">
+      <h2>{tr('Gói của tôi', 'My plan')}</h2>
+      <strong>{account.premium ? 'Premium' : tr('Miễn phí', 'Free')}</strong>
+      {account.expires && !account.pilot && <p>{account.premium ? tr('Hết hạn', 'Expires') : tr('Kỳ trước kết thúc', 'Previous term ended')} · {date(account.expires)}</p>}
+      {account.pilot && <p>{tr('Đang dùng Premium miễn phí trong giai đoạn thử.', 'Free Premium access is active during testing.')}</p>}
+      {account.current && !account.pilot && <p>{tr('Kỳ hiện tại', 'Current term')} · {date(account.current.ends)}<br/>
+        {account.current.used} {tr('đã dùng', 'used')} · {account.current.reserved} {tr('đang giữ', 'reserved')} · {
+          account.current.quota - account.current.used - account.current.reserved} {tr('còn lại', 'remaining')}</p>}
+      {account.support && <a href={'mailto:' + account.support}>{tr('Hỗ trợ thanh toán', 'Billing support')}</a>}
+    </section>
+    <section className="card billing-card stack">
+      <h2>{tr('Lịch sử đơn hàng', 'Order history')}</h2>
+      {!account.orders.length && <p>{tr('Chưa có đơn hàng.', 'No orders yet.')}</p>}
+      {account.orders.map(order => <div key={order.id} className={'billing-order' + (selected === order.id ? ' billing-order-selected' : '')}>
+        <div><strong>#{order.code} · {money(order.amount)}</strong>
+          <p>{status[order.state] ?? order.state} · {date(order.created)}</p></div>
+        <div className="auth-actions">
+          {order.checkout && <a className="button primary" href={order.checkout}>{tr('Mở thanh toán', 'Open checkout')}</a>}
+          {['creating', 'pending', 'review', 'expired', 'cancelled'].includes(order.state) &&
+            <button className="button subtle" disabled={busy} onClick={() => void run(async () => {
+              setSelected(order.id)
+              await api('billing/orders/' + order.id + '/check', lang, {})
+              await loadAccount()
+            })}>{tr('Kiểm tra trạng thái', 'Check status')}</button>}
+        </div>
+      </div>)}
+    </section>
+  </>
+
   return <div className="stack">
     {error && <div className="notice error" role="alert">{error}</div>}
+    {prioritizeAccount && accountSections}
     {plans?.pilot && (
       <div className="notice billing-pilot-bar">
         <span>
@@ -103,7 +137,7 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
         </div>
         <div className="billing-price">
           <strong>{money(0)}</strong>
-          <span>{tr('Không giới hạn thời gian', 'Free forever')}</span>
+          <span>/ {tr('mãi mãi', 'forever')}</span>
         </div>
         <div className="billing-quota-box">
           <strong>{tr('Từng tài liệu', 'Single documents')}</strong>
@@ -130,7 +164,9 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
           >
             <div className="billing-card-head">
               <h2>{name}</h2>
-              {badge && <span className={'billing-badge' + (featured ? ' accent' : '')}>{badge}</span>}
+              {selectedTier
+                ? <span className="billing-badge selected-badge">✓ {tr('Đang chọn', 'Selected')}</span>
+                : badge && <span className={'billing-badge' + (featured ? ' accent' : '')}>{badge}</span>}
             </div>
             <div className="billing-price">
               <strong>{money(item.amount)}</strong>
@@ -146,9 +182,8 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
               </small>
             </div>
             <ul>
-              <li>{tr('Gợi ý đánh dấu tự động', 'Automatic mark suggestions')}</li>
-              <li>{tr('Xuất hàng loạt bảng, CSV & Google Sheets', 'Batch export: tables, CSV & Sheets')}</li>
-              <li>{tr('Tối đa 100 dòng / lô · giữ số thứ tự', 'Up to 100 rows / batch · atomic numbering')}</li>
+              <li>{tr('Gợi ý đánh dấu & xuất hàng loạt bảng, CSV, Sheets (tối đa 100 dòng/lô)',
+                'Auto mark suggestions & batch export: tables, CSV, Sheets (up to 100 rows/batch)')}</li>
             </ul>
             {plans?.checkout && (
               <button
@@ -157,7 +192,7 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
                 aria-pressed={selectedTier}
                 onClick={() => setTierIndex(idx)}
               >
-                {selectedTier ? tr('Đang chọn gói này', 'Selected') : tr('Chọn gói này', 'Select plan')}
+                {selectedTier ? `✓ ${tr('Đang chọn gói này', 'Selected')}` : tr('Chọn gói này', 'Select plan')}
               </button>
             )}
           </section>
@@ -165,12 +200,26 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
       })}
     </div>
 
+    <p className="billing-shared-note">
+      {tr('Mọi gói trả phí đều mở khóa gợi ý đánh dấu tự động, xuất hàng loạt bảng / CSV / Google Sheets, giữ số thứ tự an toàn và dùng theo tổng lượt trong suốt thời hạn gói.',
+        'Every paid plan includes automatic mark suggestions, batch export from tables / CSV / Google Sheets, atomic numbering, and total quota across the full term.')}
+    </p>
+
+    {plans?.checkout && !chosenPlan && (
+      <section className="card billing-card billing-checkout-bar">
+        <p className="muted" style={{ margin: 0 }}>
+          {tr('Chọn một gói trả phí ở trên để xác nhận điều khoản và thanh toán nhanh qua VietQR.',
+            'Select a paid plan above to review terms and pay via VietQR.')}
+        </p>
+      </section>
+    )}
+
     {plans?.checkout && chosenPlan && (
       <section className="card billing-card billing-checkout-bar">
-        <div className="stack" style={{ gap: 6 }}>
+        <div className="stack" style={{ gap: 8 }}>
           <strong>
             {tr('Gói đang chọn:', 'Selected plan:')}{' '}
-            {describePackage(chosenPlan, activeIndex).name} · {money(chosenPlan.amount)} / {chosenPlan.days} {tr('ngày', 'days')} ({new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en').format(chosenPlan.quota)} {tr('lượt suốt kỳ', 'exports total')})
+            {describePackage(chosenPlan, activeIndex ?? 0).name} · {money(chosenPlan.amount)} / {chosenPlan.days} {tr('ngày', 'days')} ({new Intl.NumberFormat(lang === 'vi' ? 'vi-VN' : 'en').format(chosenPlan.quota)} {tr('lượt suốt kỳ', 'exports total')})
           </strong>
           <small className="muted">
             {tr('Trả trước, chủ động gia hạn. Kỳ mới nối tiếp ngày hết hạn nếu gói vẫn còn hạn.',
@@ -187,8 +236,10 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
               {account?.account && <small>{tr('Tài khoản nhận gói', 'Account receiving access')} · {account.account}</small>}
               <label className="match-choice">
                 <input type="checkbox" checked={agree} onChange={event => setAgree(event.target.checked)} />
-                {tr('Tôi đồng ý với điều khoản và xác nhận mua gói đã chọn cho tài khoản này.',
-                  'I accept the terms and confirm this purchase for this account.')}
+                <span>
+                  {tr('Tôi đồng ý với điều khoản và xác nhận mua gói đã chọn cho tài khoản này.',
+                    'I accept the terms and confirm this purchase for this account.')}
+                </span>
               </label>
               <div>
                 <button className="button primary" disabled={busy || !agree} onClick={() => void run(async () => {
@@ -211,34 +262,6 @@ export function BillingPanel({ lang, tr, signedIn, returned, refresh, signIn }: 
     {!plans?.pilot && !plans?.checkout && plans && (
       <p className="muted">{tr('Thanh toán trực tuyến đang tạm đóng. Bạn vẫn có thể xem trước bảng giá các gói bên trên.', 'Online checkout is currently closed. You can review the upcoming package pricing above.')}</p>
     )}
-    {account && <>
-      <section className="card billing-card stack">
-        <h2>{tr('Gói của tôi', 'My plan')}</h2>
-        <strong>{account.premium ? 'Premium' : tr('Miễn phí', 'Free')}</strong>
-        {account.expires && !account.pilot && <p>{account.premium ? tr('Hết hạn', 'Expires') : tr('Kỳ trước kết thúc', 'Previous term ended')} · {date(account.expires)}</p>}
-        {account.pilot && <p>{tr('Đang dùng Premium miễn phí trong giai đoạn thử.', 'Free Premium access is active during testing.')}</p>}
-        {account.current && !account.pilot && <p>{tr('Kỳ hiện tại', 'Current term')} · {date(account.current.ends)}<br/>
-          {account.current.used} {tr('đã dùng', 'used')} · {account.current.reserved} {tr('đang giữ', 'reserved')} · {
-            account.current.quota - account.current.used - account.current.reserved} {tr('còn lại', 'remaining')}</p>}
-        {account.support && <a href={'mailto:' + account.support}>{tr('Hỗ trợ thanh toán', 'Billing support')}</a>}
-      </section>
-      <section className="card billing-card stack">
-        <h2>{tr('Lịch sử đơn hàng', 'Order history')}</h2>
-        {!account.orders.length && <p>{tr('Chưa có đơn hàng.', 'No orders yet.')}</p>}
-        {account.orders.map(order => <div key={order.id} className={'billing-order' + (selected === order.id ? ' billing-order-selected' : '')}>
-          <div><strong>#{order.code} · {money(order.amount)}</strong>
-            <p>{status[order.state] ?? order.state} · {date(order.created)}</p></div>
-          <div className="auth-actions">
-            {order.checkout && <a className="button primary" href={order.checkout}>{tr('Mở thanh toán', 'Open checkout')}</a>}
-            {['creating', 'pending', 'review', 'expired', 'cancelled'].includes(order.state) &&
-              <button className="button subtle" disabled={busy} onClick={() => void run(async () => {
-                setSelected(order.id)
-                await api('billing/orders/' + order.id + '/check', lang, {})
-                await loadAccount()
-              })}>{tr('Kiểm tra trạng thái', 'Check status')}</button>}
-          </div>
-        </div>)}
-      </section>
-    </>}
+    {!prioritizeAccount && accountSections}
   </div>
 }

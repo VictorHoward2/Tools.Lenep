@@ -54,6 +54,9 @@ export function AutoMarkPanel({ suggestions, fields, remaining, busy, tr, apply,
                   }}/>
                   <span><strong>{item.text}</strong>{label !== item.text && <small>{label}</small>}</span></label>
                 <button type="button" className="link-button" aria-expanded={expanded === key}
+                  aria-label={expanded === key
+                    ? tr(`Thu gọn gợi ý "${label}" (${item.text})`, `Collapse suggestion "${label}" (${item.text})`)
+                    : tr(`Chỉnh gợi ý "${label}" (${item.text})`, `Edit suggestion "${label}" (${item.text})`)}
                   aria-controls={'mark-suggestion-' + key} onClick={() => setExpanded(expanded === key ? '' : key)}>
                   {expanded === key ? tr('Thu gọn', 'Collapse') : tr('Chỉnh', 'Edit')}</button>
               </div>
@@ -93,11 +96,20 @@ export function AutoMarkPanel({ suggestions, fields, remaining, busy, tr, apply,
     })}
     {pendingFormat && <p className="muted" role="status">{tr('Chọn cách đọc ngày hoặc số cho các vị trí đang chọn.', 'Confirm the date or number format for the selected locations.')}</p>}
     {chosen.length > remaining && <p className="muted" role="status">{tr(`Có thể thêm tối đa ${remaining} vị trí.`, `You can add up to ${remaining} locations.`)}</p>}
-    <div className="auth-actions selection-actions">
-      {!!suggestions.length && <button type="button" className="button primary" disabled={busy || pendingFormat || !chosen.length || chosen.length > remaining}
-        onClick={() => apply(chosen)}>{chosen.length ? tr(`Thêm ${chosen.length} vị trí`, `Add ${chosen.length} locations`) :
-          tr('Thêm vị trí đã chọn', 'Add selected locations')}</button>}
-      <button type="button" className="button subtle" onClick={close}>{tr('Đóng', 'Close')}</button>
+    <div className="auto-mark-bar stack">
+      {!!suggestions.length && (
+        <small className="muted" role="status">
+          {chosen.length
+            ? tr(`Đã chọn ${chosen.length} vị trí`, `${chosen.length} locations selected`)
+            : tr('Chọn các vị trí bên trên để thêm vào mẫu.', 'Select suggested locations above to add.')}
+        </small>
+      )}
+      <div className="auth-actions selection-actions">
+        {!!suggestions.length && <button type="button" className="button primary" disabled={busy || pendingFormat || !chosen.length || chosen.length > remaining}
+          onClick={() => apply(chosen)}>{chosen.length ? tr(`Thêm ${chosen.length} vị trí`, `Add ${chosen.length} locations`) :
+            tr('Thêm vị trí đã chọn', 'Add selected locations')}</button>}
+        <button type="button" className="button subtle" onClick={close}>{tr('Đóng', 'Close')}</button>
+      </div>
     </div>
   </section>
 }

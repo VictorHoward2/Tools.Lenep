@@ -16,7 +16,10 @@ type Batch = Omit<Summary, 'started'> & {
   retried: string[]
 }
 type Sheet = { id: string; title: string; tabs: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }[]; cells?: Cell[][] }
-type Props = { file: string; lang: Language; zone: string; tr: Translate; premium: boolean; upgrade: () => void }
+type Props = {
+  file: string; lang: Language; zone: string; tr: Translate; premium: boolean
+  upgrade: () => void; openLibrary: () => void; openWorkspace: () => void
+}
 type Csv = { text: string; delimiter: string; header: boolean; upload?: boolean; start?: { row: number; column: number } }
 
 function letter(index: number) {
@@ -82,8 +85,10 @@ function importGrid(draft: BatchDraft, grid: Cell[][], source: 'csv' | 'sheets',
   return { ...draft, source, columns, rows, bindings, aliases, key: key || undefined }
 }
 
-export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
+export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary, openWorkspace }: Props) {
   const [templates, setTemplates] = useState<LibraryDoc[]>([])
+  const [hasDocs, setHasDocs] = useState(false)
+  const [templatesLoaded, setTemplatesLoaded] = useState(false)
   const [list, setList] = useState<Summary[]>([])
   const [template, setTemplate] = useState(file)
   const [batch, setBatch] = useState<Batch>()
@@ -123,7 +128,8 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
   const initialize = useEffectEvent(async () => {
     await run(async () => {
       const [library, history] = await Promise.all([api<LibraryDoc[]>('documents', lang), api<Summary[]>(path, lang)])
-      setTemplates(library.filter(item => item.configured)); setList(history)
+      setHasDocs(library.length > 0)
+      setTemplates(library.filter(item => item.configured)); setList(history); setTemplatesLoaded(true)
     })
   })
   useEffect(() => { void initialize() }, [])
@@ -230,17 +236,32 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade }: Props) {
 
   if (!batch || !draft) return <section className="card stack">
     {error && <div className="notice error" role="alert">{error}</div>}
-    <form className="form-grid" onSubmit={event => {
-      event.preventDefault()
-      if (template) void run(async () => install(await api(path, lang, { file: template, zone })))
-    }}>
-      <label>{tr('Mẫu tài liệu', 'Document template')}<select value={template} onChange={event => setTemplate(event.target.value)} required>
-        <option value="">{tr('Chọn mẫu đã cấu hình', 'Select a saved template')}</option>
-        {templates.map(item => <option key={item.file_id} value={item.file_id}>{item.display_name || item.title}</option>)}
-      </select></label>
-      {premium ? <button className="button primary" disabled={busy || !template}>{tr('Tạo lô mới', 'Create batch')}</button> :
-        <button type="button" className="button primary" onClick={upgrade}>{tr('Xem gói Premium', 'View Premium plan')}</button>}
-    </form>
+    {templatesLoaded && !templates.length ? (
+      <div className="notice stack">
+        <p style={{ margin: 0 }}>
+          {tr('Bạn cần đánh dấu và lưu một mẫu trước khi tạo lô.',
+            'You need to mark fields and save a template before creating a batch.')}
+        </p>
+        <div className="auth-actions">
+          <button type="button" className="button primary" onClick={hasDocs ? openLibrary : openWorkspace}>
+            {hasDocs ? tr('Chọn tài liệu để đánh dấu', 'Choose a document to mark') : tr('Mở Google Docs', 'Open Google Docs')}
+          </button>
+          {!premium && <button type="button" className="button subtle" onClick={upgrade}>{tr('Xem gói Premium', 'View Premium plan')}</button>}
+        </div>
+      </div>
+    ) : (
+      <form className="form-grid" onSubmit={event => {
+        event.preventDefault()
+        if (template) void run(async () => install(await api(path, lang, { file: template, zone })))
+      }}>
+        <label>{tr('Mẫu tài liệu', 'Document template')}<select value={template} onChange={event => setTemplate(event.target.value)} required>
+          <option value="">{tr('Chọn mẫu đã cấu hình', 'Select a saved template')}</option>
+          {templates.map(item => <option key={item.file_id} value={item.file_id}>{item.display_name || item.title}</option>)}
+        </select></label>
+        {premium ? <button className="button primary" disabled={busy || !template}>{tr('Tạo lô mới', 'Create batch')}</button> :
+          <button type="button" className="button primary" onClick={upgrade}>{tr('Xem gói Premium', 'View Premium plan')}</button>}
+      </form>
+    )}
     <h2>{tr('Lô tài liệu', 'Document batches')}</h2>
     {list.map(item => <button key={item.id} className="button subtle batch-list-item" disabled={busy} onClick={() =>
       void run(async () => install(await api(path + '/' + item.id, lang)))}>

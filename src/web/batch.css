@@ -28,18 +28,20 @@
 .billing-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .billing-card { padding: 1.2rem; }
 .billing-card ul { padding-inline-start: 1.15rem; margin: 0; display: grid; gap: .4rem; color: #46425c; font-size: .9rem; line-height: 1.48; }
-.billing-tier-card { display: flex; flex-direction: column; gap: .85rem; }
+.billing-tier-card { display: flex; flex-direction: column; gap: .75rem; }
 .billing-tier-card .button { margin-top: auto; width: 100%; }
-.billing-tier-card.is-featured { border-color: #bfb4fa; box-shadow: 0 6px 20px #5447c614; }
-.billing-tier-card.is-selected { border-color: var(--violet); box-shadow: 0 0 0 2px #5447c626; }
-.billing-card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.billing-card-head h2 { font-size: 1.05rem; margin: 0; }
+.billing-tier-card.is-featured { border-color: #d6cffb; }
+.billing-tier-card.is-selected { border-color: var(--violet); background: #fcfbff; box-shadow: 0 0 0 2px #5447c626; }
+.billing-card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.6rem; }
+.billing-card-head h2 { font-size: 1.02rem; margin: 0; line-height: 1.25; }
 .billing-badge { padding: 2px 8px; border-radius: 999px; font-size: .76rem; font-weight: 700; white-space: nowrap; background: var(--tint); color: var(--violet-dark); }
-.billing-badge.accent { background: var(--violet); color: #fff; }
+.billing-badge.accent { background: #ebe5ff; color: var(--violet-dark); border: 1px solid #d2c6fb; }
+.billing-badge.selected-badge { background: var(--violet); color: #fff; }
 .billing-badge.subtle-badge { background: #f1f0f7; color: var(--muted); }
-.billing-price { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
-.billing-price strong { font-size: 1.55rem; line-height: 1.15; letter-spacing: -.03em; color: #221e38; }
-.billing-price span { color: var(--muted); font-size: .9rem; }
+.billing-price { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; min-height: 2.2rem; }
+.billing-price strong { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.03em; color: #221e38; }
+.billing-price span { color: var(--muted); font-size: .88rem; }
+.billing-shared-note { margin: 0; font-size: .88rem; color: var(--muted); }
 .billing-quota-box { padding: .6rem .75rem; border-radius: 8px; background: #f8f6ff; border: 1px solid #e7e1fc; display: grid; gap: 2px; }
 .billing-quota-box strong { color: var(--violet-dark); font-size: .94rem; }
 .billing-quota-box small { color: #56516f; font-size: .82rem; line-height: 1.38; }

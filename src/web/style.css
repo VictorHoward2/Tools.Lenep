@@ -128,11 +128,15 @@ input::placeholder { color: #747286; }
 .mark-matches button { width: 100%; white-space: normal; text-align: start; justify-content: start; }
 .match-context { overflow-wrap: anywhere; white-space: pre-wrap; }
 .match-context mark { padding: 0 1px; color: #35236b; background: #eee8ff; }
-.mark-matches .match-choice {
-  display: flex; align-items: center; gap: 9px; padding: 6px 8px; min-height: 44px;
-  border: 1px solid var(--border); border-radius: 6px; color: #342b56; background: white; cursor: pointer;
+.stack .match-choice, .match-choice {
+  display: flex; align-items: flex-start; gap: 9px; font-weight: 500; text-align: start; cursor: pointer;
 }
-.match-choice input { width: auto; margin: 0; flex: none; }
+.mark-matches .match-choice {
+  align-items: center; padding: 6px 8px; min-height: 44px;
+  border: 1px solid var(--border); border-radius: 6px; color: #342b56; background: white;
+}
+.match-choice input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--violet); }
+.mark-matches .match-choice input { margin-top: 0; }
 .match-choice:has(input:checked) { border-color: #bfb4fa; background: #f6f3ff; }
 .mark-words { display: flex; flex-wrap: wrap; gap: 5px; }
 .mark-words button { max-width: 100%; min-width: 40px; padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; }
@@ -247,10 +251,12 @@ td small { display: block; color: var(--muted); margin-top: 3px; }
 .auto-mark-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-block: 4px; }
 .auto-mark-group-head h3 { color: var(--muted); font-size: .84rem; font-weight: 700; }
 .auto-mark-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
-.auto-mark-row .match-choice { display: flex; align-items: center; gap: 8px; min-height: 41px; padding: 6px; border-radius: 7px; cursor: pointer; }
+.auto-mark-row .match-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 6px; border-radius: 7px; cursor: pointer; }
+.auto-mark-row .match-choice input { width: 22px; height: 22px; }
 .auto-mark-row .match-choice strong { font-weight: 600; }
 .auto-mark-row .match-choice small { display: block; color: var(--muted); font-weight: 400; }
-.auto-mark-group-head .link-button, .auto-mark-row .link-button { font-size: .84rem; }
+.auto-mark-group-head .link-button, .auto-mark-row .link-button { font-size: .84rem; min-height: 44px; min-width: 44px; padding-inline: 8px; justify-content: center; }
+.auto-mark-bar { gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); background: white; }
 .auto-mark-settings:not([hidden]) { display: grid; gap: 8px; padding: 8px 9px 12px; background: #faf9ff; }
 .field-error { color: #8e3040; display: block; font-size: .86rem; margin-top: 3px; }
 .old-value { color: var(--muted); overflow-wrap: anywhere; }
@@ -332,7 +338,7 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .paper [data-start] { scroll-margin: 86px 0 15px; }
   .fields-card { overflow: visible; }
   .card-head .mobile-doc-name { display: block; overflow-wrap: anywhere; }
-  .fields-card .card-foot {
+  .fields-card .card-foot, .auto-mark-bar {
     position: sticky; bottom: 0; z-index: 2; background: white; border-radius: 0 0 12px 12px;
     padding-bottom: max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 12px #2420440e;
   }
@@ -369,7 +375,7 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .preview-card .preview-limits { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) and (pointer: coarse) {
-  .fields-card:has(:is(textarea,input:not([type="checkbox"])):focus) .card-foot { position: static; }
+  .fields-card:has(:is(textarea,input:not([type="checkbox"])):focus) :is(.card-foot, .auto-mark-bar) { position: static; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
