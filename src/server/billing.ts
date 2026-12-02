@@ -21,12 +21,37 @@ export type Order = {
 const select = 'SELECT * FROM billing_orders'
 const mailer = process.env.SMTP_URL && process.env.SMTP_FROM ? nodemailer.createTransport(process.env.SMTP_URL) : undefined
 
-function price() {
-  const amount = Number(process.env.LENEP_PREMIUM_PRICE_VND), days = Number(process.env.LENEP_PREMIUM_TERM_DAYS),
-    quota = Number(process.env.LENEP_PREMIUM_QUOTA)
+export type PlanOption = { amount: number; days: number; quota: number; currency: 'VND' }
+
+function validPlan(amount: number, days: number, quota: number): PlanOption | null {
   if (!Number.isInteger(amount) || amount < 1 || amount > 2_000_000_000 ||
     !Number.isInteger(days) || days < 1 || days > 366 || !Number.isInteger(quota) || quota < 1 || quota > 1_000_000) return null
-  return { amount, days, quota, currency: 'VND' as const }
+  return { amount, days, quota, currency: 'VND' }
+}
+
+export function parsePlanOptions(rawPlans = process.env.LENEP_PREMIUM_PLANS,
+  single: { amount?: string; days?: string; quota?: string } = {
+    amount: process.env.LENEP_PREMIUM_PRICE_VND,
+    days: process.env.LENEP_PREMIUM_TERM_DAYS,
+    quota: process.env.LENEP_PREMIUM_QUOTA,
+  }): PlanOption[] {
+  const list: PlanOption[] = []
+  const seen = new Set<string>()
+  for (const part of (rawPlans ?? '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean)) {
+    const [a, d, q] = part.split(':').map(Number)
+    const option = validPlan(a, d, q)
+    if (option) {
+      const key = `${option.amount}:${option.days}:${option.quota}`
+      if (!seen.has(key)) { seen.add(key); list.push(option) }
+    }
+  }
+  if (list.length) return list
+  const fallback = validPlan(Number(single.amount), Number(single.days), Number(single.quota))
+  return fallback ? [fallback] : []
+}
+
+function price() {
+  return parsePlanOptions()[0] ?? null
 }
 
 function policies() {
@@ -160,8 +185,10 @@ export async function manualPaymentReview(db: Database, code: number, action: 'a
 }
 
 export function publicPlans(provider = paymentProvider()) {
+  const packages = parsePlanOptions()
   return {
-    premium: price(),
+    premium: packages[0] ?? null,
+    packages,
     pilot: premiumPilotOpen(),
     checkout: checkoutEnabled(provider),
     policies: policies(),
@@ -178,11 +205,12 @@ export function billingRoutes(db: Database, app: FastifyInstance, requireUser: R
       support: process.env.LENEP_SUPPORT_EMAIL || '' }
   })
   app.post<{ Body: { amount?: number; days?: number; quota?: number; consent?: boolean } }>('/api/billing/orders', async request => {
-    const user = await requireUser(request), plan = price()
-    if (!plan || !provider || !checkoutEnabled(provider)) throw new InputError(
+    const user = await requireUser(request), plans = parsePlanOptions()
+    if (!plans.length || !provider || !checkoutEnabled(provider)) throw new InputError(
       'Chưa mở thanh toán trực tuyến.', 'Online checkout is currently unavailable.')
     const quoted = request.body
-    if (quoted?.consent !== true || quoted.amount !== plan.amount || quoted.days !== plan.days || quoted.quota !== plan.quota) {
+    const plan = plans.find(item => item.amount === quoted?.amount && item.days === quoted?.days && item.quota === quoted?.quota)
+    if (quoted?.consent !== true || !plan) {
       throw new InputError('Hãy tải lại và xác nhận giá cùng điều khoản hiện hành.', 'Reload and confirm the current price and terms.')
     }
     const order = await tx(db, async client => {

@@ -833,8 +833,8 @@ export function PublicPages({
         <h2>{tr('3. Hoàn tiền', '3. Refunds')}</h2>
         <p>
           {tr(
-            'Yêu cầu hoàn tiền đối với giao dịch lỗi kỹ thuật hoặc thanh toán nhầm được xử lý qua kênh thanh toán của đơn vị bán sau khi đối chiếu mã đơn hàng. Khi đã hoàn tiền, kỳ Premium gắn với đơn hàng tương ứng sẽ bị thu hồi.',
-            'Refund requests for technical failures or duplicate payments are processed through the seller’s payment channel after verifying the order code. Once refunded, the Premium term tied to that order is revoked.',
+            'LENEP hoàn tiền 100% trong vòng 7 ngày kể từ thời điểm thanh toán nếu phát sinh lỗi kỹ thuật phía hệ thống không khắc phục được hoặc thanh toán nhầm và tài khoản chưa sử dụng lượt xuất nào của kỳ đó. Giao dịch hoàn tiền được xử lý qua kênh thanh toán của đơn vị bán sau khi đối chiếu mã đơn hàng, đồng thời kỳ Premium tương ứng sẽ bị thu hồi.',
+            'LENEP issues a 100% refund within 7 days of payment for unresolved system technical errors or mistaken payments where no exports from that term have been used. Refunds are processed through the seller’s payment channel after verifying the order code, and the corresponding Premium term is revoked.',
           )}
         </p>
       </article>

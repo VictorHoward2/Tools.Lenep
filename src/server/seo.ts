@@ -5,6 +5,7 @@ export type PublicPlanSummary = {
   pilot: boolean
   checkout: boolean
   premium: { amount: number; days: number; quota: number; currency: 'VND' } | null
+  packages?: { amount: number; days: number; quota: number; currency: 'VND' }[]
   policies: { seller: string; support: string }
 }
 
@@ -38,11 +39,15 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
           </ol>`,
       }
     case '/bang-gia': {
-      const priceText = plan?.pilot
-        ? 'Miễn phí trong giai đoạn thử nghiệm.'
-        : plan?.premium
-          ? `${new Intl.NumberFormat('vi-VN').format(plan.premium.amount)} VND / ${plan.premium.days} ngày (${plan.premium.quota} lượt xuất thành công).`
-          : 'Đang cập nhật bảng giá mở bán.'
+      const list = plan?.packages?.length ? plan.packages : plan?.premium ? [plan.premium] : []
+      const tierItems = list
+        .map(item => `<li>${new Intl.NumberFormat('vi-VN').format(item.amount)} VND / ${item.days} ngày · ${new Intl.NumberFormat('vi-VN').format(item.quota)} lượt xuất thành công</li>`)
+        .join('')
+      const statusText = plan?.pilot
+        ? '<p><strong>Trạng thái hiện tại:</strong> Miễn phí trong giai đoạn thử nghiệm.</p>'
+        : plan?.checkout
+          ? '<p><strong>Trạng thái hiện tại:</strong> Đang mở đăng ký trả trước.</p>'
+          : '<p><strong>Trạng thái hiện tại:</strong> Thanh toán trực tuyến chưa mở.</p>'
       return {
         h1: 'Bảng giá và gói dịch vụ LENEP',
         bodyHtml: `
@@ -53,7 +58,8 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
             <li>Xem trước Trước / Sau và lưu từng tài liệu.</li>
           </ul>
           <h2>Gói LENEP Premium</h2>
-          <p><strong>Trạng thái:</strong> ${escapeHtml(priceText)}</p>
+          ${statusText}
+          ${tierItems ? `<ul>${tierItems}</ul>` : ''}
           <ul>
             <li>Gợi ý vùng đánh dấu tự động trên tài liệu mới.</li>
             <li>Xuất hàng loạt từ bảng LENEP, CSV UTF-8 và Google Sheets (tối đa 100 dòng, 80 cột mỗi lô).</li>
@@ -120,7 +126,7 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
           <h2>1. Cơ chế trả trước</h2>
           <p>Gói Premium sử dụng theo kỳ trả trước, không tự động trừ tiền định kỳ. Gia hạn trước hạn sẽ cộng nối tiếp vào cuối kỳ hiện tại.</p>
           <h2>2. Đối soát và hoàn tiền</h2>
-          <p>Giao dịch bất thường được đưa vào trạng thái Cần đối soát. Yêu cầu hoàn tiền hợp lệ được xử lý qua kênh thanh toán của đơn vị bán và thu hồi kỳ Premium tương ứng.</p>`,
+          <p>Giao dịch bất thường được đưa vào trạng thái Cần đối soát. LENEP hoàn 100% trong vòng 7 ngày kể từ lúc thanh toán nếu phát sinh lỗi kỹ thuật phía hệ thống không khắc phục được hoặc thanh toán nhầm và tài khoản chưa sử dụng lượt xuất nào của kỳ đó; khi đã hoàn tiền, kỳ Premium tương ứng sẽ bị thu hồi.</p>`,
       }
     case '/dang-nhap':
       return {
