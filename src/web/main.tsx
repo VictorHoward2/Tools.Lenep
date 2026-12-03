@@ -765,7 +765,8 @@ function App() {
           returned={billingReturn} refresh={refreshSession} signIn={() => go('workspace')}/>}
         {session && ((!session.user && view !== 'billing') || resetRequested) &&
           <AuthPanel session={session} tr={tr} busy={!!busy} submit={authSubmit} test={testLogin} initialMode={authIntent}/>}
-        {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} tr={tr} zone={zone} setZone={setZone} test={testLogin}
+        {session?.user && !resetRequested && view === 'account' && <AccountPanel session={session} lang={lang} tr={tr} zone={zone} setZone={setZone} test={testLogin}
+          openBilling={() => go('billing')}
           changePassword={async (currentPassword, newPassword) => {
             await api('auth/change-password', lang, { currentPassword, newPassword })
             await refreshSession()
