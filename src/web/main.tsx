@@ -206,8 +206,14 @@ function App() {
   }, [])
   useEffect(() => {
     function onPopState() {
-      setPublicPath(matchPublicPath(location.pathname))
-      setAuthIntent(new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login')
+      const nextPublicPath = matchPublicPath(location.pathname)
+      const params = new URLSearchParams(location.search)
+      setPublicPath(nextPublicPath)
+      setAuthIntent(params.get('mode') === 'register' ? 'register' : 'login')
+      if (nextPublicPath !== null && !params.get('billing')) {
+        setView('workspace')
+        setViewStack([])
+      }
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -234,6 +240,8 @@ function App() {
     if (target === '/dang-nhap' && showPublic && publicPath) {
       setLastPublicPath(publicPath)
     }
+    setView('workspace')
+    setViewStack([])
     const nextUrl = target === '/dang-nhap' && mode === 'register' ? '/dang-nhap?mode=register' : target
     if (location.pathname + location.search !== nextUrl) {
       window.history.pushState(null, '', nextUrl)
@@ -823,7 +831,7 @@ function App() {
           {session?.adminRole && <button className="button subtle" onClick={() => task(tr('Đang mở quản trị', 'Opening admin'), async () => {
             await saveDraft(); location.assign('/admin')
           })}>{tr('Quản trị', 'Admin')}</button>}
-          <button className="button subtle" onClick={() => go('billing')}>{tr('Bảng giá', 'Plans')}</button>
+          <button className="button subtle" onClick={() => session?.user ? go('billing') : navigatePublic('/bang-gia')}>{tr('Bảng giá', 'Plans')}</button>
           <label className="language"><span className="sr-only">{tr('Ngôn ngữ giao diện', 'Interface language')}</span>
             <select value={lang} onChange={event => setLang(event.target.value as Language)}><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
           <button className="mobile-help button subtle" type="button" aria-label={tr('Hướng dẫn', 'Help')}
