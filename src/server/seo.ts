@@ -83,7 +83,7 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
         bodyHtml: `
           <h2>Kênh hỗ trợ kỹ thuật &amp; đơn hàng</h2>
           ${support}
-          <p>Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ, vui lòng chỉ cung cấp mã đơn hàng hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.</p>
+          <p>Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ, vui lòng cung cấp mã đơn hàng hoặc mã lô.</p>
           <h2>Câu hỏi thường gặp</h2>
           <ul>
             <li><strong>LENEP có đọc toàn bộ Google Drive không?</strong> Không. Ứng dụng chỉ dùng phạm vi drive.file kết hợp Google Picker cho các tệp bạn chọn.</li>

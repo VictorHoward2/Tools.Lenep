@@ -947,8 +947,8 @@ export function PublicPages({
           </p>
           <p className="muted">
             {tr(
-              'Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ về lô tài liệu hoặc đơn thanh toán, vui lòng chỉ gửi mã đơn hàng (#code) hoặc mã lô — không gửi nội dung hợp đồng hay dữ liệu nhạy cảm.',
-              'Expected response time: within 24 business hours. When requesting help with a batch or payment order, share only your order code or batch ID — never send confidential document contents.',
+              'Thời gian phản hồi dự kiến: trong vòng 24 giờ làm việc. Khi gửi yêu cầu hỗ trợ về lô tài liệu hoặc đơn thanh toán, vui lòng kèm theo mã đơn hàng (#code) hoặc mã lô.',
+              'Expected response time: within 24 business hours. When requesting help with a batch or payment order, please include your order code or batch ID.',
             )}
           </p>
         </section>
