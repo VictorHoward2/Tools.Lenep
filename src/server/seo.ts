@@ -95,27 +95,31 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       return {
         h1: 'Điều khoản sử dụng LENEP',
         bodyHtml: `
-          <p>Đơn vị bán / vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
-          <h2>1. Phạm vi dịch vụ</h2>
-          <p>LENEP cung cấp công cụ web hỗ trợ đánh dấu vùng biến trên Google Docs, kiểm tra quy tắc dữ liệu, xem trước thay đổi và tạo bản sao hoặc xuất hàng loạt qua API chính thức của Google.</p>
-          <h2>2. Tài khoản và nội dung người dùng</h2>
-          <p>Người dùng tự bảo mật thông tin đăng nhập và chịu trách nhiệm về tính hợp pháp của tài liệu và dữ liệu nguồn.</p>
-          <h2>3. Gói Miễn phí và Premium</h2>
-          <p>Giá, kỳ hạn và hạn mức tại thời điểm xác nhận đơn hàng được ghi nhận cố định cho đơn hàng đó.</p>
-          <h2>4. Thanh toán, thuế và hóa đơn</h2>
-          <p>Các gói cá nhân niêm yết giá trọn gói bằng VND tại Bảng giá; hệ thống gửi email xác nhận tự động gắn với mã đơn (#order_code) và chưa hỗ trợ xuất hóa đơn GTGT doanh nghiệp.</p>`,
+          <p>Đơn vị cung cấp và vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
+          <p>LENEP là công cụ web hỗ trợ đánh dấu vùng biến trên Google Docs, kiểm tra quy tắc dữ liệu, xem trước kết quả và tạo bản sao hoặc xuất hàng loạt từ bảng LENEP, CSV và Google Sheets. Xem kênh hỗ trợ tại <a href="/ho-tro">Hỗ trợ</a>.</p>
+          <h2>1. Tài khoản và quyền sử dụng tài liệu</h2>
+          <p>Bạn bảo mật thông tin đăng nhập LENEP và bảo đảm có quyền hợp pháp để mở, sao chép và xuất các tài liệu, bảng dữ liệu đưa vào hệ thống, kể cả khi chứa thông tin của bên thứ ba.</p>
+          <h2>2. Từ mẫu đến bản xuất</h2>
+          <p>Lưu cấu hình mẫu ghi vùng đánh dấu NamedRange vào tệp Docs mở. Chọn Tạo bản sao để giữ nguyên nội dung mẫu gốc; chọn Ghi vào tài liệu hiện có sẽ cập nhật trực tiếp tệp đang mở. Hãy tự kiểm tra lại tên đối tác, số tiền, ngày ký và từng dòng dữ liệu trước khi phát hành hợp đồng.</p>
+          <h2>3. Gói dịch vụ và hạn mức</h2>
+          <p>Xem gói Miễn phí và Premium trả trước tại <a href="/bang-gia">Bảng giá</a>. 1 lượt tương ứng 1 tài liệu tạo thành công từ lô xuất; không tự động gia hạn.</p>
+          <h2>4. Thanh toán, chứng từ và hỗ trợ</h2>
+          <p>Các gói cá nhân niêm yết giá trọn gói bằng VND qua payOS và chưa hỗ trợ xuất hóa đơn GTGT doanh nghiệp. Nếu đã chuyển tiền nhưng gói chưa kích hoạt, hãy bấm Kiểm tra trạng thái trong Lịch sử đơn hàng hoặc gửi mã đơn (#code) tới <a href="/ho-tro">Hỗ trợ</a>. Xem thêm <a href="/hoan-tien">Chính sách hoàn tiền</a>.</p>
+          <h2>5. Quyền và trách nhiệm của hai bên</h2>
+          <p>LENEP bảo vệ dữ liệu theo <a href="/rieng-tu">Chính sách quyền riêng tư</a> và xử lý đối soát minh bạch; không điều khoản nào hạn chế quyền hợp pháp của bạn theo pháp luật Việt Nam.</p>`,
       }
     case '/rieng-tu':
       return {
-        h1: 'Chính sách riêng tư và Dữ liệu Google',
+        h1: 'Chính sách quyền riêng tư và Dữ liệu Google',
         bodyHtml: `
           <p>Đơn vị vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
-          <h2>1. Dữ liệu LENEP thực sự lưu trữ</h2>
-          <p>LENEP lưu email tài khoản, mật khẩu băm scrypt, định danh Google, phiên web (14 ngày), luồng OAuth tạm (10 phút), mã đặt lại mật khẩu (30 phút), token OAuth mã hóa AES-256-GCM trong PostgreSQL, cấu hình vùng đánh dấu, bản nháp, bản xem trước, lô xuất và đơn hàng.</p>
-          <h2>2. Phạm vi truy cập Google API</h2>
-          <p>LENEP chỉ xin quyền Google Drive theo từng tệp (drive.file) thông qua Google Picker cho Docs/Sheets bạn chọn, không quét toàn bộ Drive và không dùng dữ liệu tài liệu để huấn luyện AI hay chia sẻ cho bên thứ ba.</p>
-          <h2>3. Ngắt kết nối và xóa dữ liệu</h2>
-          <p>Người dùng có thể ngắt kết nối Google Drive trong mục Tài khoản hoặc thu hồi quyền ở Google Account. Yêu cầu xóa tài khoản qua Hỗ trợ sẽ xóa thông tin đăng nhập, mẫu và nháp; dữ liệu đơn hàng được lưu giữ hoặc ẩn danh theo nghĩa vụ kế toán áp dụng.</p>`,
+          <p>LENEP chỉ truy cập từng tệp Google Docs, Google Sheets hoặc thư mục bạn chủ động chọn qua Google Picker và các bản sao do chính LENEP tạo ra. LENEP lưu thông tin tài khoản, token mã hóa, cấu hình mẫu, bản nháp, bản xem trước, dữ liệu dòng lô xuất và lịch sử lưu để phục vụ sử dụng liên tục và đối soát.</p>
+          <h2>1. Đăng nhập Google và kết nối Drive</h2>
+          <p>Đăng nhập Google chỉ xin quyền nhận diện (openid, email) và không mở được tệp Drive. Kết nối Google Drive dùng phạm vi drive.file theo từng tệp chọn qua Picker; việc dán URL không tự cấp thêm quyền mới.</p>
+          <h2>2. Dữ liệu xử lý và bên nhận dữ liệu</h2>
+          <p>Ngoài Google LLC (để xử lý tệp theo lệnh bạn), payOS chỉ nhận mã đơn và số tiền VND (không nhận nội dung hợp đồng), và email hỗ trợ/SMTP chỉ dùng cho thông báo tài khoản, đơn hàng và hỗ trợ. LENEP không bán dữ liệu, không quảng cáo và tuân thủ Google API Services User Data Policy (bao gồm Limited Use — không dùng dữ liệu Workspace để huấn luyện AI/ML).</p>
+          <h2>3. Bảo vệ, lưu giữ, ngắt kết nối và xóa dữ liệu</h2>
+          <p>Mật khẩu dùng scrypt, token Drive mã hóa AES-256-GCM, phiên web 14 ngày. Bạn có thể bấm Ngắt kết nối trong Tài khoản và kết nối, thu hồi quyền ở Google Account hoặc gửi yêu cầu xóa tài khoản qua <a href="/ho-tro">Hỗ trợ</a>; yêu cầu dữ liệu cá nhân được phản hồi trong 02 ngày làm việc và xử lý trong 20 ngày (tối đa 30 ngày với trường hợp phức tạp).</p>`,
       }
     case '/hoan-tien':
       return {
