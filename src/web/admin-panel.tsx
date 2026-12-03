@@ -77,6 +77,7 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
   const [data, setData] = useState<Overview | Listing<Order | AccountRow | Batch | Audit>>()
   const [detail, setDetail] = useState<Detail>()
   const [detailId, setDetailId] = useState('')
+  const [detailHistory, setDetailHistory] = useState<Array<{ kind: Detail['kind']; id: string }>>([])
   const detailPane = useRef<HTMLElement>(null)
   const [evidence, setEvidence] = useState<Evidence>()
   const [action, setAction] = useState<Action>()
@@ -108,7 +109,7 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
     operator_role: tr('Đổi vai trò', 'Changed role'), operator_note: tr('Ghi chú hỗ trợ', 'Support note'),
   }
   const badge = (value: string) => <span className={'admin-status admin-status-' + value}>{status[value] ?? value}</span>
-  function closeDetail() { setDetail(undefined); setAction(undefined); setEvidence(undefined); setDetailId('') }
+  function closeDetail() { setDetail(undefined); setAction(undefined); setEvidence(undefined); setDetailId(''); setDetailHistory([]) }
   function navigate(target: Tab, update: Partial<Filter> = {}) {
     closeDetail(); setError(''); setQuery(update.q ?? ''); setData(undefined)
     setTab(target); setFilter({ ...empty, ...update })
@@ -132,7 +133,10 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)) }
     finally { setBusy(false) }
   }
-  async function open(kind: Detail['kind'], id: string) {
+  async function open(kind: Detail['kind'], id: string, recordHistory = false) {
+    if (recordHistory && detail && detailId && (detail.kind !== kind || detailId !== id)) {
+      setDetailHistory(stack => [...stack.slice(-9), { kind: detail.kind, id: detailId }])
+    }
     const path = apiPath + kind + '/' + encodeURIComponent(id)
     if (kind === 'orders') setDetail({ kind, data: await api<OrderDetail>(path, lang) })
     else if (kind === 'accounts') {
@@ -141,7 +145,13 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
     } else setDetail({ kind, data: await api<BatchDetail>(path, lang) })
     setDetailId(id); setAction(undefined); setEvidence(undefined)
   }
-  function show(kind: Detail['kind'], id: string) { void run(() => open(kind, id)) }
+  function show(kind: Detail['kind'], id: string) { void run(() => open(kind, id, true)) }
+  function backDetail() {
+    const previous = detailHistory[detailHistory.length - 1]
+    if (!previous) return
+    setDetailHistory(stack => stack.slice(0, -1))
+    void run(() => open(previous.kind, previous.id, false))
+  }
   function searchEverywhere(event: FormEvent) {
     event.preventDefault()
     const value = global.trim().replace(/^#/, '')
@@ -389,7 +399,16 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
           {!data && !error && <p role="status">{tr('Đang tải…', 'Loading…')}</p>}
         </section>
         {detail && <aside ref={detailPane} className="card admin-card admin-detail stack" aria-label={tr('Chi tiết', 'Details')}>
-          <button className="button subtle admin-close" onClick={closeDetail} disabled={busy}><ArrowLeft size={16}/>{tr('Đóng chi tiết', 'Close details')}</button>
+          <div className="auth-actions">
+            {detailHistory.length > 0 && (
+              <button type="button" className="button subtle" onClick={backDetail} disabled={busy}>
+                <ArrowLeft size={16}/>{tr('Quay lại', 'Back')}
+              </button>
+            )}
+            <button type="button" className="button subtle admin-close" onClick={closeDetail} disabled={busy}>
+              {detailHistory.length > 0 ? tr('Đóng chi tiết', 'Close') : <><ArrowLeft size={16}/>{tr('Đóng chi tiết', 'Close details')}</>}
+            </button>
+          </div>
           {details()}
           {action && <ConfirmAction key={action.path + JSON.stringify(action.payload)} action={action} busy={busy} tr={tr}
             cancel={() => setAction(undefined)} send={payload => void run(async () => {

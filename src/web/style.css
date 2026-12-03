@@ -31,7 +31,12 @@ a { color: var(--violet-dark); }
 .nav:hover { background: #f7f6fa; color: #333148; }
 .nav.active { color: var(--violet-dark); font-weight: 700; background: var(--tint); }
 .foot { margin-top: auto; }
-.connection { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding: 16px 8px 5px; }
+.connection {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 4px;
+  border: 0; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px;
+  padding: 14px 8px 8px; background: transparent; text-align: left; cursor: pointer;
+}
+.connection:hover { background: #f7f6fa; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #a09eae; flex: none; }
 .dot.online { background: #278861; }
 .connection div { min-width: 0; }
@@ -319,12 +324,12 @@ textarea[aria-invalid="true"] { border-color: #aa374c; }
   .mobile-brand .brand-icon, .mobile-brand .brand svg { width: 34px; height: 34px; }
   .mobile-help { display: inline-flex; width: 44px; padding: 0; }
   .mobile-nav {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
     padding: 5px var(--phone-right) 6px var(--phone-left); background: white; border-bottom: 1px solid var(--border);
   }
   .mobile-nav button {
     display: grid; place-items: center; align-content: center; gap: 3px; padding: 5px 2px; min-height: 50px;
-    border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: none; font-size: .75rem; font-weight: 600;
+    border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: none; font-size: .72rem; font-weight: 600;
   }
   .mobile-nav button[aria-current] { color: var(--violet-dark); background: var(--tint); font-weight: 700; }
   .content { padding: 17px var(--phone-right) calc(28px + env(safe-area-inset-bottom)) var(--phone-left); }

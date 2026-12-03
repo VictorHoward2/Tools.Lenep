@@ -61,10 +61,10 @@ export function AuthPanel({ session, tr, busy, submit, test, initialMode = 'logi
       </p>}
     </form>
     <div className="auth-actions">
-      {mode !== 'login' && <button className="button subtle" onClick={() => {
+      {mode !== 'login' && <button type="button" className="button subtle" onClick={() => {
         if (resetToken) { window.history.replaceState(null, '', location.pathname); location.reload() }
         else setMode('login')
-      }}>{captions.login}</button>}
+      }}>← {tr('Quay lại đăng nhập', 'Back to sign in')}</button>}
       {mode === 'login' && <>
         <button className="link-button" onClick={() => setMode('register')}>{captions.register}</button>
         <button className="link-button" onClick={() => setMode('forgot')}>{tr('Quên mật khẩu', 'Forgot password')}</button>

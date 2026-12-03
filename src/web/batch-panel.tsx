@@ -249,6 +249,9 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary
               'Pick a saved template to import rows from a table, CSV, or Google Sheets.')}
           </small>
         </div>
+        <button type="button" className="button subtle" onClick={openLibrary}>
+          <FolderOpen size={16}/>{tr('Thư viện mẫu', 'Template library')}
+        </button>
       </div>
       {templatesLoaded && !templates.length ? (
         <div className="notice stack">

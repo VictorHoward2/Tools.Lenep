@@ -2,8 +2,9 @@ import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from '
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowUpRight, Check, ChevronRight, CircleHelp, Clock3, Cloud, Copy, FileText, FolderOpen, Grid2X2,
-  Highlighter, Link2, LoaderCircle, Pencil, Plus, Redo2, Save, Settings2, Sparkles, Trash2, Undo2, Unlink,
+  ArrowLeft, ArrowUpRight, Check, ChevronRight, CircleHelp, Clock3, Cloud, Copy, CreditCard, FileSpreadsheet,
+  FileText, FolderOpen, Grid2X2, Highlighter, Link2, LoaderCircle, Pencil, Plus, Redo2, Save, Settings2,
+  Sparkles, Trash2, Undo2, Unlink,
 } from 'lucide-react'
 import './style.css'
 import type { Block, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
@@ -91,9 +92,11 @@ function App() {
   const oauthFailed = new URLSearchParams(location.search).get('oauth') === 'failed'
   const adminRoute = location.pathname === '/admin'
   const [publicPath, setPublicPath] = useState<PublicPath | null>(() => matchPublicPath(location.pathname))
+  const [lastPublicPath, setLastPublicPath] = useState<PublicPath>('/')
   const [authIntent, setAuthIntent] = useState<'login' | 'register'>(() =>
     new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login')
   const [view, setView] = useState<View>(() => adminRoute ? 'admin' : billingReturn ? 'billing' : 'workspace')
+  const [viewStack, setViewStack] = useState<View[]>([])
   const [doc, setDoc] = useState<Doc>()
   const [library, setLibrary] = useState<LibraryDoc[]>([])
   const [history, setHistory] = useState<Job[]>([])
@@ -190,6 +193,9 @@ function App() {
   }, [lang, publicPath, showPublic])
 
   function navigatePublic(target: PublicPath, mode?: 'login' | 'register') {
+    if (target === '/dang-nhap' && showPublic && publicPath) {
+      setLastPublicPath(publicPath)
+    }
     const nextUrl = target === '/dang-nhap' && mode === 'register' ? '/dang-nhap?mode=register' : target
     if (location.pathname + location.search !== nextUrl) {
       window.history.pushState(null, '', nextUrl)
@@ -204,7 +210,7 @@ function App() {
   function enterApp() {
     if (location.pathname !== '/') window.history.pushState(null, '', '/')
     setPublicPath('/')
-    if (session?.user && session.account && !doc) void openLibrary().catch(problem)
+    if (session?.user && session.account && !doc && view === 'workspace') void openLibrary().catch(problem)
     else window.scrollTo({ top: 0 })
   }
 
@@ -296,6 +302,7 @@ function App() {
   useEffect(() => { completeSave() }, [previewJob?.id, previewJob?.state])
 
   async function openLibrary() {
+    if (view !== 'library') setViewStack(stack => [...stack.slice(-9), view])
     setView('library')
     window.scrollTo({ top: 0 })
     setLibrary(await api<LibraryDoc[]>('documents', lang))
@@ -313,6 +320,7 @@ function App() {
     setPreview(undefined); setSaveStatus(undefined); setSaveError(''); setLibraryResult(undefined)
     setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
     setShowDocChooser(false)
+    if (view !== 'workspace') setViewStack(stack => [...stack.slice(-9), view])
     setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
     undo.current = []; redo.current = []
     window.scrollTo({ top: 0 })
@@ -335,11 +343,22 @@ function App() {
     }
   }
 
-  function go(target: View, selectedHistoryId?: string) {
+  function go(target: View, selectedHistoryId?: string, pushHistory = true) {
     if (!session?.user && target !== 'workspace' && target !== 'billing') return
     task(tr('Đang mở', 'Opening'), async () => {
       await saveDraft()
-      if (target === 'library') { await openLibrary(); return }
+      if (target === 'library') {
+        if (!pushHistory) setViewStack(stack => stack.slice(0, -1))
+        else if (view !== 'library') setViewStack(stack => [...stack.slice(-9), view])
+        setView('library')
+        window.scrollTo({ top: 0 })
+        setLibrary(await api<LibraryDoc[]>('documents', lang))
+        return
+      }
+      if (target !== view) {
+        if (pushHistory) setViewStack(stack => [...stack.slice(-9), view])
+        else setViewStack(stack => stack.slice(0, -1))
+      }
       setView(target)
       window.scrollTo({ top: 0 })
       if (target === 'history') {
@@ -348,6 +367,12 @@ function App() {
       }
       if (target === 'account') await refreshSession()
     })
+  }
+
+  function goBack() {
+    const previous = viewStack[viewStack.length - 1]
+    if (!previous) return
+    go(previous, undefined, false)
   }
 
   function changeEdit(next: Edit) {
@@ -691,6 +716,16 @@ function App() {
     workspace: tr('Mở Google Docs', 'Open Google Docs'), library: tr('Thư viện mẫu', 'Template library'),
     history: tr('Lịch sử cập nhật', 'Update history'), batches: tr('Xuất hàng loạt', 'Batch export'), billing: tr('Gói LENEP', 'LENEP plans'), admin: tr('Quản trị LENEP', 'LENEP admin'), account: tr('Tài khoản và kết nối', 'Account and connections'),
   }
+  const shortTitles: Record<View, string> = {
+    workspace: doc ? tr('Mẫu đang mở', 'Active template') : tr('Mở Docs', 'Open Docs'),
+    library: tr('Thư viện', 'Templates'),
+    history: tr('Lịch sử', 'History'),
+    batches: tr('Xuất lô', 'Batches'),
+    billing: tr('Gói LENEP', 'Plans'),
+    admin: tr('Quản trị', 'Admin'),
+    account: tr('Tài khoản', 'Account'),
+  }
+  const previousView = viewStack.length ? viewStack[viewStack.length - 1] : undefined
   const brand = <div className="brand"><Brand size={38}/></div>
 
   if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
@@ -713,23 +748,27 @@ function App() {
       {brand}
       {session?.user && <div className="rail">
         <button className={'nav ' + (view === 'workspace' ? 'active' : '')} onClick={() => go('workspace')}><Grid2X2 size={18}/>{pageTitles.workspace}</button>
-        <button className={'nav ' + (view === 'library' ? 'active' : '')} disabled={!session?.user} onClick={() => go('library')}><FolderOpen size={18}/>{pageTitles.library}</button>
-        <button className={'nav ' + (view === 'history' ? 'active' : '')} disabled={!session?.user} onClick={() => go('history')}><Clock3 size={18}/>{pageTitles.history}</button>
+        <button className={'nav ' + (view === 'library' ? 'active' : '')} onClick={() => go('library')}><FolderOpen size={18}/>{pageTitles.library}</button>
+        <button className={'nav ' + (view === 'batches' ? 'active' : '')} onClick={() => openBatches()}><FileSpreadsheet size={18}/>{pageTitles.batches}</button>
+        <button className={'nav ' + (view === 'history' ? 'active' : '')} onClick={() => go('history')}><Clock3 size={18}/>{pageTitles.history}</button>
       </div>}
       <div className="rail foot">
+        {session?.user && <button className={'nav ' + (view === 'billing' ? 'active' : '')} onClick={() => go('billing')}><CreditCard size={18}/>{pageTitles.billing}</button>}
         <button className="nav" onClick={() => navigatePublic(session?.user ? '/huong-dan' : '/')}><FileText size={18}/>{session?.user ? tr('Hướng dẫn & Demo', 'Guide & Demo') : tr('Trang giới thiệu', 'Overview')}</button>
         <button className="nav" onClick={() => setShowHelp(!showHelp)}><CircleHelp size={18}/>{tr('Hướng dẫn nhanh', 'Quick help')}</button>
         {session?.user && <button className={'nav ' + (view === 'account' ? 'active' : '')} onClick={() => go('account')}>
           <Settings2 size={18}/>{tr('Tài khoản', 'Account')}</button>}
-        {session?.user && <div className="connection"><span className={session.account ? 'dot online' : 'dot'}/><div><strong>Google Drive</strong>
-          <small>{session.account || tr('Chưa kết nối', 'Disconnected')}</small></div></div>}
+        {session?.user && <button type="button" className="connection" onClick={() => go('account')}><span className={session.account ? 'dot online' : 'dot'}/><div><strong>Google Drive</strong>
+          <small>{session.account || tr('Chưa kết nối', 'Disconnected')}</small></div></button>}
       </div>
     </aside>
     <main id="workspace">
       <header className="top">
         <div className="mobile-brand">{brand}</div>
         <div className="auth-actions">
-          {!session?.user && <button className="button subtle" onClick={() => navigatePublic('/')}>{tr('Giới thiệu', 'Overview')}</button>}
+          {!session?.user && <button className="button subtle" onClick={() => navigatePublic(lastPublicPath)}>
+            <ArrowLeft size={16}/>{lastPublicPath === '/' ? tr('Trang chủ', 'Home') : tr('Quay lại', 'Back')}
+          </button>}
           {session?.adminRole && <button className="button subtle" onClick={() => task(tr('Đang mở quản trị', 'Opening admin'), async () => {
             await saveDraft(); location.assign('/admin')
           })}>{tr('Quản trị', 'Admin')}</button>}
@@ -743,19 +782,28 @@ function App() {
       {session?.user && !resetRequested && <nav className="mobile-nav" aria-label={tr('Điều hướng chính', 'Main navigation')}>
         {([
           ['workspace', Grid2X2, tr('Mở Docs', 'Open Docs')], ['library', FolderOpen, tr('Thư viện', 'Templates')],
-          ['history', Clock3, tr('Lịch sử', 'History')], ['account', Settings2, tr('Tài khoản', 'Account')],
+          ['batches', FileSpreadsheet, tr('Xuất lô', 'Batches')], ['history', Clock3, tr('Lịch sử', 'History')],
+          ['account', Settings2, tr('Tài khoản', 'Account')],
         ] as const).map(([target, Icon, label]) => <button key={target} type="button"
-          aria-label={pageTitles[target]} aria-current={view === target ? 'page' : undefined} onClick={() => go(target)}>
+          aria-label={pageTitles[target]} aria-current={view === target ? 'page' : undefined}
+          onClick={() => target === 'batches' ? openBatches() : go(target)}>
           <Icon size={19} aria-hidden="true"/><span>{label}</span>
         </button>)}
       </nav>}
       <section className="content">
         <div className="masthead">
           <h1>{view === 'billing' ? pageTitles.billing : session?.user ? view === 'workspace' && doc ? tr('Đánh dấu & điền mẫu', 'Mark & fill template') : pageTitles[view] : 'LENEP'}</h1>
-          {session?.user && view === 'workspace' && doc && <button className="button subtle"
-            aria-expanded={showDocChooser} onClick={() => setShowDocChooser(value => !value)}>
-            <FolderOpen size={16}/>{showDocChooser ? tr('Đóng bộ chọn', 'Close chooser') : tr('Đổi tài liệu', 'Switch document')}
-          </button>}
+          <div className="auth-actions">
+            {session?.user && previousView && previousView !== view && (
+              <button type="button" className="button subtle" onClick={goBack}>
+                <ArrowLeft size={16}/>{tr('Quay lại', 'Back')} · {shortTitles[previousView]}
+              </button>
+            )}
+            {session?.user && view === 'workspace' && doc && !preview && <button className="button subtle"
+              aria-expanded={showDocChooser} onClick={() => setShowDocChooser(value => !value)}>
+              <FolderOpen size={16}/>{showDocChooser ? tr('Đóng bộ chọn', 'Close chooser') : tr('Đổi tài liệu', 'Switch document')}
+            </button>}
+          </div>
         </div>
         {showHelp && <div className="notice"><CircleHelp size={18}/>{tr('Mở tài liệu, đánh dấu và đặt quy tắc cho từng trường, lưu cấu hình rồi duyệt thay đổi trước khi ghi.', 'Open a document, mark fields and set their rules, save the template, then review changes before writing.')}</div>}
         {busy && <div className="notice" role="status"><LoaderCircle size={17} className="spin"/>{busy}</div>}
@@ -780,7 +828,7 @@ function App() {
           logout={() => task(tr('Đang đăng xuất', 'Signing out'), async () => {
             await saveDraft(); await api('auth/logout', lang, {}); setDoc(undefined); setPreview(undefined); setSaveStatus(undefined)
             setHistoryJobId(undefined); setLibraryResult(undefined); setSaveError('')
-            setLibrary([]); setHistory([]); setView('workspace'); await refreshSession()
+            setLibrary([]); setHistory([]); setViewStack([]); setView('workspace'); await refreshSession()
           })}/>}
         {session?.user && !resetRequested && view === 'library' && <>
           {libraryResult && <JobPanel job={libraryResult} tr={tr} adopt={() => adopt(libraryResult)}
@@ -803,7 +851,6 @@ function App() {
           })}/>
         </>}
         {session?.user && !resetRequested && view === 'history' && <>
-          <button className="button subtle" onClick={() => openBatches()}>{tr('Lô tài liệu', 'Document batches')}</button>
           {historyJob && <JobPanel job={historyJob} tr={tr} adopt={() => adopt(historyJob)}
             pdf={() => downloadPdf('save/' + historyJob.id + '/pdf', historyJob.title + '.pdf')}
             close={() => setHistoryJobId(undefined)} closeLabel={tr('Đóng chi tiết lần lưu', 'Close save details')}
@@ -813,7 +860,7 @@ function App() {
         </>}
         {session?.user && !resetRequested && view === 'batches' &&
           <BatchPanel file={batchFile} lang={lang} zone={zone} tr={tr} premium={session.premium} upgrade={() => go('billing')}
-            openLibrary={() => { void openLibrary() }} openWorkspace={() => go('workspace')}/>}
+            openLibrary={() => go('library')} openWorkspace={() => go('workspace')}/>}
         {session?.user && !resetRequested && view === 'workspace' && workspace()}
       </section>
     </main>
@@ -840,6 +887,8 @@ function App() {
         </form>
         <button type="button" className="button subtle" disabled={!!busy || !session?.account} onClick={() => openPicker(false)}>
           <FolderOpen size={17}/>{pickerExpected ? tr('Chọn đúng tệp trong Picker', 'Select the same file in Picker') : tr('Chọn từ Drive', 'Choose from Drive')}</button>
+        {!doc && <button type="button" className="button subtle" disabled={!!busy} onClick={() => go('library')}>
+          <FileText size={16}/>{tr('Thư viện mẫu', 'Template library')}</button>}
       </div>
       {!doc && session.testMode && <button className="link-button" disabled={!!busy} onClick={() =>
         task(tr('Đang mở hồ sơ thử', 'Opening the test fixture'), async () => {
@@ -999,14 +1048,14 @@ function App() {
             <details className="disclosure fill-actions">
               <summary>{tr('Tùy chọn', 'Options')}</summary>
               <div className="auth-actions">
-            {doc.editable && <button className="button subtle" disabled={!!busy} onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
-              await saveDraft(); setDirty(false); setEditing(true); setPane('document')
-              window.scrollTo({ top: 0 })
-            })}><Highlighter size={16}/>{tr('Đánh dấu lại', 'Edit marked fields')}</button>}
             <button className="button subtle" disabled={!!busy} onClick={() => task(tr('Đang tạo lần cập nhật', 'Starting an update'), () =>
               open(doc.id, { newDraft: true }))}><Plus size={16}/>{tr('Lần mới', 'New update')}</button>
               </div>
             </details>
+            {doc.editable && <button type="button" className="button subtle" disabled={!!busy} onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
+              await saveDraft(); setDirty(false); setEditing(true); setPane('document')
+              window.scrollTo({ top: 0 })
+            })}><Highlighter size={16}/>{tr('Đánh dấu lại', 'Edit marks')}</button>}
             <button className="button primary" disabled={!!busy || invalidInput} onClick={() => showPreview()}>
               {tr('Xem trước', 'Preview')}<ChevronRight size={16}/></button>
           </>}</div>}
@@ -1196,7 +1245,13 @@ function App() {
     const visibleRows = showUnchanged ? current.rows : changedRows
     return <section className="card preview-card">
       <div className="card-head"><div className="doc-icon purple"><Sparkles size={19}/></div><div>
-        <h2>{tr('Xem trước thay đổi', 'Review changes')}</h2><small>{doc.title}</small></div></div>
+        <h2>{tr('Xem trước thay đổi', 'Review changes')}</h2><small>{doc.title}</small></div>
+        {(!previewJob || ['conflict', 'void'].includes(previewJob.state)) && (
+          <button type="button" className="button subtle" style={{ marginInlineStart: 'auto' }} disabled={submittingSave} onClick={() => {
+            setPreview(undefined); setSaveStatus(undefined); setSaveError(''); window.scrollTo({ top: 0 })
+          }}><ArrowLeft size={16}/>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu', 'Edit data')}</button>
+        )}
+      </div>
       {(submittingSave || previewJob || saveError) && <div className="preview-save-status" ref={previewStatus}>
         {submittingSave && <p className="notice" role="status"><LoaderCircle size={17} className="spin"/>
           {tr('Đang gửi yêu cầu lưu', 'Submitting save')}</p>}
