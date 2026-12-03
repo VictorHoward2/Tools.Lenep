@@ -18,7 +18,28 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 a { color: var(--violet-dark); }
 :focus-visible { outline: 2px solid #725df4; outline-offset: 3px; }
-.app { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.app { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); background: transparent; }
+.page-bg-grid {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background-image:
+    linear-gradient(to right, rgba(84, 71, 198, .048) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(84, 71, 198, .048) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .page-bg-grid::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    opacity: var(--pg-active, 0); transition: opacity .25s ease;
+    background: radial-gradient(280px circle at var(--pg-x, -200px) var(--pg-y, -200px), rgba(114, 93, 244, .11), transparent 72%);
+  }
+  .page-bg-grid::after {
+    content: ""; position: absolute; width: 32px; height: 32px; pointer-events: none;
+    left: var(--pg-cell-x, -64px); top: var(--pg-cell-y, -64px);
+    background: rgba(114, 93, 244, .16);
+    box-shadow: 0 0 0 1px rgba(84, 71, 198, .22), 0 0 24px 6px rgba(114, 93, 244, .10);
+    opacity: var(--pg-active, 0); transition: opacity .22s ease;
+  }
+}
 .sidebar {
   display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
   background: #fff; border-right: 1px solid var(--border); padding: 30px 18px 22px;

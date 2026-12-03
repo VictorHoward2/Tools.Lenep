@@ -82,6 +82,44 @@ function renderBlock(block: Block, regions: Region[], active: string, choose: (i
   })
 }
 
+function PageGridBackground() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const media = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+    const el = ref.current
+    if (!el || !media.matches) return
+    let raf = 0
+    let x = -200
+    let y = -200
+    const flush = () => {
+      raf = 0
+      el.style.setProperty('--pg-x', `${x}px`)
+      el.style.setProperty('--pg-y', `${y}px`)
+      el.style.setProperty('--pg-cell-x', `${Math.floor(x / 32) * 32}px`)
+      el.style.setProperty('--pg-cell-y', `${Math.floor(y / 32) * 32}px`)
+      el.style.setProperty('--pg-active', '1')
+    }
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      x = event.clientX
+      y = event.clientY
+      if (!raf) raf = window.requestAnimationFrame(flush)
+    }
+    const onLeave = () => {
+      if (raf) { window.cancelAnimationFrame(raf); raf = 0 }
+      el.style.setProperty('--pg-active', '0')
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    document.addEventListener('mouseleave', onLeave)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      window.removeEventListener('pointermove', onMove)
+      document.removeEventListener('mouseleave', onLeave)
+    }
+  }, [])
+  return <div ref={ref} className="page-bg-grid" aria-hidden="true"/>
+}
+
 function App() {
   const [lang, setLang] = useState<Language>(() => localStorage.getItem('lenep.language') === 'en' ? 'en' : 'vi')
   const tr = (vi: string, en: string) => lang === 'en' ? en : vi
@@ -733,22 +771,30 @@ function App() {
   const previousView = viewStack.length ? viewStack[viewStack.length - 1] : undefined
   const brand = <div className="brand"><Brand size={38}/></div>
 
-  if (view === 'admin' && session?.user && !resetRequested) return <AdminPanel lang={lang} tr={tr} role={session.adminRole}
-    logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>
+  if (view === 'admin' && session?.user && !resetRequested) return <>
+    <PageGridBackground/>
+    <AdminPanel lang={lang} tr={tr} role={session.adminRole}
+      logout={async () => { await api('auth/logout', lang, {}); await refreshSession() }}/>
+  </>
 
-  if (showPublic && publicPath) return <PublicPages
-    path={publicPath}
-    lang={lang}
-    setLang={setLang}
-    tr={tr}
-    signedIn={!!session?.user}
-    navigate={path => navigatePublic(path)}
-    openAuth={mode => navigatePublic('/dang-nhap', mode)}
-    enterApp={enterApp}
-    refreshSession={refreshSession}
-  />
+  if (showPublic && publicPath) return <>
+    <PageGridBackground/>
+    <PublicPages
+      path={publicPath}
+      lang={lang}
+      setLang={setLang}
+      tr={tr}
+      signedIn={!!session?.user}
+      navigate={path => navigatePublic(path)}
+      openAuth={mode => navigatePublic('/dang-nhap', mode)}
+      enterApp={enterApp}
+      refreshSession={refreshSession}
+    />
+  </>
 
-  return <div className="app">
+  return <>
+    <PageGridBackground/>
+    <div className="app">
     <aside className="sidebar">
       {brand}
       {session?.user && <div className="rail">
@@ -870,6 +916,7 @@ function App() {
       </section>
     </main>
   </div>
+  </>
 
   function documentChooser() {
     if (!session?.account) return <section className="card chooser-card stack">
