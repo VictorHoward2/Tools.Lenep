@@ -1,7 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-
 :root {
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  font-weight: 400;
   color: #262537;
   background: #f7f7fa;
   font-synthesis: none;
@@ -11,6 +10,7 @@
   --border: #e6e5ef;
   --muted: #66647a;
 }
+h1, h2, h3, h4, th, label, strong, .button { font-weight: 600; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, select { font: inherit; }
@@ -55,6 +55,11 @@ h1 { font-size: clamp(2rem, 3.4vw, 2.7rem); line-height: 1.2; letter-spacing: -.
 }
 .primary { color: #fff; background: var(--violet); }
 .primary:hover:not(:disabled) { background: var(--violet-dark); }
+.button.is-done { color: #fff; background: #1e7e53; border-color: #1e7e53; }
+.button.is-done:disabled { opacity: 1; }
+.button.is-warn { color: #7a4b09; background: #fff3db; border-color: #f0cf91; }
+.button.is-error { color: #8e3040; background: #fceff0; border-color: #efbfc6; }
+.button.is-error:hover:not(:disabled) { background: #f9e1e4; }
 .subtle { color: #3c3857; background: white; border-color: var(--border); }
 .subtle:hover:not(:disabled) { color: var(--violet-dark); border-color: #bfb4fa; background: #faf9ff; }
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 18px; padding: 0; border: 1px solid var(--border); border-radius: 11px; list-style: none; overflow: hidden; background: #fff; }

@@ -294,12 +294,17 @@ function App() {
     if (submittingSave) previewStatus.current?.scrollIntoView({ block: 'nearest' })
   }, [submittingSave])
 
-  const completeSave = useEffectEvent(() => {
-    if (view === 'workspace' && !showDocChooser && saveStatus?.draftId === doc?.draft.id && previewJob?.state === 'done') {
-      void showLibraryResult(previewJob).catch(problem)
+  const completeSave = useEffectEvent((job: Job) => {
+    if (view === 'workspace' && !showDocChooser && saveStatus?.draftId === doc?.draft.id && job.state === 'done') {
+      void showLibraryResult(job).catch(problem)
     }
   })
-  useEffect(() => { completeSave() }, [previewJob?.id, previewJob?.state])
+  useEffect(() => {
+    if (view !== 'workspace' || showDocChooser || saveStatus?.draftId !== doc?.draft.id || previewJob?.state !== 'done') return
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900
+    const timer = window.setTimeout(() => completeSave(previewJob), delay)
+    return () => window.clearTimeout(timer)
+  }, [doc?.draft.id, previewJob, saveStatus?.draftId, showDocChooser, view])
 
   async function openLibrary() {
     if (view !== 'library') setViewStack(stack => [...stack.slice(-9), view])
@@ -1314,10 +1319,31 @@ function App() {
           <button className="button subtle" disabled={submittingSave} onClick={() => {
             setPreview(undefined); setSaveStatus(undefined); setSaveError(''); window.scrollTo({ top: 0 })
           }}>{current.copyOnly ? tr('Quay lại', 'Back') : tr('Sửa dữ liệu','Edit data')}</button>}
-        {!previewJob && <button className="button primary" disabled={!!busy || submittingSave || (mode === 'copy' && !doc.copyable)}
-          onClick={() => void submitSave(current, outputDoc.draft.id, mode === 'copy' ? copyTitle : outputDoc.title)}>
-          {mode === 'copy' ? <Copy size={16}/> : <Save size={16}/>}
-          {mode === 'copy' ? tr('Tạo bản sao','Create copy') : tr('Ghi vào tài liệu này','Write to this document')}</button>}
+        {(() => {
+          const isSaving = submittingSave || !!previewJob?.active
+          const isDone = previewJob?.state === 'done'
+          const isManual = previewJob?.state === 'verify_manual'
+          const isConflict = previewJob?.state === 'conflict' || previewJob?.state === 'void'
+          const canClick = !isSaving && !isDone && !isManual && !isConflict &&
+            !(!!busy || (mode === 'copy' && !doc.copyable))
+          const btnClass = isDone ? 'button is-done' : isManual ? 'button is-warn' : (isConflict || !!saveError) ? 'button is-error' : 'button primary'
+          const icon = isSaving ? <LoaderCircle size={16} className="spin" aria-hidden="true"/> :
+            isDone ? <Check size={16} aria-hidden="true"/> :
+            mode === 'copy' ? <Copy size={16} aria-hidden="true"/> : <Save size={16} aria-hidden="true"/>
+          const label = submittingSave ? tr('Đang gửi…', 'Submitting…') :
+            previewJob?.state === 'copy_sent' || previewJob?.state === 'write_sent' ? tr('Đang xác minh…', 'Verifying…') :
+            previewJob?.active ? (mode === 'copy' ? tr('Đang tạo bản sao…', 'Creating copy…') : tr('Đang ghi tài liệu…', 'Saving document…')) :
+            isDone ? (mode === 'copy' ? tr('Đã tạo bản sao', 'Copy created') : tr('Đã ghi tài liệu', 'Saved')) :
+            isManual ? tr('Cần đối soát thủ công', 'Manual review needed') :
+            previewJob?.state === 'conflict' ? tr('Dừng vì xung đột', 'Stopped on conflict') :
+            previewJob?.state === 'void' ? tr('Đã hủy', 'Cancelled') :
+            saveError ? (mode === 'copy' ? tr('Thử tạo bản sao lại', 'Retry copy') : tr('Thử ghi lại', 'Retry save')) :
+            mode === 'copy' ? tr('Tạo bản sao', 'Create copy') : tr('Ghi vào tài liệu này', 'Write to this document')
+          return <button type="button" className={btnClass} disabled={!canClick} aria-live="polite"
+            onClick={() => void submitSave(current, outputDoc.draft.id, mode === 'copy' ? copyTitle : outputDoc.title)}>
+            {icon}<span>{label}</span>
+          </button>
+        })()}
         {previewJob?.state === 'done' && <button className="button primary" onClick={() => void showLibraryResult(previewJob).catch(problem)}>
           {tr('Về Thư viện mẫu', 'Back to Template library')}</button>}
       </div>

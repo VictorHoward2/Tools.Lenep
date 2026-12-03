@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
-import { ArrowRight, Check, FileSpreadsheet, FileText, Menu } from 'lucide-react'
+import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from 'react'
+import { ArrowLeftRight, ArrowRight, Check, FileSpreadsheet, FileText, Menu } from 'lucide-react'
 import { NumberValue } from '../core/formula.ts'
 import { words } from '../core/words.ts'
 import type { Language } from '../core/words.ts'
@@ -179,6 +179,54 @@ function PublicHeader({
   )
 }
 
+function ContractComparisonSheet({
+  blank,
+  tr,
+  contractNo,
+  customerName,
+  formattedDate,
+  formattedTotal,
+}: {
+  blank: boolean
+  tr: Translate
+  contractNo: string
+  customerName: string
+  formattedDate: string
+  formattedTotal: string
+}) {
+  const token = (label: string, value: string, fallback: string) => blank
+    ? <span className="compare-blank-token">{label}</span>
+    : <span className="demo-mark compare-doc-val">{value || fallback}</span>
+
+  return (
+    <div className={'compare-doc' + (blank ? ' compare-doc-overlay' : '')} aria-hidden={blank || undefined}>
+      <div className="compare-doc-title">
+        <strong>{tr('HỢP ĐỒNG DỊCH VỤ', 'SERVICE CONTRACT')}</strong>
+      </div>
+      <div className="compare-doc-row">
+        <strong>{tr('Số hợp đồng:', 'Contract no.:')}</strong>
+        <div>{token(tr('[Số hợp đồng]', '[Contract no.]'), contractNo, '126')}</div>
+      </div>
+      <div className="compare-doc-row">
+        <strong>{tr('Ngày ký:', 'Signing date:')}</strong>
+        <div>{token(tr('[Ngày ký]', '[Signing date]'), formattedDate, '02/12/2026')}</div>
+      </div>
+      <div className="compare-doc-row">
+        <strong>{tr('Khách hàng:', 'Client:')}</strong>
+        <div>{token(tr('[Tên khách hàng]', '[Client name]'), customerName, tr('Công ty TNHH An Khang', 'An Khang Co.'))}</div>
+      </div>
+      <div className="compare-doc-row">
+        <strong>{tr('Giá trị:', 'Total value:')}</strong>
+        <div>{token(tr('[Thành tiền]', '[Total amount]'), formattedTotal + ' VND', '3.750.000 VND')}</div>
+      </div>
+      <div className="compare-doc-sign">
+        <span>{tr('Bên A:', 'Client:')} {blank ? <span className="compare-blank-token">{tr('[Khách hàng]', '[Client]')}</span> : <strong>{customerName || '—'}</strong>}</span>
+        <span>{tr('Bên B · Đã ký', 'Provider · Signed')}</span>
+      </div>
+    </div>
+  )
+}
+
 function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
   lang: Language
   tr: Translate
@@ -194,6 +242,49 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
   const [signDate, setSignDate] = useState('2026-12-02')
   const [wordsLang, setWordsLang] = useState<Language>(lang)
   const [batchRows, setBatchRows] = useState<DemoBatchRow[]>(initialBatchRows)
+  const [sweepField, setSweepField] = useState<'contract' | 'customer' | 'amount' | 'date' | null>(null)
+  const [sweepTick, setSweepTick] = useState(0)
+  const sweepTimer = useRef<number | undefined>(undefined)
+  const [comparePos, setComparePos] = useState(50)
+  const compareFrameRef = useRef<HTMLDivElement>(null)
+  const compareRangeId = useId()
+
+  useEffect(() => () => window.clearTimeout(sweepTimer.current), [])
+
+  function scheduleSweep(field: 'contract' | 'customer' | 'amount' | 'date') {
+    window.clearTimeout(sweepTimer.current)
+    sweepTimer.current = window.setTimeout(() => {
+      setSweepField(field)
+      setSweepTick(tick => tick + 1)
+    }, 260)
+  }
+
+  function markClass(field: 'contract' | 'customer' | 'amount' | 'date') {
+    if (sweepField !== field) return 'demo-mark'
+    return sweepTick % 2 === 0 ? 'demo-mark is-sweeping-a' : 'demo-mark is-sweeping-b'
+  }
+
+  function startCompareDrag(event: PointerEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    const frame = compareFrameRef.current
+    if (!frame) return
+    const updateFromClientX = (clientX: number) => {
+      const rect = frame.getBoundingClientRect()
+      if (!rect.width) return
+      const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)))
+      setComparePos(pct)
+    }
+    updateFromClientX(event.clientX)
+    const onMove = (moveEvent: globalThis.PointerEvent) => updateFromClientX(moveEvent.clientX)
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
 
   const parsedCalculation = (() => {
     try {
@@ -246,36 +337,37 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
       </div>
 
       {demoTab === 'docs' ? (
+        <div className="stack">
         <div className="demo-grid">
           <div className="card public-card">
             <h3>{tr('1. Nhập dữ liệu cho các trường đã đánh dấu', '1. Enter values for marked fields')}</h3>
             <div className="stack">
               <label>
                 {tr('Số hợp đồng', 'Contract number')}
-                <input value={contractNo} onChange={event => setContractNo(event.target.value)} maxLength={40} />
+                <input value={contractNo} onChange={event => { setContractNo(event.target.value); scheduleSweep('contract') }} maxLength={40} />
               </label>
               <label>
                 {tr('Tên khách hàng (dùng chung 2 vị trí)', 'Customer name (linked to 2 locations)')}
-                <input value={customerName} onChange={event => setCustomerName(event.target.value)} maxLength={120} />
+                <input value={customerName} onChange={event => { setCustomerName(event.target.value); scheduleSweep('customer') }} maxLength={120} />
               </label>
               <div className="settings-grid">
                 <label>
                   {tr('Đơn giá (VND)', 'Unit price (VND)')}
-                  <input value={unitPrice} inputMode="decimal" onChange={event => setUnitPrice(event.target.value)} />
+                  <input value={unitPrice} inputMode="decimal" onChange={event => { setUnitPrice(event.target.value); scheduleSweep('amount') }} />
                 </label>
                 <label>
                   {tr('Số lượng', 'Quantity')}
-                  <input value={quantity} inputMode="decimal" onChange={event => setQuantity(event.target.value)} />
+                  <input value={quantity} inputMode="decimal" onChange={event => { setQuantity(event.target.value); scheduleSweep('amount') }} />
                 </label>
               </div>
               <div className="settings-grid">
                 <label>
                   {tr('Ngày ký', 'Signing date')}
-                  <input type="date" value={signDate} onChange={event => setSignDate(event.target.value)} />
+                  <input type="date" value={signDate} onChange={event => { setSignDate(event.target.value); scheduleSweep('date') }} />
                 </label>
                 <label>
                   {tr('Ngôn ngữ đọc tiền', 'Amount words language')}
-                  <select value={wordsLang} onChange={event => setWordsLang(event.target.value as Language)}>
+                  <select value={wordsLang} onChange={event => { setWordsLang(event.target.value as Language); scheduleSweep('amount') }}>
                     <option value="vi">Tiếng Việt</option>
                     <option value="en">English</option>
                   </select>
@@ -289,22 +381,22 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
             <div className="demo-doc-preview">
               <p>
                 <strong>{tr('HỢP ĐỒNG DỊCH VỤ SỐ', 'SERVICE CONTRACT NO.')}</strong>{' '}
-                <span className="demo-mark">{contractNo || '125'}</span>
+                <span className={markClass('contract')}>{contractNo || '125'}</span>
               </p>
               <p>
-                {tr('Ngày ký:', 'Date:')} <span className="demo-mark">{formattedDate}</span>
+                {tr('Ngày ký:', 'Date:')} <span className={markClass('date')}>{formattedDate}</span>
               </p>
               <p>
-                {tr('Bên A (Khách hàng):', 'Client:')} <span className="demo-mark">{customerName || tr('(trống)', '(blank)')}</span>
+                {tr('Bên A (Khách hàng):', 'Client:')} <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
               </p>
               <p>
                 {tr('Giá trị hợp đồng:', 'Contract total:')}{' '}
-                <span className="demo-mark">{parsedCalculation.formattedTotal} VND</span>{' '}
-                ({tr('Bằng chữ:', 'In words:')} <span className="demo-mark">{parsedCalculation.spelled}</span>)
+                <span className={markClass('amount')}>{parsedCalculation.formattedTotal} VND</span>{' '}
+                ({tr('Bằng chữ:', 'In words:')} <span className={markClass('amount')}>{parsedCalculation.spelled}</span>)
               </p>
               <p>
                 {tr('Đại diện Bên A:', 'Client representative:')}{' '}
-                <span className="demo-mark">{customerName || tr('(trống)', '(blank)')}</span>
+                <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
               </p>
               <p className="muted">
                 {tr('Ghi chú tĩnh (không đánh dấu nên giữ nguyên):', 'Unmarked text (preserved untouched):')}{' '}
@@ -340,6 +432,82 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
               </table>
             </div>
           </div>
+        </div>
+
+        <section className="card public-card compare-section" aria-labelledby="compare-heading">
+          <div className="compare-head">
+            <div>
+              <h3 id="compare-heading">{tr('3. So sánh Mẫu trống và Bản đã điền', '3. Compare Blank Template vs. Filled Copy')}</h3>
+              <small className="muted">
+                {tr('Kéo thanh phân cách hoặc dùng phím mũi tên để đối chiếu lề, tiêu đề và chữ ký giữ nguyên vị trí.',
+                  'Drag the divider or use arrow keys to verify margins, headings, and signatures stay aligned.')}
+              </small>
+            </div>
+            <div className="compare-legend" aria-hidden="true">
+              <span className="compare-pill">{tr('Mẫu trống', 'Blank template')} ({comparePos}%)</span>
+              <span className="compare-pill is-filled">{tr('Bản đã điền', 'Filled copy')} ({100 - comparePos}%)</span>
+            </div>
+          </div>
+
+          <div
+            ref={compareFrameRef}
+            className="compare-frame"
+            style={{ '--pos': `${comparePos}%` } as CSSProperties}
+          >
+            <ContractComparisonSheet
+              blank={false}
+              tr={tr}
+              contractNo={contractNo}
+              customerName={customerName}
+              formattedDate={formattedDate}
+              formattedTotal={parsedCalculation.formattedTotal}
+            />
+            <ContractComparisonSheet
+              blank={true}
+              tr={tr}
+              contractNo={contractNo}
+              customerName={customerName}
+              formattedDate={formattedDate}
+              formattedTotal={parsedCalculation.formattedTotal}
+            />
+            <div className="compare-divider" aria-hidden="true">
+              <button
+                type="button"
+                className="compare-handle"
+                tabIndex={-1}
+                aria-hidden="true"
+                onPointerDown={startCompareDrag}
+              >
+                <ArrowLeftRight size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div className="compare-control">
+            <label htmlFor={compareRangeId} className="sr-only">
+              {tr('So sánh mẫu trống và bản đã điền', 'Compare blank template and filled document')}
+            </label>
+            <input
+              id={compareRangeId}
+              type="range"
+              className="compare-range"
+              min={0}
+              max={100}
+              step={1}
+              value={comparePos}
+              aria-valuetext={tr(
+                `Hiển thị ${comparePos}% mẫu trống và ${100 - comparePos}% bản đã điền`,
+                `Showing ${comparePos}% blank template and ${100 - comparePos}% filled copy`,
+              )}
+              style={{ '--attr-min': 0, '--attr-max': 100, '--control-value': comparePos } as CSSProperties}
+              onChange={event => setComparePos(Number(event.target.value))}
+            />
+            <div className="compare-control-labels" aria-hidden="true">
+              <span>{tr('← Sang trái để xem Bản đã điền', '← Drag left for Filled copy')}</span>
+              <span>{tr('Sang phải để xem Mẫu trống →', 'Drag right for Blank template →')}</span>
+            </div>
+          </div>
+        </section>
         </div>
       ) : (
         <div className="card public-card">
@@ -469,10 +637,49 @@ export function PublicPages({
   refreshSession: () => Promise<void>
 }) {
   const [plans, setPlans] = useState<PublicPlans>()
+  const [heroFilled, setHeroFilled] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  const heroCardRef = useRef<HTMLDivElement>(null)
+  const sheetsCardRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     api<PublicPlans>('billing/plans', lang).then(setPlans).catch(() => {})
   }, [lang])
+
+  useEffect(() => {
+    if (heroFilled) return
+    const timer = window.setTimeout(() => setHeroFilled(true), 650)
+    return () => window.clearTimeout(timer)
+  }, [heroFilled])
+
+  function handleHeroPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const el = heroCardRef.current
+    if (!el || event.pointerType === 'touch') return
+    const rect = el.getBoundingClientRect()
+    el.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+    el.style.setProperty('--my', `${event.clientY - rect.top}px`)
+    el.style.setProperty('--spot-opacity', '1')
+  }
+
+  function handleHeroPointerLeave() {
+    heroCardRef.current?.style.setProperty('--spot-opacity', '0')
+  }
+
+  function handleSheetsPointerMove(event: PointerEvent<HTMLElement>) {
+    const el = sheetsCardRef.current
+    if (!el || event.pointerType === 'touch') return
+    const rect = el.getBoundingClientRect()
+    const cellX = Math.floor((event.clientX - rect.left) / 26) * 26
+    const cellY = Math.floor((event.clientY - rect.top) / 26) * 26
+    el.style.setProperty('--cell-x', `${cellX}px`)
+    el.style.setProperty('--cell-y', `${cellY}px`)
+    el.style.setProperty('--grid-hover', '1')
+  }
+
+  function handleSheetsPointerLeave() {
+    sheetsCardRef.current?.style.setProperty('--grid-hover', '0')
+  }
 
   const sellerName = plans?.policies.seller || 'LENEP'
   const supportEmail = plans?.policies.support || ''
@@ -481,6 +688,7 @@ export function PublicPages({
     return (
       <>
         <section className="public-hero">
+          <div className="public-hero-dots" aria-hidden="true" />
           <div className="public-hero-copy">
             <h1>
               {tr(
@@ -496,15 +704,15 @@ export function PublicPages({
             </p>
             <div className="auth-actions">
               {signedIn ? (
-                <button type="button" className="button primary" onClick={enterApp}>
-                  {tr('Vào khu làm việc', 'Open workspace')}<ArrowRight size={16} aria-hidden="true" />
+                <button type="button" className="button primary cta-interactive" onClick={enterApp}>
+                  <span>{tr('Vào khu làm việc', 'Open workspace')}</span><ArrowRight size={16} aria-hidden="true" />
                 </button>
               ) : (
-                <button type="button" className="button primary" onClick={() => openAuth('register')}>
-                  {tr('Dùng thử miễn phí', 'Try for free')}<ArrowRight size={16} aria-hidden="true" />
+                <button type="button" className="button primary cta-interactive" onClick={() => openAuth('register')}>
+                  <span>{tr('Dùng thử miễn phí', 'Try for free')}</span><ArrowRight size={16} aria-hidden="true" />
                 </button>
               )}
-              <Link href="/huong-dan" navigate={navigate} className="button subtle">
+              <Link href="/huong-dan" navigate={navigate} className="button subtle cta-secondary">
                 {tr('Xem demo', 'Try demo')}
               </Link>
               {!signedIn && (
@@ -515,18 +723,41 @@ export function PublicPages({
             </div>
           </div>
 
-          <div className="public-hero-card" aria-label={tr('Ví dụ điền mẫu hợp đồng', 'Sample contract fill')}>
-            <small>{tr('Bản sao #126 · Tự động giữ kiểu chữ gốc', 'Copy #126 · Original styling preserved')}</small>
-            <div className="public-doc-sample">
-              <p><strong>{tr('HỢP ĐỒNG SỐ', 'CONTRACT NO.')}</strong> <span className="demo-mark">126</span></p>
-              <p>{tr('Khách hàng:', 'Client:')} <span className="demo-mark">Công ty TNHH An Khang</span></p>
-              <p>{tr('Tổng cộng:', 'Total:')} <span className="demo-mark">3.750.000 đ</span></p>
+          <div className="hero-paper-stage">
+            <div className="hero-paper-back hero-paper-back-1" aria-hidden="true" />
+            <div className="hero-paper-back hero-paper-back-2" aria-hidden="true" />
+            <div
+              ref={heroCardRef}
+              className="public-hero-card"
+              aria-label={tr('Ví dụ điền mẫu hợp đồng', 'Sample contract fill')}
+              onPointerMove={handleHeroPointerMove}
+              onPointerLeave={handleHeroPointerLeave}
+            >
+              <div className="hero-card-glow" aria-hidden="true" />
+              <small>{tr('Bản sao #126 · Tự động giữ kiểu chữ gốc', 'Copy #126 · Original styling preserved')}</small>
+              <div className="public-doc-sample">
+                <p><strong>{tr('HỢP ĐỒNG DỊCH VỤ SỐ', 'SERVICE CONTRACT NO.')}</strong> <span className="demo-mark">126</span></p>
+                <p className="hero-contract-line">
+                  <span>{tr('Tên khách hàng:', 'Client name:')}</span>
+                  <span className="hero-client-slot">
+                    {heroFilled
+                      ? <span className="demo-mark hero-mark-filled">{tr('Công ty Minh An', 'Minh An Co.')}</span>
+                      : <span className="hero-placeholder">{tr('Tên khách hàng', 'Client name')}</span>}
+                  </span>
+                </p>
+                <p>{tr('Ngày ký:', 'Signing date:')} <strong>02/12/2026</strong></p>
+                <p>{tr('Tổng cộng:', 'Total:')} <span className="demo-mark">{tr('3.750.000 đ', '3,750,000 VND')}</span></p>
+                <div className="hero-doc-sign">
+                  <span>{tr('Đại diện Bên A', 'Client')}</span>
+                  <span>{tr('Chữ ký & đóng dấu', 'Signature & stamp')}</span>
+                </div>
+              </div>
+              <Link href="/bang-gia" navigate={navigate} className="link-button">
+                {plans?.pilot
+                  ? tr('Đang mở dùng thử Premium miễn phí →', 'Premium is free during testing →')
+                  : tr('Xem bảng giá →', 'View pricing →')}
+              </Link>
             </div>
-            <Link href="/bang-gia" navigate={navigate} className="link-button">
-              {plans?.pilot
-                ? tr('Đang mở dùng thử Premium miễn phí →', 'Premium is free during testing →')
-                : tr('Xem bảng giá →', 'View pricing →')}
-            </Link>
           </div>
         </section>
 
@@ -543,16 +774,30 @@ export function PublicPages({
                 tr('Tự tính công thức, đọc tiền thành chữ và đối chiếu Trước / Sau trước khi ghi.', 'Auto-calculate formulas, spell amounts in words, and verify Before / After values.'),
               ],
               [
-                tr('Xuất bản sao hoặc hàng loạt', 'Export copies or batches'),
-                tr('Lưu thành bản sao mới giữ nguyên mẫu gốc, hoặc xuất nhiều tệp từ CSV và Google Sheets.', 'Save clean copies without altering the template, or batch export from CSV and Sheets.'),
+                tr('Xuất bản sao hoặc hàng loạt từ Sheets', 'Export copies or batches from Sheets'),
+                tr('Lưu thành bản sao mới giữ nguyên mẫu gốc, hoặc xuất nhiều tệp từ Google Sheets và CSV.', 'Save clean copies without altering the template, or batch export from Google Sheets and CSV.'),
               ],
-            ].map(([heading, body], index) => (
-              <article key={heading} className="card public-card">
-                <div className="public-step-badge" aria-hidden="true">{index + 1}</div>
-                <h3>{heading}</h3>
-                <p>{body}</p>
-              </article>
-            ))}
+            ].map(([heading, body], index) => {
+              const isSheetsFeature = index === 2
+              return (
+                <article
+                  key={heading}
+                  ref={isSheetsFeature ? sheetsCardRef : undefined}
+                  className={'card public-card' + (isSheetsFeature ? ' interactive-sheets-card' : '')}
+                  onPointerMove={isSheetsFeature ? handleSheetsPointerMove : undefined}
+                  onPointerLeave={isSheetsFeature ? handleSheetsPointerLeave : undefined}
+                >
+                  {isSheetsFeature && (
+                    <div className="sheets-grid-bg" aria-hidden="true">
+                      <div className="sheets-grid-cell" />
+                    </div>
+                  )}
+                  <div className="public-step-badge" aria-hidden="true">{index + 1}</div>
+                  <h3>{heading}</h3>
+                  <p>{body}</p>
+                </article>
+              )
+            })}
           </div>
         </section>
 
