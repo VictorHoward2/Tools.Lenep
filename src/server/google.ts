@@ -24,6 +24,16 @@ export class GoogleError extends Error {
   }
 }
 
+async function parseGoogleError(response: Response): Promise<never> {
+  const data = await response.json().catch(() => null)
+  const details = data?.error?.details
+  const info = Array.isArray(details) ? details.find((item: { [key: string]: unknown }) =>
+    item?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' && typeof item.reason === 'string') : undefined
+  const reason = typeof data?.error === 'string' ? data.error :
+    data?.error?.errors?.[0]?.reason ?? info?.reason ?? data?.error?.status ?? 'unexpected_response'
+  throw new GoogleError(response.ok ? 502 : response.status, reason, data?.error?.message)
+}
+
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -31,15 +41,9 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new GoogleError(503, 'connection_uncertain')
   }
+  if (!response.ok) return parseGoogleError(response)
   const data = await response.json().catch(() => null)
-  if (!response.ok || !data) {
-    const details = data?.error?.details
-    const info = Array.isArray(details) ? details.find(item =>
-      item?.['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' && typeof item.reason === 'string') : undefined
-    const reason = typeof data?.error === 'string' ? data.error :
-      data?.error?.errors?.[0]?.reason ?? info?.reason ?? data?.error?.status ?? 'unexpected_response'
-    throw new GoogleError(response.ok ? 502 : response.status, reason, data?.error?.message)
-  }
+  if (!data) throw new GoogleError(502, 'unexpected_response')
   return data as T
 }
 
@@ -109,6 +113,19 @@ export function google(token: string) {
         page = result.nextPageToken ?? ''
       } while (page && files.length < 2)
       return { files, incomplete }
+    },
+    exportPdf: async (id: string): Promise<Buffer> => {
+      let response: Response
+      try {
+        response = await fetch(
+          drive + '/' + encodeURIComponent(id) + '/export?' + new URLSearchParams({ mimeType: 'application/pdf' }),
+          { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(30_000) },
+        )
+      } catch {
+        throw new GoogleError(503, 'connection_uncertain')
+      }
+      if (!response.ok) return parseGoogleError(response)
+      return Buffer.from(await response.arrayBuffer())
     },
   }
 }

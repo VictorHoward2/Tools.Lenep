@@ -13,10 +13,12 @@ import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
 import { GoogleError } from './google.ts'
 import type { FileInfo } from './google.ts'
+import { pdfForFile, sendDownload } from './pdf.ts'
 import { addVersion, enqueue, getJob, loadRun, publicStatus, resolveManually } from './save-queue.ts'
 import type { Intent, Job, Pin } from './save-queue.ts'
 import { testMode } from './settings.ts'
 import { buildPreview, mark } from './workflow.ts'
+import { uniqueEntryName } from './zip.ts'
 
 const docsMime = 'application/vnd.google-apps.document'
 const filePattern = /^[a-zA-Z0-9_-]{5,160}$/
@@ -160,7 +162,8 @@ export function compatibleInputs(previous: Pin, current: Field[]) {
   return { inputs, skipped }
 }
 
-export function documentRoutes(db: Database, app: FastifyInstance, requireUser: ReturnType<typeof auth>['requireUser']) {
+export function documentRoutes(db: Database, app: FastifyInstance, requireUser: ReturnType<typeof auth>['requireUser'],
+  access = driveAccess) {
   app.get('/api/documents', async request => {
     const user = await requireUser(request)
     return (await db.query(`SELECT d.file_id,d.title,d.display_name,d.last_used_at,d.access,d.google_sub,
@@ -414,5 +417,28 @@ export function documentRoutes(db: Database, app: FastifyInstance, requireUser: 
       }
     })
     return { id: file.id }
+  })
+
+  app.get<{ Params: { id: string } }>('/api/save/:id/pdf', async (request, reply) => {
+    const user = await requireUser(request)
+    const job = await getJob(db, user.id, uuid(request.params.id))
+    if (!job || job.phase !== 'done' || !job.target_id) {
+      throw new InputError('Chưa có tài liệu hoàn tất để xuất PDF.', 'There is no completed document to export as PDF.')
+    }
+    const run = await loadRun(db, user.id, job.run_id)
+    const output = await row<{ title: string }>(db, 'SELECT title FROM output_documents WHERE operation_id=$1', [job.id])
+    const drive = await access(db, user.id, run?.google_sub)
+    const pdf = await pdfForFile(drive.gateway, job.target_id)
+    const name = uniqueEntryName(output?.title ?? job.intent.title, new Set())
+    return sendDownload(reply, pdf, 'application/pdf', name)
+  })
+
+  app.get<{ Params: { id: string } }>('/api/documents/:id/pdf', async (request, reply) => {
+    const user = await requireUser(request)
+    const doc = await ownedDocument(db, user.id, fileId(request.params.id))
+    const drive = await access(db, user.id, doc.google_sub)
+    const pdf = await pdfForFile(drive.gateway, doc.file_id)
+    const name = uniqueEntryName(doc.display_name || doc.title, new Set())
+    return sendDownload(reply, pdf, 'application/pdf', name)
   })
 }
