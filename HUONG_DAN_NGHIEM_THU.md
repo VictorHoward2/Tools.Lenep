@@ -216,3 +216,12 @@ Giá, chính sách chính thức, thông tin thương nhân, giao dịch thật 
 4. Mở lô giả có dòng dừng vì Drive hoặc đang xác minh. Cần thấy mã lô, mã thao tác, trạng thái, mã lỗi và trạng thái lượt. Thêm ghi chú hỗ trợ rồi đối chiếu trong **Nhật ký**. Chi tiết lô chỉ có thông tin vận hành cần hỗ trợ.
 5. Giữ một phiên quản trị lâu hơn 10 phút rồi thử cấp kỳ. Cần thấy hướng dẫn đăng nhập lại. Sau khi đăng nhập lại, kiểm tra thao tác đã xác nhận được ghi với ID người thực hiện. Trên điện thoại, mở một dòng, đóng chi tiết và kiểm tra bộ lọc hoặc trang danh sách vẫn giữ.
 6. Trước khi dùng trên môi trường thật, kiểm tra vai trò của từng người vận hành và dùng giao dịch thử đã được phép để kiểm tra đối soát payOS. [Thiết kế quản trị](THIET_KE_QUAN_TRI.md) · [Nghiệm thu thanh toán](#7-nghiệm-thu-bán-gói-premium)
+
+### Nghiệm thu giao diện quản trị
+
+1. Chạy ứng dụng theo mục 1, đăng nhập bằng tài khoản quản trị của môi trường thử rồi mở [/admin](http://localhost:5173/admin). Kiểm tra vai trò ở cạnh logo và mục **Tổng quan** đang được chọn.
+2. Trong thẻ **Đơn đã thanh toán**, chọn **30 ngày qua**, sau đó bấm vào số đơn. Màn hình **Đơn hàng** phải chọn sẵn trạng thái **Đã thanh toán** và ngày bắt đầu tương ứng.
+3. Về **Tổng quan**, lần lượt mở **Đơn cần đối soát** và **Lô tạm dừng**. Kiểm tra danh sách và bộ lọc tương ứng. Trong **Cần xử lý**, bấm mã một bản ghi thử để xem chi tiết. Nếu hàng đợi trống, cần thấy **Chưa có mục cần xử lý**.
+4. Dùng ô tìm nhanh để tra email thử. Mở tài khoản từ danh sách, sau đó chọn **Đóng chi tiết** để về kết quả. Kiểm tra thêm mục **Nhật ký** với bộ lọc ngày.
+5. Thu cửa sổ xuống 390 px. Vuốt thanh điều hướng để đến **Nhật ký**. Mở lại một bản ghi và đóng chi tiết. Nội dung phải vừa màn hình, các bảng nhiều cột cuộn ngang bên trong khung.
+6. Đăng nhập bằng tài khoản thử thông thường rồi mở lại /admin. Cần thấy thông báo tài khoản không có quyền quản trị.

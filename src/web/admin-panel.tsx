@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ClipboardList, CreditCard, LayoutGrid, LogOut, Search, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCheck, CircleCheck, Clock3, Files, ListChecks, Pause, ReceiptText, ShieldCheck, ClipboardList, CreditCard, LayoutGrid, LogOut, Search, Users } from 'lucide-react'
 import { api } from './api.ts'
 import { Brand } from './brand-mark.tsx'
 import type { Translate } from './field-editor.tsx'
@@ -318,11 +318,11 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
   const list = data && 'items' in data ? data : undefined
   const overview = data && 'counts' in data ? data : undefined
   return <div className="admin-shell">
-    <aside className="admin-nav" aria-label={tr('Điều hướng quản trị', 'Admin navigation')}>
+    <nav className="admin-nav" aria-label={tr('Điều hướng quản trị', 'Admin navigation')}>
       <div className="admin-nav-head">
         <div className="admin-nav-title">
-          <a href="/" className="admin-brand"><Brand size={32}/></a>
-          <div className="admin-role-label">{tr('Quản trị', 'Administration')} · {roleLabel[role]}</div>
+          <a href="/" aria-label="LENEP" className="admin-brand"><Brand size={32}/></a>
+          <div className="admin-role-label"><ShieldCheck size={16} aria-hidden="true"/>{roleLabel[role]}</div>
         </div>
         <div className="admin-mobile-actions">
           <a href="/" className="button subtle">{tr('Về LENEP', 'Back')}</a>
@@ -330,11 +330,11 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
         </div>
       </div>
       <div className="admin-nav-tabs">
-        {([['overview', LayoutGrid], ['orders', CreditCard], ['accounts', Users], ['batches', ClipboardList], ['audit', ClipboardList]] as const)
+        {([['overview', LayoutGrid], ['orders', CreditCard], ['accounts', Users], ['batches', Files], ['audit', ClipboardList]] as const)
           .map(([value, Icon]) => <button className="admin-nav-item" key={value} aria-current={tab === value ? 'page' : undefined}
             onClick={() => navigate(value)}><Icon size={17}/>{name[value]}</button>)}
       </div>
-    </aside>
+    </nav>
     <main className="admin-main">
       <header className="admin-top">
         <form className="admin-search" onSubmit={searchEverywhere}><label className="sr-only" htmlFor="admin-global">{tr('Tìm nhanh', 'Quick search')}</label>
@@ -349,19 +349,24 @@ export function AdminPanel({ lang, tr, role, logout }: { lang: Language; tr: Tra
       {notice && <div className="notice success" role="status">{notice}</div>}
       <div className={'admin-content' + (detail ? ' has-detail' : '')}>
         <section className="admin-work stack">
-          <div className="admin-heading"><h1>{name[tab]}</h1>
-            {tab === 'overview' && <label><span className="sr-only">{tr('Khoảng thời gian', 'Date range')}</span>
-              <select value={days} onChange={event => setDays(event.target.value)}>
-                {[1,7,30].map(day => <option key={day} value={day}>{day} {tr('ngày qua', 'days')}</option>)}</select></label>}</div>
+          <div className="admin-heading"><div><p>{tr('Quản trị LENEP', 'LENEP administration')}</p><h1>{name[tab]}</h1></div></div>
           {tab === 'overview' && overview && <>
             <div className="admin-metrics">
-              <button onClick={() => navigate('orders', { state: 'paid', from: overview.counts.from_day ?? '' })}><strong>{overview.counts.paid}</strong>{tr('Đơn đã thanh toán', 'Paid orders')}</button>
-              <button onClick={() => navigate('orders', { state: 'review' })}><strong>{overview.counts.review}</strong>{tr('Đơn cần đối soát', 'Orders to reconcile')}</button>
-              <button onClick={() => navigate('batches', { state: 'paused' })}><strong>{overview.counts.paused}</strong>{tr('Lô tạm dừng', 'Paused batches')}</button>
-              <div><strong className="admin-time">{date(overview.counts.oldest)}</strong>{tr('Thao tác chờ lâu nhất', 'Oldest pending operation')}</div>
+              <div className="admin-paid-metric">
+                <button onClick={() => navigate('orders', { state: 'paid', from: overview.counts.from_day ?? '' })}>
+                  <CheckCheck aria-hidden="true"/><span>{tr('Đơn đã thanh toán', 'Paid orders')}</span><strong>{overview.counts.paid}</strong>
+                </button>
+                <select aria-label={tr('Khoảng thời gian của đơn đã thanh toán', 'Paid orders date range')} value={days}
+                  onChange={event => setDays(event.target.value)}>
+                  {[1, 7, 30].map(day => <option key={day} value={day}>{day} {tr('ngày qua', day === 1 ? 'day' : 'days')}</option>)}
+                </select>
+              </div>
+              <button onClick={() => navigate('orders', { state: 'review' })}><ReceiptText aria-hidden="true"/><span>{tr('Đơn cần đối soát', 'Orders to reconcile')}</span><strong>{overview.counts.review}</strong></button>
+              <button onClick={() => navigate('batches', { state: 'paused' })}><Pause aria-hidden="true"/><span>{tr('Lô tạm dừng', 'Paused batches')}</span><strong>{overview.counts.paused}</strong></button>
+              <div><Clock3 aria-hidden="true"/><span>{tr('Thao tác chờ lâu nhất', 'Oldest pending operation')}</span><strong className="admin-time">{date(overview.counts.oldest)}</strong></div>
             </div>
-            <div className="card admin-card stack"><h2>{tr('Cần xử lý', 'Needs attention')}</h2>
-              {!overview.orders.length && !overview.batches.length && <p className="muted">{tr('Chưa có mục cần xử lý.', 'No items need attention.')}</p>}
+            <div className="card admin-card stack"><h2 className="admin-queue-title"><ListChecks aria-hidden="true"/>{tr('Cần xử lý', 'Needs attention')}</h2>
+              {!overview.orders.length && !overview.batches.length && <p className="admin-empty"><CircleCheck aria-hidden="true"/>{tr('Chưa có mục cần xử lý.', 'No items need attention.')}</p>}
               {!!(overview.orders.length || overview.batches.length) && <Table headers={[tr('Mã', 'Reference'), tr('Vấn đề', 'Issue'), tr('Từ lúc', 'Since')]}>
                 {overview.orders.map(item => <tr key={item.code}><td><button className="link-button" onClick={() => show('orders', String(item.code))}>#{item.code}</button></td>
                   <td>{badge(item.state)}</td><td>{date(item.since)}</td></tr>)}
