@@ -125,7 +125,6 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
       return {
         h1: 'Chính sách hoàn tiền và gia hạn',
         bodyHtml: `
-          <p>Đơn vị vận hành: ${seller} · Địa chỉ: Yên Phong, Bắc Ninh.</p>
           <h2>1. Cơ chế trả trước</h2>
           <p>Gói Premium sử dụng theo kỳ trả trước, không tự động trừ tiền định kỳ. Gia hạn trước hạn sẽ cộng nối tiếp vào cuối kỳ hiện tại.</p>
           <h2>2. Đối soát và hoàn tiền</h2>

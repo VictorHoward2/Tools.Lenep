@@ -1409,10 +1409,12 @@ export function PublicPages({
     return (
       <article className="card public-article">
         <h1>{tr('Chính sách hoàn tiền và gia hạn', 'Refund & Renewal Policy')}</h1>
-        <p className="muted">
-          {tr('Đơn vị vận hành:', 'Operator:')} {sellerName} · {tr('Địa chỉ: Yên Phong, Bắc Ninh', 'Address: Yen Phong, Bac Ninh')}
-          {supportEmail && <> · {tr('Hỗ trợ:', 'Support:')} <a href={'mailto:' + supportEmail}>{supportEmail}</a></>}
-        </p>
+        {supportEmail && (
+          <p className="muted">
+            {tr('Hỗ trợ đối soát và hoàn tiền:', 'Billing & refund support:')}{' '}
+            <a href={'mailto:' + supportEmail}>{supportEmail}</a>
+          </p>
+        )}
         <h2>{tr('1. Cơ chế trả trước và gia hạn', '1. Prepaid terms and renewal')}</h2>
         <p>
           {tr(
@@ -1462,7 +1464,7 @@ export function PublicPages({
       <footer className="public-footer">
         <div className="public-footer-inner">
           <small className="muted">
-            LENEP · {sellerName}{supportEmail ? ` · ${supportEmail}` : ''}
+            LENEP{supportEmail ? ` · ${supportEmail}` : ''}
           </small>
           <ul className="public-footer-links">
             <li><Link href="/gioi-thieu" current={path} navigate={navigate}>{tr('Giới thiệu', 'Overview')}</Link></li>
