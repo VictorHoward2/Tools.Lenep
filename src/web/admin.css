@@ -45,7 +45,7 @@
 .admin-metrics .admin-time { font-size: 1.1rem; }
 .admin-metrics .admin-paid-metric { padding: 0; }
 .admin-paid-metric button { width: 100%; height: 100%; padding: 1.1rem; border: 0; border-radius: inherit; background: transparent; }
-.admin-paid-metric select { position: absolute; top: 1.1rem; right: .75rem; max-width: calc(100% - 4.5rem); font-size: .875rem; }
+.admin-paid-metric select { position: absolute; top: 1.1rem; right: .75rem; width: auto; max-width: calc(100% - 4.5rem); padding: 6px 8px; font-size: .875rem; }
 .admin-queue-title, .admin-role-label, .admin-empty { display: flex; align-items: center; gap: .6rem; }
 .admin-queue-title svg { color: var(--violet); }
 .admin-empty { justify-content: center; flex-direction: column; padding: 2rem 1rem; background: #f7faf9; border-radius: .7rem; color: #40594c; text-align: center; }
@@ -103,7 +103,8 @@
 @media (max-width: 680px) {
   .admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
   .admin-metrics > *, .admin-paid-metric button { padding: .75rem; }
-  .admin-paid-metric select { position: static; margin: 0 .75rem .75rem; max-width: calc(100% - 1.5rem); }
+  .admin-paid-metric button { height: auto; flex: 1; }
+  .admin-paid-metric select { position: static; width: calc(100% - 1.5rem); margin: 0 .75rem .75rem; max-width: calc(100% - 1.5rem); }
   .admin-form-grid label { flex: 1 1 9rem; }
   .admin-form-grid input, .admin-form-grid select { min-width: 0; width: 100%; }
 }
