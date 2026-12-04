@@ -66,7 +66,7 @@
 .admin-form-grid input[type=number] { max-width: 8rem; }
 .admin-table-wrap { overflow: auto; max-width: 100%; }
 .admin-table { width: 100%; border-collapse: collapse; text-align: start; }
-.admin-table th, .admin-table td { border-bottom: 1px solid #e3e6ef; padding: .55rem .6rem; vertical-align: top; }
+.admin-table th, .admin-table td { text-align: start; border-bottom: 1px solid #e3e6ef; padding: .55rem .6rem; vertical-align: top; }
 .admin-table th { background: #f6f7fb; }
 .admin-status { display: inline-block; padding: .15rem .45rem; border-radius: .35rem; background: #e9ebf3; color: #313958; }
 .admin-status-paid, .admin-status-done { background: #dcf5eb; color: #12654d; }

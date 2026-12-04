@@ -225,3 +225,4 @@ Giá, chính sách chính thức, thông tin thương nhân, giao dịch thật 
 4. Dùng ô tìm nhanh để tra email thử. Mở tài khoản từ danh sách, sau đó chọn **Đóng chi tiết** để về kết quả. Kiểm tra thêm mục **Nhật ký** với bộ lọc ngày.
 5. Thu cửa sổ xuống 390 px. Vuốt thanh điều hướng để đến **Nhật ký**. Mở lại một bản ghi và đóng chi tiết. Nội dung phải vừa màn hình, các bảng nhiều cột cuộn ngang bên trong khung.
 6. Đăng nhập bằng tài khoản thử thông thường rồi mở lại /admin. Cần thấy thông báo tài khoản không có quyền quản trị.
+7. Với dữ liệu thử đã có bản ghi, xem các bảng ở **Tổng quan**, **Đơn hàng**, **Tài khoản**, **Lô tài liệu** và **Chi tiết lô**. Tiêu đề phải căn trái cùng mép ô dữ liệu. Ở màn hình hẹp, cuộn ngang bảng đơn hàng và kiểm tra số tiền, trạng thái, ngày tạo vẫn nằm dưới đúng tiêu đề.
