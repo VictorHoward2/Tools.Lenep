@@ -14,7 +14,7 @@ import { documentRoutes } from './documents.ts'
 import { GoogleError } from './google.ts'
 import { logServerError, startOpsMonitor } from './ops.ts'
 import { startWorker } from './save-queue.ts'
-import { buildRobotsTxt, buildSitemapXml, renderSeoHtml } from './seo.ts'
+import { buildLlmsFullTxt, buildLlmsTxt, buildRobotsTxt, buildSitemapXml, renderSeoHtml } from './seo.ts'
 import { databaseUrl, webOrigin } from './settings.ts'
 
 if (!databaseUrl) throw new Error('Thiếu DATABASE_URL. Xem README.md để cấu hình và chạy migration.')
@@ -99,6 +99,14 @@ app.get('/robots.txt', async (_request, reply) => {
 app.get('/sitemap.xml', async (_request, reply) => {
   reply.header('Cache-Control', 'public, max-age=3600')
   return reply.type('application/xml; charset=utf-8').send(buildSitemapXml(webOrigin))
+})
+app.get('/llms.txt', async (_request, reply) => {
+  reply.header('Cache-Control', 'public, max-age=3600')
+  return reply.type('text/markdown; charset=utf-8').send(buildLlmsTxt(webOrigin, publicPlans()))
+})
+app.get('/llms-full.txt', async (_request, reply) => {
+  reply.header('Cache-Control', 'public, max-age=3600')
+  return reply.type('text/markdown; charset=utf-8').send(buildLlmsFullTxt(webOrigin, publicPlans()))
 })
 if (serveWeb) {
   const webRoot = fileURLToPath(new URL('../../dist/web/', import.meta.url))
