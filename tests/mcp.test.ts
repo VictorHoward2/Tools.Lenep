@@ -216,15 +216,55 @@ test('LENEP MCP end-to-end document preview, save, PDF, and batch flow with Post
         copies.set(id, { doc: makeDoc(id, '125', 'Khách mẫu', numOcc, custOcc), marker, title })
         return { id, name: title, mimeType: 'application/vnd.google-apps.document', appProperties: { lenepOperation: marker } }
       },
-      batch: async (target: string, _revision: string, requests: Array<{ replaceNamedRangeContent?: { namedRangeName: string; text: string } }>) => {
+      batch: async (target: string, _revision: string, requests: Array<{
+        deleteContentRange?: { range: { startIndex: number; endIndex: number } }
+        insertText?: { location: { index: number }; text: string }
+        createNamedRange?: { name: string; range: { tabId: string; startIndex: number; endIndex: number } }
+        deleteNamedRange?: { namedRangeId: string }
+      }>) => {
         const entry = copies.get(target)!
-        let nextNum = '125'
-        let nextCust = 'Khách mẫu'
+        const tab = entry.doc.tabs[0].documentTab
+        let content = tab.body.content[0].paragraph!.elements[0].textRun!.content
+        const namedRanges = { ...(tab.namedRanges ?? {}) }
         for (const req of requests) {
-          if (req.replaceNamedRangeContent?.namedRangeName === 'lenep_' + numOcc) nextNum = req.replaceNamedRangeContent.text
-          if (req.replaceNamedRangeContent?.namedRangeName === 'lenep_' + custOcc) nextCust = req.replaceNamedRangeContent.text
+          if (req.deleteNamedRange) {
+            for (const [key, group] of Object.entries(namedRanges)) {
+              if (group.namedRanges.some(anchor => anchor.namedRangeId === req.deleteNamedRange!.namedRangeId)) {
+                delete namedRanges[key]
+              }
+            }
+          } else if (req.deleteContentRange) {
+            const { startIndex, endIndex } = req.deleteContentRange.range
+            content = content.slice(0, startIndex - 1) + content.slice(endIndex - 1)
+          } else if (req.insertText) {
+            const at = req.insertText.location.index - 1
+            content = content.slice(0, at) + req.insertText.text + content.slice(at)
+          } else if (req.createNamedRange) {
+            namedRanges[req.createNamedRange.name] = {
+              namedRanges: [{ namedRangeId: 'nr_' + req.createNamedRange.name, ranges: [req.createNamedRange.range] }],
+            }
+          }
         }
-        entry.doc = makeDoc(target, nextNum, nextCust, numOcc, custOcc)
+        entry.doc = {
+          documentId: target,
+          revisionId: `${target}:updated:${content.length}`,
+          title: 'Hợp đồng dịch vụ',
+          tabs: [{
+            tabProperties: { tabId: 'body', title: 'Nội dung' },
+            documentTab: {
+              body: {
+                content: [{
+                  startIndex: 1,
+                  endIndex: content.length + 1,
+                  paragraph: {
+                    elements: [{ startIndex: 1, endIndex: content.length + 1, textRun: { content } }],
+                  },
+                }],
+              },
+              namedRanges,
+            },
+          }],
+        }
         return {}
       },
       exportPdf: async (id: string) => Buffer.from(`%PDF-${id}`, 'utf8'),
