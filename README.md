@@ -84,3 +84,11 @@ npm run billing:admin -- set-role ID_TAI_KHOAN owner "Cap chu he thong dau tien"
 ~~~
 
 Mở **Quản trị** từ LENEP hoặc truy cập **/admin**. Chủ hệ thống có thể quản lý vai trò của các tài khoản khác. Thao tác thay đổi cần phiên đăng nhập trong 10 phút gần nhất. [Nghiệm thu quản trị](HUONG_DAN_NGHIEM_THU.md#8-nghiệm-thu-trang-quản-trị)
+
+## LENEP MCP (Stdio cục bộ)
+
+LENEP cung cấp máy chủ MCP qua giao thức Stdio tại [src/mcp/main.ts](src/mcp/main.ts) để tác tử AI thao tác tài liệu, đánh dấu trường, xem trước công thức/bộ đếm, lưu hoặc tạo bản sao Google Docs, xuất PDF/ZIP và chạy lô Premium.
+
+1. Bảo đảm đã chạy `npm run db:migrate`, có tệp `.env` hợp lệ và tài khoản LENEP đã kết nối Google Drive trên giao diện web.
+2. Chạy thử máy chủ MCP bằng lệnh `npm run mcp`.
+3. Sao chép mẫu từ [mcp_config.example.json](mcp_config.example.json) vào tệp cấu hình MCP của client (ví dụ `~/.gemini/config/mcp_config.json`), sửa đường dẫn tuyệt đối tới thư mục dự án và đặt `LENEP_MCP_USER_ID` hoặc `LENEP_MCP_USER_EMAIL` nếu cơ sở dữ liệu có nhiều hơn một tài khoản. Giữ thông tin xác thực và tài liệu thật ngoài Git.

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "lenep": {
+      "command": "node",
+      "args": [
+        "--env-file-if-exists=/path/to/Lenep/.env",
+        "/path/to/Lenep/src/mcp/main.ts"
+      ],
+      "env": {
+        "LENEP_MCP_USER_EMAIL": "your-lenep-email@example.com"
+      }
+    }
+  }
+}

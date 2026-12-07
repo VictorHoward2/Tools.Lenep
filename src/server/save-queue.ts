@@ -111,15 +111,17 @@ class CounterConflict extends InputError {
   }
 }
 
-export function claim(db: Database) {
+export function claim(db: Database, target?: { userId: string; id: string }) {
+  const filter = target ? 'user_id=$2 AND id=$3 AND ' : ''
+  const params = target ? [leaseSeconds, target.userId, target.id] : [leaseSeconds]
   return row<Job>(db, `WITH ready AS (
-    SELECT id FROM save_operations s WHERE phase IN ('queued','copy_sent','copy_ready','write_sent')
+    SELECT id FROM save_operations s WHERE ${filter}phase IN ('queued','copy_sent','copy_ready','write_sent')
       AND next_at<=now() AND (lease_until IS NULL OR lease_until<now())
       AND (phase<>'queued' OR NOT EXISTS (SELECT 1 FROM document_batches b WHERE b.id=s.batch_id AND b.paused))
     ORDER BY next_at,id FOR UPDATE SKIP LOCKED LIMIT 1
   ) UPDATE save_operations s SET lease_version=s.lease_version+1,
       lease_until=now()+($1 * interval '1 second'),updated_at=now()
-    FROM ready WHERE s.id=ready.id RETURNING s.*`, [leaseSeconds])
+    FROM ready WHERE s.id=ready.id RETURNING s.*`, params)
 }
 
 function owned(job: Job) {
