@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { todayAt } from '../core/calendar.ts'
-import { allTabs, blocksFor, InputError, resolve } from '../core/docs.ts'
+import { allTabs, blocksFor, documentLayoutFor, InputError, resolve } from '../core/docs.ts'
 import type { Occurrence, Selection, Snapshot } from '../core/docs.ts'
 import { compileFields, currentInteger, evaluateFields, fieldDrafts, idFormat, ruleVersion } from '../core/fields.ts'
 import type { Counter, Field, FieldDraft, FieldInput } from '../core/fields.ts'
@@ -110,9 +110,14 @@ function clientDoc(snapshot: Snapshot, doc: DocumentRow, file: FileInfo, version
     id: snapshot.documentId, title: snapshot.title, displayName: doc.display_name, revisionId: snapshot.revisionId, series: doc.series_id,
     editable: !!file.capabilities?.canEdit && !!snapshot.revisionId, copyable: !!file.capabilities?.canCopy,
     version: version?.id, definitions: fieldDrafts(version?.fields ?? []), draft,
-    tabs: allTabs(snapshot.tabs).map(({ tab, path }) => ({
-      id: tab.tabProperties.tabId, title: tab.tabProperties.title, path, blocks: blocksFor(tab),
-    })),
+    tabs: allTabs(snapshot.tabs).map(({ tab, path }) => {
+      const page = documentLayoutFor(tab)
+      return {
+        id: tab.tabProperties.tabId, title: tab.tabProperties.title, path,
+        ...(page ? { page } : {}),
+        blocks: blocksFor(tab),
+      }
+    }),
     fields, missing,
   }
 }

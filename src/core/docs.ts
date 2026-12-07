@@ -6,6 +6,34 @@ export interface Range {
 }
 
 type Indexed = { startIndex?: number; endIndex?: number }
+type Dimension = { magnitude?: number; unit?: string }
+type RgbColor = { red?: number; green?: number; blue?: number }
+type ColorWrap = { color?: { rgbColor?: RgbColor } }
+type TableBorder = { color?: ColorWrap; width?: Dimension; dashStyle?: string }
+type RawParagraphStyle = {
+  namedStyleType?: string
+  alignment?: 'START' | 'CENTER' | 'END' | 'JUSTIFIED'
+  lineSpacing?: number
+  spaceAbove?: Dimension
+  spaceBelow?: Dimension
+  indentFirstLine?: Dimension
+  indentStart?: Dimension
+  indentEnd?: Dimension
+}
+type RawCellStyle = {
+  rowSpan?: number
+  columnSpan?: number
+  backgroundColor?: ColorWrap
+  contentAlignment?: string
+  paddingTop?: Dimension
+  paddingBottom?: Dimension
+  paddingLeft?: Dimension
+  paddingRight?: Dimension
+  borderTop?: TableBorder
+  borderBottom?: TableBorder
+  borderLeft?: TableBorder
+  borderRight?: TableBorder
+}
 type Style = Record<string, unknown>
 type Element = Indexed & {
   textRun?: {
@@ -19,13 +47,14 @@ type Element = Indexed & {
 export type Structure = Indexed & {
   paragraph?: {
     elements: Element[]
-    bullet?: unknown
-    paragraphStyle?: Style
+    bullet?: { listId?: string; nestingLevel?: number }
+    paragraphStyle?: RawParagraphStyle
     positionedObjectIds?: string[]
     suggestedParagraphStyleChanges?: Record<string, unknown>
   }
   table?: {
-    tableRows: { tableCells: { content: Structure[]; tableCellStyle?: Style }[] }[]
+    tableStyle?: { tableColumnProperties?: Array<{ width?: Dimension; widthType?: string }> }
+    tableRows: { tableCells: { content: Structure[]; tableCellStyle?: RawCellStyle }[] }[]
   }
 }
 
@@ -35,6 +64,33 @@ type DocumentTab = {
   namedRanges?: Record<string, { namedRanges: Anchor[] }>
   headers?: Record<string, { content: Structure[] }>
   footers?: Record<string, { content: Structure[] }>
+  documentStyle?: {
+    pageSize?: { width?: Dimension; height?: Dimension }
+    marginTop?: Dimension
+    marginBottom?: Dimension
+    marginLeft?: Dimension
+    marginRight?: Dimension
+    background?: ColorWrap
+  }
+  namedStyles?: {
+    styles?: Array<{
+      namedStyleType?: string
+      textStyle?: Style
+      paragraphStyle?: RawParagraphStyle
+    }>
+  }
+  lists?: Record<string, {
+    listProperties?: {
+      nestingLevels?: Array<{
+        glyphType?: string
+        glyphFormat?: string
+        glyphSymbol?: string
+        indentFirstLine?: Dimension
+        indentStart?: Dimension
+        startNumber?: number
+      }>
+    }
+  }>
 }
 export type Tab = {
   tabProperties: { tabId: string; title: string }
@@ -44,11 +100,61 @@ export type Tab = {
 export type Snapshot = { documentId: string; title: string; revisionId?: string; tabs: Tab[] }
 export type Request = Record<string, unknown>
 export type Run = { start: number; end: number; text: string; style: Style }
+export type ParagraphStyle = {
+  namedStyleType?: string
+  alignment?: 'START' | 'CENTER' | 'END' | 'JUSTIFIED'
+  lineSpacing?: number
+  spaceAbove?: number
+  spaceBelow?: number
+  indentFirstLine?: number
+  indentStart?: number
+  indentEnd?: number
+}
+export type ListBullet = {
+  listId?: string
+  nestingLevel: number
+  ordered: boolean
+  glyphType?: string
+  glyphFormat?: string
+  glyphSymbol?: string
+  startNumber?: number
+  indentFirstLine?: number
+  indentStart?: number
+}
+export type BorderSpec = { width: number; color?: string; dashStyle?: string }
+export type TableCellDisplay = {
+  rowSpan?: number
+  columnSpan?: number
+  backgroundColor?: string
+  contentAlignment?: string
+  paddingTop?: number
+  paddingBottom?: number
+  paddingLeft?: number
+  paddingRight?: number
+  borderTop?: BorderSpec
+  borderBottom?: BorderSpec
+  borderLeft?: BorderSpec
+  borderRight?: BorderSpec
+}
 export type Block = {
   id: string; tabId: string; start: number; end: number; runs: Run[]
   kind: 'paragraph' | 'list' | 'cell'
   selectable: boolean
-  table?: { row: number; column: number; cells: number; rows: number; id: string }
+  table?: {
+    row: number; column: number; cells: number; rows: number; id: string
+    columnWidths?: number[]; cellStyle?: TableCellDisplay
+  }
+  paragraphStyle?: ParagraphStyle
+  defaultTextStyle?: Style
+  bullet?: ListBullet
+}
+export type DocumentPageLayout = {
+  widthPt?: number
+  marginTopPt?: number
+  marginRightPt?: number
+  marginBottomPt?: number
+  marginLeftPt?: number
+  backgroundColor?: string
 }
 type Context = { before: string; after: string }
 export type Occurrence = { id: string; field: string; fieldId?: string; tabPath: string; text: string; context: Context; needsMark?: boolean }
@@ -83,9 +189,128 @@ export function supportsRangeStyle(runs: Run[]) {
     (!run.style.link || Object.keys(run.style.link).every(key => key === 'url')))
 }
 
+function ptOf(dim?: Dimension): number | undefined {
+  if (!dim || typeof dim.magnitude !== 'number') return undefined
+  if (!dim.unit || dim.unit === 'PT') return dim.magnitude
+  return undefined
+}
+
+export function rgbCss(wrap?: ColorWrap): string | undefined {
+  const rgb = wrap?.color?.rgbColor
+  if (!rgb) return undefined
+  const channel = (value?: number) => Math.max(0, Math.min(255, Math.round((value ?? 0) * 255)))
+  return `rgb(${channel(rgb.red)}, ${channel(rgb.green)}, ${channel(rgb.blue)})`
+}
+
+function borderSpec(border?: TableBorder): BorderSpec | undefined {
+  if (!border) return undefined
+  const width = ptOf(border.width)
+  if (width === undefined) return undefined
+  return { width, color: rgbCss(border.color), dashStyle: border.dashStyle }
+}
+
+function cellDisplayOf(style?: RawCellStyle): TableCellDisplay | undefined {
+  if (!style) return undefined
+  const out: TableCellDisplay = {
+    ...(Number(style.rowSpan ?? 1) > 1 ? { rowSpan: Number(style.rowSpan) } : {}),
+    ...(Number(style.columnSpan ?? 1) > 1 ? { columnSpan: Number(style.columnSpan) } : {}),
+    ...(rgbCss(style.backgroundColor) ? { backgroundColor: rgbCss(style.backgroundColor) } : {}),
+    ...(style.contentAlignment ? { contentAlignment: style.contentAlignment } : {}),
+    ...(ptOf(style.paddingTop) !== undefined ? { paddingTop: ptOf(style.paddingTop) } : {}),
+    ...(ptOf(style.paddingBottom) !== undefined ? { paddingBottom: ptOf(style.paddingBottom) } : {}),
+    ...(ptOf(style.paddingLeft) !== undefined ? { paddingLeft: ptOf(style.paddingLeft) } : {}),
+    ...(ptOf(style.paddingRight) !== undefined ? { paddingRight: ptOf(style.paddingRight) } : {}),
+    ...(borderSpec(style.borderTop) ? { borderTop: borderSpec(style.borderTop) } : {}),
+    ...(borderSpec(style.borderBottom) ? { borderBottom: borderSpec(style.borderBottom) } : {}),
+    ...(borderSpec(style.borderLeft) ? { borderLeft: borderSpec(style.borderLeft) } : {}),
+    ...(borderSpec(style.borderRight) ? { borderRight: borderSpec(style.borderRight) } : {}),
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+export function documentLayoutFor(tab: Tab): DocumentPageLayout | undefined {
+  const ds = tab.documentTab.documentStyle
+  if (!ds) return undefined
+  const layout: DocumentPageLayout = {
+    ...(ptOf(ds.pageSize?.width) !== undefined ? { widthPt: ptOf(ds.pageSize?.width) } : {}),
+    ...(ptOf(ds.marginTop) !== undefined ? { marginTopPt: ptOf(ds.marginTop) } : {}),
+    ...(ptOf(ds.marginRight) !== undefined ? { marginRightPt: ptOf(ds.marginRight) } : {}),
+    ...(ptOf(ds.marginBottom) !== undefined ? { marginBottomPt: ptOf(ds.marginBottom) } : {}),
+    ...(ptOf(ds.marginLeft) !== undefined ? { marginLeftPt: ptOf(ds.marginLeft) } : {}),
+    ...(rgbCss(ds.background) ? { backgroundColor: rgbCss(ds.background) } : {}),
+  }
+  return Object.keys(layout).length ? layout : undefined
+}
+
+function paragraphStyleFromRaw(raw?: RawParagraphStyle): ParagraphStyle {
+  if (!raw) return {}
+  return {
+    ...(raw.namedStyleType ? { namedStyleType: raw.namedStyleType } : {}),
+    ...(raw.alignment ? { alignment: raw.alignment } : {}),
+    ...(typeof raw.lineSpacing === 'number' ? { lineSpacing: raw.lineSpacing } : {}),
+    ...(ptOf(raw.spaceAbove) !== undefined ? { spaceAbove: ptOf(raw.spaceAbove) } : {}),
+    ...(ptOf(raw.spaceBelow) !== undefined ? { spaceBelow: ptOf(raw.spaceBelow) } : {}),
+    ...(ptOf(raw.indentFirstLine) !== undefined ? { indentFirstLine: ptOf(raw.indentFirstLine) } : {}),
+    ...(ptOf(raw.indentStart) !== undefined ? { indentStart: ptOf(raw.indentStart) } : {}),
+    ...(ptOf(raw.indentEnd) !== undefined ? { indentEnd: ptOf(raw.indentEnd) } : {}),
+  }
+}
+
+const orderedGlyphTypes = new Set([
+  'DECIMAL', 'ZERO_DECIMAL', 'UPPER_ALPHA', 'ALPHA', 'UPPER_ROMAN', 'ROMAN',
+])
+
 export function blocksFor(tab: Tab): Block[] {
   const tabId = tab.tabProperties.tabId
   const blocks: Block[] = []
+  const namedStyles = new Map(
+    (tab.documentTab.namedStyles?.styles ?? [])
+      .filter(entry => !!entry.namedStyleType)
+      .map(entry => [entry.namedStyleType!, entry]),
+  )
+  const normalNamed = namedStyles.get('NORMAL_TEXT')
+  const normalPara = paragraphStyleFromRaw(normalNamed?.paragraphStyle)
+  const normalText = normalNamed?.textStyle ?? {}
+
+  function resolveStyles(raw?: RawParagraphStyle) {
+    const type = raw?.namedStyleType || 'NORMAL_TEXT'
+    const specific = type !== 'NORMAL_TEXT' ? namedStyles.get(type) : undefined
+    const mergedPara: ParagraphStyle = {
+      ...normalPara,
+      ...paragraphStyleFromRaw(specific?.paragraphStyle),
+      ...paragraphStyleFromRaw(raw),
+    }
+    const mergedText: Style = {
+      ...normalText,
+      ...(specific?.textStyle ?? {}),
+    }
+    return {
+      paragraphStyle: Object.keys(mergedPara).length ? mergedPara : undefined,
+      defaultTextStyle: Object.keys(mergedText).length ? mergedText : undefined,
+    }
+  }
+
+  function resolveBullet(bullet?: { listId?: string; nestingLevel?: number }): ListBullet | undefined {
+    if (!bullet) return undefined
+    const nestingLevel = bullet.nestingLevel ?? 0
+    const level = bullet.listId
+      ? tab.documentTab.lists?.[bullet.listId]?.listProperties?.nestingLevels?.[nestingLevel]
+      : undefined
+    const glyphType = level?.glyphType
+    const ordered = !!glyphType && orderedGlyphTypes.has(glyphType)
+    return {
+      ...(bullet.listId ? { listId: bullet.listId } : {}),
+      nestingLevel,
+      ordered,
+      ...(glyphType ? { glyphType } : {}),
+      ...(level?.glyphFormat ? { glyphFormat: level.glyphFormat } : {}),
+      ...(level?.glyphSymbol ? { glyphSymbol: level.glyphSymbol } : {}),
+      ...(typeof level?.startNumber === 'number' ? { startNumber: level.startNumber } : {}),
+      ...(ptOf(level?.indentFirstLine) !== undefined ? { indentFirstLine: ptOf(level?.indentFirstLine) } : {}),
+      ...(ptOf(level?.indentStart) !== undefined ? { indentStart: ptOf(level?.indentStart) } : {}),
+    }
+  }
+
   function visit(content: Structure[], inCell = false, safeCell = true, table?: Block['table']) {
     for (const item of content) {
       if (item.paragraph) {
@@ -107,20 +332,30 @@ export function blocksFor(tab: Tab): Block[] {
             !element.textRun?.suggestedInsertionIds?.length && !element.textRun?.suggestedDeletionIds?.length &&
             !Object.keys(element.textRun?.suggestedTextStyleChanges ?? {}).length &&
             runs[index].text.length === runs[index].end - runs[index].start)
+        const { paragraphStyle, defaultTextStyle } = resolveStyles(item.paragraph.paragraphStyle)
+        const bullet = resolveBullet(item.paragraph.bullet)
         blocks.push({
           id: tabId + ':' + start, tabId, start, end, runs,
-          kind: inCell ? 'cell' : item.paragraph.bullet ? 'list' : 'paragraph', selectable, table,
+          kind: inCell ? 'cell' : bullet ? 'list' : 'paragraph', selectable, table,
+          ...(paragraphStyle ? { paragraphStyle } : {}),
+          ...(defaultTextStyle ? { defaultTextStyle } : {}),
+          ...(bullet ? { bullet } : {}),
         })
       }
       if (item.table) {
         const tableId = tabId + ':' + (item.startIndex ?? 'block-' + blocks.length)
+        const columnWidths = item.table.tableStyle?.tableColumnProperties
+          ?.map(col => ptOf(col.width) ?? 0)
         for (const [rowIndex, row] of item.table.tableRows.entries()) {
           for (const [column, cell] of row.tableCells.entries()) {
             const style = cell.tableCellStyle
             const merged = Number(style?.rowSpan ?? 1) > 1 || Number(style?.columnSpan ?? 1) > 1
+            const cellStyle = cellDisplayOf(style)
             visit(cell.content, true, !inCell && !merged && cell.content.every(entry => !!entry.paragraph), {
               id: tableId, row: rowIndex, column,
               cells: row.tableCells.length, rows: item.table.tableRows.length,
+              ...(columnWidths?.some(w => w > 0) ? { columnWidths } : {}),
+              ...(cellStyle ? { cellStyle } : {}),
             })
           }
         }

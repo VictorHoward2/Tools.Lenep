@@ -7,7 +7,8 @@ import {
   Sparkles, Trash2, Undo2, Unlink,
 } from 'lucide-react'
 import './style.css'
-import type { Block, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
+import type { Block, DocumentPageLayout, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
+import { DocPaperContent, paperStyleVars } from './doc-render.tsx'
 import { maxOccurrences } from '../core/docs.ts'
 import { defaultField } from '../core/fields.ts'
 import type { FieldDraft, FieldInput, FieldOutput, FieldType } from '../core/fields.ts'
@@ -35,7 +36,7 @@ import { Brand } from './brand-mark.tsx'
 
 type Region = Selection & { id: string; fieldId: string }
 type Field = Occurrence & Region
-type Tab = { id: string; title: string; path: string; blocks: Block[] }
+type Tab = { id: string; title: string; path: string; page?: DocumentPageLayout; blocks: Block[] }
 type Draft = {
   id: string; today: string; time_zone: string; inputs: [string, FieldInput][]
   mark_data: { revisionId: string; selections: Region[]; fields: FieldDraft[] } | null
@@ -61,25 +62,6 @@ function point(node: Node, offset: number) {
   range.selectNodeContents(block)
   range.setEnd(node, offset)
   return { index: Number(block.dataset.docStart) + range.toString().length, block }
-}
-
-function renderBlock(block: Block, regions: Region[], active: string, choose: (id: string) => void, suggested: Range[] = []) {
-  return block.runs.map(run => {
-    const relevant = regions.filter(item => item.range.startIndex < run.end && item.range.endIndex > run.start)
-    const proposed = suggested.filter(range => range.startIndex < run.end && range.endIndex > run.start)
-    const points = Array.from(new Set([run.start, run.end, ...[...relevant.map(item => item.range), ...proposed].flatMap(range => [
-      Math.max(run.start, range.startIndex), Math.min(run.end, range.endIndex),
-    ])])).sort((a, b) => a - b)
-    return points.slice(0, -1).map((start, i) => {
-      const region = relevant.find(item => item.range.startIndex <= start && item.range.endIndex > start)
-      return <span key={start} data-start={start}
-        className={region ? 'marked ' + (region.id === active ? 'marked-active' : '') :
-          proposed.some(range => range.startIndex <= start && range.endIndex > start) ? 'proposed-mark' : undefined}
-        style={{ fontWeight: run.style.bold ? 700 : undefined, fontStyle: run.style.italic ? 'italic' : undefined,
-          textDecoration: run.style.underline ? 'underline' : undefined }}
-        onClick={() => region && choose(region.id)}>{run.text.slice(start - run.start, points[i + 1] - run.start)}</span>
-    })
-  })
 }
 
 function PageGridBackground() {
@@ -1024,22 +1006,17 @@ function App() {
             </button>}
           </div>}
           <div className="paper-wrap">
-            <div className="paper" tabIndex={0} ref={paper}>
-              {tab?.blocks.map(block => {
-                const canTap = editing && doc.editable && touchMode && block.selectable && block.runs.some(run => run.text.trim())
-                const tap = canTap ? () => { clearProposal(); setTouchBlock(block); showPane('fields'); scrollMarkingToTop() } : undefined
-                return <p key={block.id} data-block={block.id} data-doc-start={block.start} data-selectable={String(block.selectable)}
-                  className={'block-' + block.kind + (canTap ? ' tap-target' : '')}
-                  role={canTap ? 'button' : undefined} tabIndex={canTap ? 0 : undefined} onClick={tap}
-                  onKeyDown={canTap ? event => {
-                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tap?.() }
-                  } : undefined}>
-                  {renderBlock(block, regions.filter(item => item.range.tabId === tabId), active, id => {
-                    const region = regions.find(item => item.id === id)
-                    if (region && !canTap) { setActive(id); inspectField(region.fieldId) }
-                  })}
-                </p>
-              })}
+            <div className="paper" tabIndex={0} ref={paper} style={paperStyleVars(tab?.page)}>
+              {tab && <DocPaperContent
+                blocks={tab.blocks}
+                regions={regions.filter(item => item.range.tabId === tabId)}
+                active={active}
+                editing={editing}
+                editable={doc.editable}
+                touchMode={touchMode}
+                onSelectRegion={region => { setActive(region.id); inspectField(region.fieldId) }}
+                onTapBlock={block => { clearProposal(); setTouchBlock(block); showPane('fields'); scrollMarkingToTop() }}
+              />}
             </div>
           </div>
         </section>

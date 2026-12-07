@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createConfiguration, inspectRange, replacementPlan, resolve } from '../src/core/docs.ts'
+import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, replacementPlan, resolve } from '../src/core/docs.ts'
 import type { Range, Snapshot, Tab } from '../src/core/docs.ts'
+import { computeListMarkers, docFontFamily, groupDocItems, runTextStyle } from '../src/web/doc-layout.ts'
 import { fingerprint } from '../src/server/integrity.ts'
 import { buildPreview, savePreview } from '../src/server/workflow.ts'
 import type { Google } from '../src/server/google.ts'
@@ -115,4 +116,101 @@ test('Mất phản hồi tạo bản sao, kết quả tìm chưa đầy đủ gi
   await assert.rejects(savePreview(gateway, preview, { mode: 'copy', key: 'key', title: 'Bản sao' }), /Đang xác minh/)
   assert.equal(copies, 1)
   assert.equal(writes, 0)
+})
+
+test('blocksFor và documentLayoutFor trích xuất đúng bố cục, style kế thừa và bảng mà không đổi run.style gốc', () => {
+  const styledTab: Tab = {
+    tabProperties: { tabId: 'tab-styled', title: 'Hợp đồng' },
+    documentTab: {
+      documentStyle: {
+        pageSize: { width: { magnitude: 595.28, unit: 'PT' } },
+        marginTop: { magnitude: 54, unit: 'PT' },
+        marginLeft: { magnitude: 72, unit: 'PT' },
+      },
+      namedStyles: {
+        styles: [
+          {
+            namedStyleType: 'NORMAL_TEXT',
+            textStyle: { weightedFontFamily: { fontFamily: 'Times New Roman' }, fontSize: { magnitude: 13, unit: 'PT' } },
+            paragraphStyle: { lineSpacing: 115 },
+          },
+          {
+            namedStyleType: 'HEADING_1',
+            textStyle: { bold: true, fontSize: { magnitude: 15, unit: 'PT' } },
+            paragraphStyle: { alignment: 'CENTER', spaceBelow: { magnitude: 6, unit: 'PT' } },
+          },
+        ],
+      },
+      lists: {
+        'list-1': {
+          listProperties: {
+            nestingLevels: [{ glyphType: 'DECIMAL', glyphFormat: '%0.', indentStart: { magnitude: 36, unit: 'PT' }, indentFirstLine: { magnitude: -18, unit: 'PT' } }],
+          },
+        },
+      },
+      body: {
+        content: [
+          {
+            startIndex: 1,
+            endIndex: 11,
+            paragraph: {
+              paragraphStyle: { namedStyleType: 'HEADING_1' },
+              elements: [{ startIndex: 1, endIndex: 11, textRun: { content: 'HỢP ĐỒNG\n', textStyle: {} } }],
+            },
+          },
+          {
+            startIndex: 11,
+            endIndex: 20,
+            paragraph: {
+              bullet: { listId: 'list-1', nestingLevel: 0 },
+              elements: [{ startIndex: 11, endIndex: 20, textRun: { content: 'Điều 1\n', textStyle: { italic: true } } }],
+            },
+          },
+          {
+            startIndex: 20,
+            table: {
+              tableStyle: { tableColumnProperties: [{ width: { magnitude: 200, unit: 'PT' } }, { width: { magnitude: 250, unit: 'PT' } }] },
+              tableRows: [{
+                tableCells: [
+                  {
+                    tableCellStyle: { borderTop: { width: { magnitude: 0, unit: 'PT' } }, backgroundColor: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } },
+                    content: [{ startIndex: 21, endIndex: 28, paragraph: { elements: [{ startIndex: 21, endIndex: 28, textRun: { content: 'Bên A\n', textStyle: {} } }] } }],
+                  },
+                  {
+                    tableCellStyle: { borderTop: { width: { magnitude: 1, unit: 'PT' } } },
+                    content: [{ startIndex: 28, endIndex: 35, paragraph: { elements: [{ startIndex: 28, endIndex: 35, textRun: { content: 'Bên B\n', textStyle: {} } }] } }],
+                  },
+                ],
+              }],
+            },
+          },
+        ],
+      },
+    },
+  }
+
+  const page = documentLayoutFor(styledTab)
+  assert.equal(page?.widthPt, 595.28)
+  assert.equal(page?.marginLeftPt, 72)
+
+  const blocks = blocksFor(styledTab)
+  assert.equal(blocks.length, 4)
+  assert.equal(blocks[0].paragraphStyle?.alignment, 'CENTER')
+  assert.equal(blocks[0].paragraphStyle?.spaceBelow, 6)
+  assert.equal((blocks[0].defaultTextStyle?.fontSize as { magnitude?: number })?.magnitude, 15)
+  assert.deepEqual(blocks[0].runs[0].style, {})
+
+  const markers = computeListMarkers(blocks)
+  assert.equal(markers.get(blocks[1].id), '1.')
+
+  const grouped = groupDocItems(blocks)
+  assert.equal(grouped.length, 3)
+  assert.equal(grouped[2].kind, 'table')
+  if (grouped[2].kind === 'table') {
+    assert.deepEqual(grouped[2].columnWidths, [200, 250])
+    assert.equal(grouped[2].cells.get('0:0')?.cellStyle?.borderTop?.width, 0)
+  }
+
+  assert.match(docFontFamily('Times New Roman') ?? '', /"Times New Roman".*"Tinos"/)
+  assert.equal(runTextStyle({ foregroundColor: { color: { rgbColor: { red: 1 } } }, strikethrough: true }, false).color, 'rgb(255, 0, 0)')
 })
