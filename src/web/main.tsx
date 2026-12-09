@@ -25,6 +25,9 @@ import { BillingPanel } from './billing-panel.tsx'
 import { api, ApiError, download } from './api.ts'
 import { FieldEditor, sourceLabel, typeOptions } from './field-editor.tsx'
 import { FieldHelp } from './field-help.tsx'
+import { dateInputFormats, parseDateInput } from './date-input-format.ts'
+import type { DateInputOrder } from './date-input-format.ts'
+import { DateValueInput } from './date-value-input.tsx'
 import { inspectMark, matchingMarks, overlaps } from './mark-selection.ts'
 import { suggestField } from './mark-suggestion.ts'
 import { MarkSearch, MatchText, TapMark } from './mark-tools.tsx'
@@ -148,6 +151,9 @@ function App() {
   const [active, setActive] = useState('')
   const [inspect, setInspect] = useState('')
   const [inputs, setInputs] = useState<Record<string, FieldInput>>({})
+  const [dateInputOrder, setDateInputOrder] = useState<DateInputOrder>(() =>
+    localStorage.getItem('lenep.dateInputOrder') === 'mdy' ? 'mdy' : 'dmy')
+  const [dateTexts, setDateTexts] = useState<Partial<Record<string, string>>>({})
   const [preview, setPreview] = useState<Preview>()
   const [showUnchanged, setShowUnchanged] = useState(false)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>()
@@ -206,6 +212,7 @@ function App() {
   }, [])
   useEffect(() => { document.documentElement.lang = lang; localStorage.setItem('lenep.language', lang) }, [lang])
   useEffect(() => { localStorage.setItem('lenep.zone', zone) }, [zone])
+  useEffect(() => { localStorage.setItem('lenep.dateInputOrder', dateInputOrder) }, [dateInputOrder])
 
   const showPublic = !resetRequested && !billingReturn && !adminRoute && !oauthFailed &&
     publicPath !== null && publicPath !== '/dang-nhap' && (publicPath !== '/' || !session?.user)
@@ -257,7 +264,13 @@ function App() {
   const regions = editing ? edit.regions : doc?.fields ?? []
   const activeField = edit.fields.find(field => field.id === inspect) ?? edit.fields[0]
   const stage = preview ? 'preview' : doc ? (editing ? 'mark' : 'fill') : 'choose'
-  const invalidInput = Object.values(inputs).some(item => item.intent === 'set' && lineBreak.test(item.value))
+  const invalidInput = Object.entries(inputs).some(([field, item]) => item.intent === 'set' &&
+    (lineBreak.test(item.value) || invalidDateInput(field)))
+
+  function invalidDateInput(field: string) {
+    const input = inputs[field]
+    return !!dateTexts[field]?.trim() && input?.intent === 'set' && !input.value
+  }
 
   function problem(failure: unknown) {
     const err = failure as ApiError
@@ -363,7 +376,10 @@ function App() {
     undo.current = []; redo.current = []
     window.scrollTo({ top: 0 })
   }
-  function setValuesFromDraft(item: Doc) { setInputs(Object.fromEntries(item.draft.inputs)) }
+  function setValuesFromDraft(item: Doc) {
+    setInputs(Object.fromEntries(item.draft.inputs))
+    setDateTexts({})
+  }
 
   async function open(value: string, options: { picker?: boolean; draftId?: string; newDraft?: boolean } = {}) {
     await saveDraft()
@@ -681,9 +697,29 @@ function App() {
     })
   }
 
-  function setInput(field: string, value: FieldInput) {
+  function setInput(field: string, value: FieldInput, dateText?: string) {
     setInputs(current => ({ ...current, [field]: value })); setDirty(true); setNotice('')
+    setDateTexts(current => {
+      if (dateText === undefined && current[field] === undefined) return current
+      const next = { ...current }
+      if (dateText === undefined) delete next[field]
+      else next[field] = dateText
+      return next
+    })
     if (fieldError?.id === field) setFieldError(undefined)
+  }
+
+  function changeDateInputOrder(order: DateInputOrder) {
+    // Already valid values keep their ISO date. Unparsed text can be completed in the new order.
+    const pending: Partial<Record<string, string>> = {}
+    for (const [field, text] of Object.entries(dateTexts)) {
+      if (!text || !invalidDateInput(field)) continue
+      const value = parseDateInput(text, order)
+      if (value) setInput(field, { intent: 'set', value })
+      else pending[field] = text
+    }
+    setDateTexts(pending)
+    setDateInputOrder(order)
   }
 
   function showPreview(copyOnly = false) {
@@ -1302,7 +1338,12 @@ function App() {
         {intent === 'set' && field.source.kind === 'manual' && <FieldHelp label={tr('Giá trị mới', 'New value')}
           help={tr('Giá trị này sẽ được dùng cho tất cả vị trí liên kết với trường.',
             'This value will be used for every occurrence linked to the field.')}>{field.type === 'date' ?
-          <input type="date" aria-label={field.name} value={input} onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/> :
+          <DateValueInput name={field.name} calendarLabel={tr('Chọn ngày cho', 'Choose a date for') + ` ${field.name}`}
+            value={input} text={dateTexts[field.id]} order={dateInputOrder} invalid={invalidDateInput(field.id) || fieldError?.id === field.id}
+            error={invalidDateInput(field.id) ? tr(`Nhập ngày hợp lệ theo ${dateInputFormats[dateInputOrder]}.`,
+              `Enter a valid date in ${dateInputFormats[dateInputOrder]} format.`) : undefined}
+            onText={text => setInput(field.id, { intent: 'set', value: parseDateInput(text, dateInputOrder) }, text)}
+            onDate={value => setInput(field.id, { intent: 'set', value: parseDateInput(value, dateInputOrder) })}/> :
           <textarea rows={1} aria-label={field.name} value={input} aria-invalid={invalid || fieldError?.id === field.id}
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
             onChange={event => setInput(field.id, { intent: 'set', value: event.target.value })}/>}</FieldHelp>}
@@ -1311,11 +1352,22 @@ function App() {
       </div>
     }
     return <>
+      {fields.some(field => field.type === 'date' && field.source.kind === 'manual') &&
+        <FieldHelp label={tr('Định dạng nhập ngày', 'Date input format')}
+          help={tr('Áp dụng cho các ô nhập ngày trong trình duyệt này. Định dạng ghi vào tài liệu theo cấu hình từng trường.',
+            'Applies to manual date entry in this browser. Each field’s settings determine how the date is written to the document.')}>
+          <select value={dateInputOrder} onChange={event => changeDateInputOrder(event.target.value === 'mdy' ? 'mdy' : 'dmy')}>
+            <option value="dmy">dd/mm/yyyy</option>
+            <option value="mdy">mm/dd/yyyy</option>
+          </select>
+        </FieldHelp>}
       {required.map(renderValue)}
       {!required.length && <p className="muted">{tr('Bạn có thể xem trước ngay. Mẫu này không có trường bắt buộc nhập tay.',
         'You can preview now. This template has no required manual inputs.')}</p>}
       {!!optional.length && <details className="disclosure" open={hasError(optional) || undefined}>
-        <summary>{tr('Trường tùy chọn', 'Optional fields')} · {optional.length}</summary>
+        <summary>{tr('Trường tùy chọn', 'Optional fields')} · {optional.length}
+          {optional.some(field => invalidDateInput(field.id)) && <span className="field-error"> · {tr('Có ngày chưa hợp lệ', 'Contains an invalid date')}</span>}
+        </summary>
         <div className="disclosure-body">{optional.map(renderValue)}</div>
       </details>}
       {!!calculated.length && <details className="disclosure" open={hasError(calculated) || undefined}>

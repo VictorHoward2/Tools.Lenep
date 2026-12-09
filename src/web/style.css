@@ -226,6 +226,10 @@ input::placeholder { color: #747286; }
 .draft-status { color: var(--muted); font-size: .8rem; }
 .draft-status:empty { display: none; }
 .help-field { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.date-value-input { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.date-picker-button { padding-inline: 12px; }
+.date-picker-source { position: absolute; inset-inline-end: 0; top: 0; opacity: 0; pointer-events: none; }
+.date-value-input > .field-error, .date-picker-fallback { grid-column: 1 / -1; }
 .help-check { display: flex; align-items: center; gap: 7px; }
 .help-check > input { width: auto; margin: 0; }
 .help-field-label { display: flex; align-items: center; gap: 5px; color: var(--muted); line-height: 1.35; }

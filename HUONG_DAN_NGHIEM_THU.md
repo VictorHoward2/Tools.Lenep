@@ -127,6 +127,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 1. Trong **Đánh dấu**, kéo chọn chữ qua hai đoạn và giữ chuột một lúc. Tài liệu phải đứng yên và cảnh báo xuất hiện ở góc dưới bên phải sau khi thả chuột.
 2. Bôi đen lại chữ trong một đoạn. Cảnh báo phải biến mất, khung tài liệu giữ nguyên vị trí và **Phần chữ đã chọn** hiện đúng nội dung. Thử thêm ở chiều rộng 390 px hoặc trên điện thoại. Cảnh báo ở cạnh dưới màn hình và khung tài liệu giữ nguyên vị trí khi cảnh báo hiện hoặc tắt.
 
+### Định dạng nhập ngày
+
+1. Mở mẫu có trường ngày nhập tay. Trong **Nhập dữ liệu**, trình duyệt chưa từng đổi tùy chọn sẽ hiển thị **Định dạng nhập ngày** là `dd/mm/yyyy`. Nhập `13/10/2026` rồi đổi sang `mm/dd/yyyy`. Ô ngày phải hiện `10/13/2026` và vẫn là ngày 13 tháng 10.
+2. Đổi lại `dd/mm/yyyy`, nhập `31/04/2026` và kiểm tra LENEP báo ngày không hợp lệ. Sau khi sửa hoặc chọn ngày bằng biểu tượng lịch, bấm **Xem trước**. Cột **Sau** phải thể hiện đúng ngày, theo định dạng xuất đã chọn cho trường.
+3. Tải lại LENEP trong cùng trình duyệt. Định dạng nhập đã chọn và ngày hợp lệ đã lưu nháp phải được hiển thị lại.
+
 ### Thử lại khi lần lưu để lại bản sao chưa cập nhật
 
 1. Mở lại **tài liệu nguồn** trong LENEP. Kiểm tra dữ liệu nháp và bấm **Xem trước**. Cột **Sau** phải hiện các giá trị muốn ghi.
