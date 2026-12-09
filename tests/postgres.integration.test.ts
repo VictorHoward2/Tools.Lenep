@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { createConfiguration } from '../src/core/docs.ts'
-import type { Snapshot } from '../src/core/docs.ts'
+import { createConfiguration, documentLayoutFor } from '../src/core/docs.ts'
+import type { Snapshot, Tab } from '../src/core/docs.ts'
 import { compileFields, defaultField, ruleVersion } from '../src/core/fields.ts'
 import { database, migrate, row } from '../src/server/db.ts'
 import type { Database } from '../src/server/db.ts'
@@ -12,6 +12,8 @@ import { fingerprint } from '../src/server/integrity.ts'
 import { claim, enqueue, getJob, processJob, publicStatus, resolveManually } from '../src/server/save-queue.ts'
 import type { Pin } from '../src/server/save-queue.ts'
 import { driveAccess, upsertDrive } from '../src/server/auth.ts'
+import { enqueueSave, newDraft, ownedDocument, previewDocument } from '../src/server/document-service.ts'
+import { paperSizes, ptPerCm } from '../src/core/page-setup.ts'
 
 const url = process.env.LENEP_TEST_DATABASE_URL
 const mime = 'application/vnd.google-apps.document'
@@ -108,6 +110,62 @@ async function withDb(run: (db: Database) => Promise<void>) {
   try { await migrate(db); await run(db) }
   finally { await db.end() }
 }
+
+test('PostgreSQL: chốt thiết lập trang và đối soát sau khi mất phản hồi ghi Docs', { skip: !url }, async () => withDb(async db => {
+  for (const mode of ['existing', 'copy'] as const) {
+    const fixture = await seed(db)
+    await db.query('UPDATE documents SET active_version=NULL WHERE user_id=$1 AND file_id=$2', [fixture.user, fixture.source])
+    const document = await ownedDocument(db, fixture.user, fixture.source)
+    const draft = await newDraft(db, fixture.user, document, 'Asia/Bangkok')
+    const source = mockSnapshot(fixture.source, '125')
+    const copyId = 'page_copy_' + randomUUID()
+    const files = new Map([[fixture.source, source]])
+    let marker = '', writes = 0
+    const metadata = (id: string) => ({ id, mimeType: mime, capabilities: { canEdit: true, canCopy: true },
+      appProperties: id === copyId ? { lenepOperation: marker } : undefined })
+    const gateway = {
+      get: async (id: string) => structuredClone(files.get(id)!),
+      file: async (id: string) => metadata(id),
+      copy: async (_id: string, _title: string, key: string) => {
+        marker = key
+        const copy = { ...structuredClone(source), documentId: copyId, revisionId: 'copy-revision' }
+        copy.tabs[0].tabProperties.tabId = 'copied-body'
+        files.set(copyId, copy)
+        return metadata(copyId)
+      },
+      batch: async (id: string, revision: string, requests: Array<{ updateDocumentStyle: {
+        tabId: string; documentStyle: Tab['documentTab']['documentStyle']; fields: string
+      } }>) => {
+        writes++
+        const target = files.get(id)!
+        assert.equal(revision, target.revisionId)
+        assert.equal(requests.length, 1)
+        const update = requests[0].updateDocumentStyle
+        assert.equal(update.tabId, target.tabs[0].tabProperties.tabId)
+        target.tabs[0].documentTab.documentStyle = update.documentStyle
+        target.revisionId = 'written'
+        throw new GoogleError(503, 'connection_uncertain')
+      },
+    } as unknown as Google
+    const preview = await previewDocument(db, fixture.user, { id: fixture.source, draftId: draft.id, revisionId: source.revisionId,
+      pages: [{ path: '/0', widthPt: paperSizes.A4[0], heightPt: paperSizes.A4[1], backgroundColor: '#ffffff',
+        marginTopPt: 2 * ptPerCm, marginBottomPt: 2 * ptPerCm, marginRightPt: 2 * ptPerCm, marginLeftPt: 3 * ptPerCm }],
+    }, async () => ({ gateway }) as Awaited<ReturnType<typeof driveAccess>>)
+    assert.equal(preview.pages.length, 1)
+    const { status } = await enqueueSave(db, fixture.user, { runId: preview.id, key: preview.operationKey, mode, title: 'Page setup test' })
+    const resolve = async () => gateway
+    await processJob(db, await ready(db, status.id), resolve)
+    assert.equal((await getJob(db, fixture.user, status.id))?.phase, 'write_sent')
+    await processJob(db, await ready(db, status.id), resolve)
+    const targetId = mode === 'copy' ? copyId : fixture.source
+    const done = await getJob(db, fixture.user, status.id)
+    assert.equal(done?.phase, 'done')
+    assert.equal(done?.target_id, targetId)
+    assert.equal(writes, 1)
+    assert.equal(documentLayoutFor(files.get(targetId)!.tabs[0])?.marginLeftPt, 3 * ptPerCm)
+    if (mode === 'copy') assert.equal(source.tabs[0].documentTab.documentStyle, undefined)
+  }
+}))
 
 test('PostgreSQL: idempotency và hai phiên tranh cùng 126', { skip: !url }, async () => withDb(async db => {
   const fixture = await seed(db)

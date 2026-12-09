@@ -122,6 +122,13 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Hiển thị và thiết lập trang Google Docs
+
+1. Tạo tài liệu thử ở chế độ **Pages** trong Google Docs. Thêm một dòng căn đều có nhãn và dãy dấu chấm dài vừa hết chiều ngang trang. Mở cùng tài liệu trong LENEP trên máy tính. Thu hẹp cửa sổ và kiểm tra dòng đó giữ cách xuống hàng khi LENEP thu nhỏ trang.
+2. Trong khung tài liệu LENEP, chọn **Thiết lập trang** rồi chọn **A4 · Lề trái 3 cm, còn lại 2 cm**. Hộp thiết lập phải hiện **A4**, **Dọc**, **Trái 3**, **Trên 2**, **Dưới 2**, **Phải 2**. Chọn **Áp dụng** để xem trang trong LENEP với khổ và lề mới.
+3. Chọn **Xem trước** (hoặc **Xem trước thiết lập trang** với tài liệu thử chưa đánh dấu). Kiểm tra mục **Thiết lập trang khi lưu**, sau đó chọn **Lưu thành tài liệu mới** và lưu. Mở bản sao từ kết quả, vào **File → Page setup** trong Google Docs. Nếu Google Docs dùng inch, kết quả hiển thị gần **1.18** ở lề trái và **0.79** ở các lề còn lại. Kiểm tra lại tệp nguồn để xác nhận thiết lập gốc còn nguyên.
+4. Trên một tệp thử có quyền chỉnh sửa, làm lại và chọn **Ghi vào tài liệu hiện có**. Tải lại tệp thử trong Google Docs để xác nhận lề mới. Nếu tài liệu có nhiều tab, đối chiếu tab đã chọn và một tab khác.
+
 ## 4. Chạy lại bằng lệnh
 
 ~~~bash

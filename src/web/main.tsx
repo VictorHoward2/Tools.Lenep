@@ -9,6 +9,8 @@ import {
 import './style.css'
 import type { Block, DocumentPageLayout, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
 import { DocPaperContent, paperStyleVars } from './doc-render.tsx'
+import { PageSetupControl, PageSetupSummary } from './page-setup.tsx'
+import type { PageSetup } from '../core/page-setup.ts'
 import { maxOccurrences } from '../core/docs.ts'
 import { defaultField } from '../core/fields.ts'
 import type { FieldDraft, FieldInput, FieldOutput, FieldType } from '../core/fields.ts'
@@ -47,7 +49,8 @@ type Doc = {
   missing: { id: string; name: string; fieldId?: string }[]
 }
 type SaveStatus = { previewId: string; draftId: string; job: Job }
-type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[] }
+type Preview = { id: string; rows: PreviewRow[]; operationKey: string; today: string; hasBlank: boolean; copyOnly: boolean; outputs: FieldOutput[];
+  pages?: Array<PageSetup & { path: string }> }
 type Edit = { regions: Region[]; fields: FieldDraft[] }
 type View = 'workspace' | 'library' | 'history' | 'account' | 'batches' | 'billing' | 'admin'
 type Pane = 'document' | 'fields'
@@ -126,6 +129,7 @@ function App() {
   const [showDocChooser, setShowDocChooser] = useState(false)
   const [pickerExpected, setPickerExpected] = useState('')
   const [tabId, setTab] = useState('')
+  const [pageSetups, setPageSetups] = useState<Partial<Record<string, PageSetup>>>({})
   const [edit, setEdit] = useState<Edit>(emptyEdit)
   const undo = useRef<Edit[]>([])
   const redo = useRef<Edit[]>([])
@@ -342,6 +346,7 @@ function App() {
   }
 
   function install(item: Doc) {
+    if (item.id !== doc?.id) setPageSetups({})
     setDoc(item); setTab(item.tabs[0]?.id ?? ''); setValuesFromDraft(item)
     const savedMark = item.draft.mark_data?.revisionId === item.revisionId ? item.draft.mark_data : null
     const next = savedMark ? { regions: savedMark.selections, fields: savedMark.fields } :
@@ -653,9 +658,12 @@ function App() {
     if (!doc) return
     task(tr('Đang tạo bản xem trước', 'Preparing preview'), async () => {
       await saveDraft()
-      const data = await api<Preview>('preview', lang, { id: doc.id, draftId: doc.draft.id, inputs: Object.entries(inputs), copyOnly })
+      const pages = doc.tabs.flatMap(({ id, path }) => pageSetups[id] ? [{ ...pageSetups[id], path }] : [])
+      const data = await api<Preview>('preview', lang, {
+        id: doc.id, draftId: doc.draft.id, inputs: Object.entries(inputs), copyOnly, pages, revisionId: doc.revisionId,
+      })
       setPreview(data); setSaveError(''); setShowUnchanged(false); setShowDocChooser(false); setNotice('')
-      setMode(!doc.copyable && doc.editable && !data.hasBlank ? 'existing' : 'copy')
+      setMode(!doc.copyable && doc.editable && !data.hasBlank && !data.copyOnly ? 'existing' : 'copy')
       window.scrollTo({ top: 0 })
     })
   }
@@ -979,7 +987,11 @@ function App() {
           <div className="card-head"><div className="doc-icon"><FileText size={20}/></div><div>
             <h2 id="document-title">{doc.displayName || doc.title}</h2>
           </div>
-            {doc && <a className="icon-link" href={docsUrl(doc.id)} target="_blank" rel="noreferrer" aria-label={tr('Mở trên Google Docs','Open in Google Docs')}><ArrowUpRight size={19}/></a>}
+            <div className="document-actions">
+              {tab && !tab.page?.pageless && (doc.editable || doc.copyable) && <PageSetupControl key={doc.id + ':' + tab.id}
+                page={tab.page} pending={pageSetups[tab.id]} tr={tr} apply={setup => setPageSetups(current => ({ ...current, [tab.id]: setup }))} />}
+              <a className="icon-link" href={docsUrl(doc.id)} target="_blank" rel="noreferrer" aria-label={tr('Mở trên Google Docs','Open in Google Docs')}><ArrowUpRight size={19}/></a>
+            </div>
           </div>
           {doc.tabs.length > 1 && <div className="tabs" role="tablist" aria-label={tr('Các tab tài liệu', 'Document tabs')}>
             {doc.tabs.map(item =>
@@ -1006,19 +1018,26 @@ function App() {
             </button>}
           </div>}
           <div className="paper-wrap">
-            <div className="paper" tabIndex={0} ref={paper} style={paperStyleVars(tab?.page)}>
-              {tab && <DocPaperContent
-                blocks={tab.blocks}
-                regions={regions.filter(item => item.range.tabId === tabId)}
-                active={active}
-                editing={editing}
-                editable={doc.editable}
-                touchMode={touchMode}
-                onSelectRegion={region => { setActive(region.id); inspectField(region.fieldId) }}
-                onTapBlock={block => { clearProposal(); setTouchBlock(block); showPane('fields'); scrollMarkingToTop() }}
-              />}
+            <div className="paper-viewport" tabIndex={0}>
+              <div className={(tab?.page?.widthPt || pageSetups[tabId]) ? 'paper paper-paged' : 'paper'} ref={paper}
+                style={paperStyleVars(pageSetups[tabId] ?? tab?.page)}>
+                {tab && <DocPaperContent
+                  blocks={tab.blocks}
+                  regions={regions.filter(item => item.range.tabId === tabId)}
+                  active={active}
+                  editing={editing}
+                  editable={doc.editable}
+                  touchMode={touchMode}
+                  onSelectRegion={region => { setActive(region.id); inspectField(region.fieldId) }}
+                  onTapBlock={block => { clearProposal(); setTouchBlock(block); showPane('fields'); scrollMarkingToTop() }}
+                />}
+              </div>
             </div>
           </div>
+          {doc.editable && !doc.version && !edit.regions.length && Object.values(pageSetups).some(Boolean) &&
+            <div className="card-foot"><button className="button primary" disabled={!!busy} onClick={() => showPreview()}>
+              {tr('Xem trước thiết lập trang', 'Review page setup')}
+            </button></div>}
         </section>
         <section className={'card fields-card' + (editing ? ' marking-card' : '')} id="marking-panel" aria-labelledby="fields-title">
           <div className="card-head">{!editing && <div className="doc-icon purple"><Highlighter size={19}/></div>}<div>
@@ -1304,6 +1323,13 @@ function App() {
         {unchanged > 0 && <label><input type="checkbox" checked={showUnchanged}
           onChange={event => setShowUnchanged(event.target.checked)}/>{tr('Hiện vị trí giữ nguyên', 'Show unchanged occurrences')} ({unchanged})</label>}
       </div>
+      {!!current.pages?.length && <section className="review-page-setup" aria-label={tr('Thiết lập trang', 'Page setup')}>
+        <h3>{tr('Thiết lập trang khi lưu', 'Page setup on save')}</h3>
+        {current.pages.map(page => <p key={page.path}>
+          {doc.tabs.length > 1 && <strong>{doc.tabs.find(tab => tab.path === page.path)?.title} · </strong>}
+          <PageSetupSummary page={page} tr={tr} />
+        </p>)}
+      </section>}
       {visibleRows.length ? <div className="table-wrap"><table className="review-table" role="table">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{tr('Trường','Field')}</th>
           <th scope="col" role="columnheader">{tr('Trước','Before')}</th><th scope="col" role="columnheader">{tr('Sau','After')}</th></tr></thead>

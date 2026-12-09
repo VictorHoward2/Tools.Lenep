@@ -6,6 +6,7 @@ import {
   groupDocItems,
   paperStyleVars,
   paragraphCss,
+  paragraphFont,
   runTextStyle,
 } from './doc-layout.ts'
 import type { DocRegion } from './doc-layout.ts'
@@ -78,29 +79,30 @@ export function DocPaperContent({
     const tap = canTap ? () => onTapBlock(block) : undefined
     const marker = markers.get(block.id)
     return (
-      <p
-        key={block.id}
-        data-block={block.id}
-        data-doc-start={block.start}
-        data-selectable={String(block.selectable)}
-        data-marker={marker}
-        className={'block-' + block.kind + (canTap ? ' tap-target' : '')}
-        style={paragraphCss(block)}
-        role={canTap ? 'button' : undefined}
-        tabIndex={canTap ? 0 : undefined}
-        onClick={tap}
-        onKeyDown={canTap ? event => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            tap?.()
-          }
-        } : undefined}
-      >
-        {renderRuns(block, regions, active, id => {
-          const region = regions.find(item => item.id === id)
-          if (region && !canTap) onSelectRegion(region)
-        })}
-      </p>
+      <div key={block.id} style={paragraphFont(block)}>
+        <p
+          data-block={block.id}
+          data-doc-start={block.start}
+          data-selectable={String(block.selectable)}
+          data-marker={marker}
+          className={'block-' + block.kind + (canTap ? ' tap-target' : '')}
+          style={paragraphCss(block)}
+          role={canTap ? 'button' : undefined}
+          tabIndex={canTap ? 0 : undefined}
+          onClick={tap}
+          onKeyDown={canTap ? event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              tap?.()
+            }
+          } : undefined}
+        >
+          {renderRuns(block, regions, active, id => {
+            const region = regions.find(item => item.id === id)
+            if (region && !canTap) onSelectRegion(region)
+          })}
+        </p>
+      </div>
     )
   }
 

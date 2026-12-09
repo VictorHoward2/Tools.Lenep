@@ -137,21 +137,24 @@ const alignMap: Record<string, CSSProperties['textAlign']> = {
   JUSTIFIED: 'justify',
 }
 
-export function paragraphCss(block: Block): CSSProperties {
-  const ps = block.paragraphStyle
+export function paragraphFont(block: Block): CSSProperties {
   const baseFont = (block.defaultTextStyle?.weightedFontFamily as { fontFamily?: string } | undefined)?.fontFamily
     ?? (block.runs[0]?.style.weightedFontFamily as { fontFamily?: string } | undefined)?.fontFamily
   const baseSize = block.defaultTextStyle?.fontSize ?? block.runs[0]?.style.fontSize
+  return { fontFamily: docFontFamily(baseFont), fontSize: ptSize(baseSize) }
+}
+
+export function paragraphCss(block: Block): CSSProperties {
+  const ps = block.paragraphStyle
   const indentStart = ps?.indentStart ?? block.bullet?.indentStart ?? 0
   const indentFirst = ps?.indentFirstLine ?? block.bullet?.indentFirstLine ?? 0
   const listStart = block.bullet ? Math.max(24, indentStart) : indentStart
   const listFirst = block.bullet ? (indentFirst || -18) : indentFirst
 
   return {
-    fontFamily: docFontFamily(baseFont),
-    fontSize: ptSize(baseSize),
     textAlign: ps?.alignment ? alignMap[ps.alignment] : undefined,
-    lineHeight: ps?.lineSpacing ? String(ps.lineSpacing / 100) : undefined,
+    // A line-height value expressed in lh uses the parent's normal line height.
+    lineHeight: ps?.lineSpacing ? `calc(${ps.lineSpacing / 100} * 1lh)` : undefined,
     paddingTop: ps?.spaceAbove ? `${ps.spaceAbove}pt` : undefined,
     paddingBottom: ps?.spaceBelow ? `${ps.spaceBelow}pt` : undefined,
     paddingInlineStart: listStart ? `${listStart}pt` : undefined,
@@ -225,6 +228,7 @@ export function paperStyleVars(page?: DocumentPageLayout): CSSProperties {
   if (!page) return {}
   return {
     ...(page.widthPt ? { '--doc-page-width': `${page.widthPt}pt` } : {}),
+    ...(page.heightPt ? { '--doc-page-height': `${page.heightPt}pt` } : {}),
     ...(page.marginTopPt !== undefined ? { '--doc-pad-top': `${page.marginTopPt}pt` } : {}),
     ...(page.marginRightPt !== undefined ? { '--doc-pad-right': `${page.marginRightPt}pt` } : {}),
     ...(page.marginBottomPt !== undefined ? { '--doc-pad-bottom': `${page.marginBottomPt}pt` } : {}),

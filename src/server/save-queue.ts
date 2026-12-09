@@ -9,6 +9,7 @@ import type { Database, Query } from './db.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
 import { fingerprint } from './integrity.ts'
+import type { PageChange } from './page-setup.ts'
 import { assertSource, prepareWrite, revision, verifyWrite } from './workflow.ts'
 import type { WriteProof } from './workflow.ts'
 
@@ -23,6 +24,7 @@ export type Pin = {
   candidates: Array<[string, Counter]>
   inputs: Array<[string, FieldInput]>
   outputs: FieldOutput[]
+  pages?: PageChange[]
 }
 export type RunRow = {
   id: string; user_id: string; file_id: string; series_id: string; google_sub: string
@@ -78,9 +80,9 @@ export async function enqueueInTransaction(client: Query, user: string, key: str
   if (document?.removed || document?.active_version !== run.template_version) {
     throw new InputError('Cấu hình đã đổi. Hãy tạo lại bản xem trước.', "The template changed. Create a new preview.")
   }
-  if (intent.mode === 'existing' && (!run.template_version || run.payload.source.readOnly)) {
-    throw new InputError('Ghi trực tiếp cần cấu hình và quyền sửa tài liệu.',
-      'An in-place write requires a saved template and permission to edit the document.')
+  if (intent.mode === 'existing' && ((!run.template_version && !run.payload.pages?.length) || run.payload.source.readOnly)) {
+    throw new InputError('Ghi trực tiếp cần quyền sửa và một bản xem trước thay đổi.',
+      'An in-place write requires edit permission and a preview of the changes.')
   }
   if (intent.mode === 'existing' && run.payload.values.some(([, text]) => text === '')) {
     throw new InputError('Xuất trống sẽ mất neo trên mẫu. Hãy giữ nội dung hoặc lưu bản sao mới.', "A blank value would remove the template range. Keep the value or save a copy.")
@@ -224,7 +226,7 @@ export async function processJob(db: Database, original: Job, resolveGateway = a
           await wait(db, job, 'uncertain_write')
           return
         }
-        const plan = prepareWrite(target, pin.occurrences, new Map(pin.values))
+        const plan = prepareWrite(target, pin.occurrences, new Map(pin.values), pin.pages)
         job = await step(db, job, 'write_sent', target.documentId, job.proof)
         await gateway.batch(target.documentId, job.proof!.revision, plan.requests)
         const written = await gateway.get(target.documentId)
@@ -269,7 +271,7 @@ export async function processJob(db: Database, original: Job, resolveGateway = a
       if (metadata.trashed || metadata.mimeType !== docsMime || metadata.appProperties?.lenepOperation !== marker(job)) {
         return wait(db, job, 'copy_identity_mismatch', [], true)
       }
-      target = await gateway.get(job.target_id!, pin.source.readOnly && !pin.occurrences.length)
+      target = await gateway.get(job.target_id!, pin.source.readOnly && !pin.occurrences.length && !pin.pages?.length)
       try { assertSource(await gateway.get(run.file_id, pin.source.readOnly), pin) } catch (error) {
         if (error instanceof InputError) return conflict(db, job, 'copy_conflict_kept')
         throw error
@@ -282,7 +284,7 @@ export async function processJob(db: Database, original: Job, resolveGateway = a
     const current = await row<{ active_version: string | null; removed: boolean }>(db,
       'SELECT active_version,removed FROM documents WHERE user_id=$1 AND file_id=$2', [job.user_id, run.file_id])
     if (current?.removed || current?.active_version !== run.template_version) return conflict(db, job, 'source_conflict')
-    const plan = prepareWrite(target, pin.occurrences, new Map(pin.values))
+    const plan = prepareWrite(target, pin.occurrences, new Map(pin.values), pin.pages)
     if (!plan.requests.length) return finalize(db, job, run, target.documentId, target.title, plan.next, true)
     const proof = { ...plan.proof, revision: revision(target) }
     job = await step(db, job, 'write_sent', target.documentId, proof)

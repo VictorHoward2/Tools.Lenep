@@ -10,6 +10,7 @@ import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
 import { GoogleError } from './google.ts'
 import type { FileInfo } from './google.ts'
+import { checkedPageChanges, pageWrites } from './page-setup.ts'
 import { pdfForFile } from './pdf.ts'
 import { addVersion, claim, enqueue, getJob, loadRun, processJob, publicStatus, resolveManually } from './save-queue.ts'
 import type { Intent, Job, Pin, RunRow } from './save-queue.ts'
@@ -288,7 +289,7 @@ export async function markDocument(
 export async function previewDocument(
   db: Database,
   userId: string,
-  body: { id: unknown; draftId: unknown; inputs?: unknown; copyOnly?: boolean },
+  body: { id: unknown; draftId: unknown; inputs?: unknown; copyOnly?: boolean; pages?: unknown; revisionId?: unknown },
   access: DriveAccessFn = driveAccess,
 ) {
   const id = fileId(body?.id), draftId = uuid(body?.draftId)
@@ -297,12 +298,18 @@ export async function previewDocument(
   const metadata = await gateway.file(id)
   const readOnly = !metadata.capabilities?.canEdit
   const snapshot = await gateway.get(id, readOnly)
+  const pages = pageWrites(snapshot, checkedPageChanges(body.pages, snapshot)).map(update => update.proof.page)
+  if (pages.length && (body.revisionId !== snapshot.revisionId || (readOnly && !metadata.capabilities?.canCopy))) {
+    throw new InputError('Hãy mở lại tài liệu để xem thiết lập trang hiện tại.', 'Reopen the document to review its current page setup.')
+  }
   return tx(db, async client => {
     const doc = await ownedDocument(client, userId, id, true)
     const draft = await getDraft(client, userId, id, draftId, true)
     const version = await versionOf(client, userId, doc)
     const copyOnly = body.copyOnly === true
-    if (!copyOnly && (!version || draft.template_version !== version.id)) throw new InputError('Hãy dùng cấu hình hiện hành trước.', 'Load the current template first.')
+    if (!copyOnly && (version ? draft.template_version !== version.id : !pages.length)) {
+      throw new InputError('Hãy dùng cấu hình hiện hành trước.', 'Load the current template first.')
+    }
     if (copyOnly && (version || !metadata.capabilities?.canCopy)) {
       throw new InputError('Chỉ tạo bản sao chưa cấu hình khi tệp cho phép sao chép.', 'Creating a copy without a template requires permission to copy the file.')
     }
@@ -338,6 +345,7 @@ export async function previewDocument(
       source: { revisionId: snapshot.revisionId, title: snapshot.title, readOnly }, fingerprint: preview.fingerprint,
       ruleVersion: version?.rule_version ?? ruleVersion, today: draft.today, fields, occurrences, values: [...business.values],
       candidates: selected, inputs: input, outputs: business.outputs,
+      ...(pages.length ? { pages } : {}),
     }
     const runId = randomUUID()
     await client.query(`INSERT INTO update_runs(id,draft_id,user_id,file_id,google_sub,series_id,template_version,payload)
@@ -346,7 +354,7 @@ export async function previewDocument(
     await client.query('UPDATE update_drafts SET inputs=$2,candidates=$3,updated_at=now() WHERE id=$1',
       [draftId, JSON.stringify(input), JSON.stringify([...counters])])
     return { id: runId, rows: preview.rows, outputs: business.outputs, today: draft.today, operationKey: randomUUID(),
-      copyOnly, hasBlank: preview.next.some(item => item.needsMark) }
+      copyOnly, pages, hasBlank: preview.next.some(item => item.needsMark) }
   })
 }
 

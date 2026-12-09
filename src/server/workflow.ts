@@ -4,6 +4,8 @@ import type { Occurrence, Range, Selection, Snapshot } from '../core/docs.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
 import { fingerprint, frameFingerprint } from './integrity.ts'
+import { maskPageWrites, pageWrites, verifyPageWrites } from './page-setup.ts'
+import type { PageChange, PageWrite } from './page-setup.ts'
 
 export function revision(doc: Snapshot) {
   if (!doc.revisionId) throw new InputError('Tài khoản hiện tại không có revision để ghi tài liệu.', "The current account has no editable revision for this document.")
@@ -41,15 +43,20 @@ export type WriteProof = {
   expected: Array<[string, Range]>
   styles: Array<[string, Record<string, unknown>]>
   next: Occurrence[]
+  pageWrites?: PageWrite[]
 }
 
-export function prepareWrite(target: Snapshot, occurrences: Occurrence[], values: Map<string, string>) {
+export function prepareWrite(target: Snapshot, occurrences: Occurrence[], values: Map<string, string>, pages: PageChange[] = []) {
   const plan = replacementPlan(target, occurrences, values)
+  const updates = pageWrites(target, pages)
+  const pageProof = updates.map(update => update.proof)
+  const frameTarget = pageProof.length ? maskPageWrites(target, pageProof) : target
   const proof: WriteProof = {
-    before: fingerprint(target), frame: frameFingerprint(target, plan.oldRanges),
+    before: fingerprint(target), frame: frameFingerprint(frameTarget, plan.oldRanges),
     expected: [...plan.expected], styles: [...plan.styles], next: plan.next,
+    ...(pageProof.length ? { pageWrites: pageProof } : {}),
   }
-  return { ...plan, proof }
+  return { ...plan, requests: [...plan.requests, ...updates.map(update => update.request)], proof }
 }
 
 export function verifyWrite(result: Snapshot, proof: WriteProof) {
@@ -70,7 +77,10 @@ export function verifyWrite(result: Snapshot, proof: WriteProof) {
       throw new InputError('Vị trí hoặc kiểu chữ sau cập nhật khác bản đã duyệt.', "The written position or formatting differs from the approved preview.")
     }
   }
-  if (frameFingerprint(result, [...expected.values()]) !== proof.frame) {
+  const pageProof = proof.pageWrites
+  if (pageProof) verifyPageWrites(result, pageProof)
+  const frameResult = pageProof ? maskPageWrites(result, pageProof) : result
+  if (frameFingerprint(frameResult, [...expected.values()]) !== proof.frame) {
     throw new InputError('Phần khung sau khi ghi khác bản đã duyệt. Cần đối soát kết quả.', "Content outside the approved ranges changed. The result requires verification.")
   }
 }

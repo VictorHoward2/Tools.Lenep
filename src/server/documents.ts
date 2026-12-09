@@ -83,7 +83,7 @@ export function documentRoutes(
     return markDocument(db, user.id, request.body, access)
   })
 
-  app.post<{ Body: { id: string; draftId: string; inputs?: unknown; copyOnly?: boolean } }>('/api/preview', async request => {
+  app.post<{ Body: Parameters<typeof previewDocument>[2] }>('/api/preview', async request => {
     const user = await requireUser(request)
     return previewDocument(db, user.id, request.body, access)
   })

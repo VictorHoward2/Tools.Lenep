@@ -10,6 +10,16 @@ type Dimension = { magnitude?: number; unit?: string }
 type RgbColor = { red?: number; green?: number; blue?: number }
 type ColorWrap = { color?: { rgbColor?: RgbColor } }
 type TableBorder = { color?: ColorWrap; width?: Dimension; dashStyle?: string }
+type DocumentStyle = {
+  pageSize?: { width?: Dimension; height?: Dimension }
+  marginTop?: Dimension
+  marginBottom?: Dimension
+  marginLeft?: Dimension
+  marginRight?: Dimension
+  background?: { color?: ColorWrap['color'] | ColorWrap }
+  flipPageOrientation?: boolean
+  documentFormat?: { documentMode?: string }
+}
 type RawParagraphStyle = {
   namedStyleType?: string
   alignment?: 'START' | 'CENTER' | 'END' | 'JUSTIFIED'
@@ -45,6 +55,9 @@ type Element = Indexed & {
 }
 
 export type Structure = Indexed & {
+  sectionBreak?: { sectionStyle?: Pick<DocumentStyle, 'marginTop' | 'marginBottom' | 'marginLeft' | 'marginRight'> & {
+    columnProperties?: { width?: Dimension }[]
+  } }
   paragraph?: {
     elements: Element[]
     bullet?: { listId?: string; nestingLevel?: number }
@@ -64,14 +77,7 @@ type DocumentTab = {
   namedRanges?: Record<string, { namedRanges: Anchor[] }>
   headers?: Record<string, { content: Structure[] }>
   footers?: Record<string, { content: Structure[] }>
-  documentStyle?: {
-    pageSize?: { width?: Dimension; height?: Dimension }
-    marginTop?: Dimension
-    marginBottom?: Dimension
-    marginLeft?: Dimension
-    marginRight?: Dimension
-    background?: ColorWrap
-  }
+  documentStyle?: DocumentStyle
   namedStyles?: {
     styles?: Array<{
       namedStyleType?: string
@@ -150,6 +156,8 @@ export type Block = {
 }
 export type DocumentPageLayout = {
   widthPt?: number
+  heightPt?: number
+  pageless?: boolean
   marginTopPt?: number
   marginRightPt?: number
   marginBottomPt?: number
@@ -231,13 +239,20 @@ function cellDisplayOf(style?: RawCellStyle): TableCellDisplay | undefined {
 export function documentLayoutFor(tab: Tab): DocumentPageLayout | undefined {
   const ds = tab.documentTab.documentStyle
   if (!ds) return undefined
+  const width = ptOf(ds.flipPageOrientation ? ds.pageSize?.height : ds.pageSize?.width)
+  const height = ptOf(ds.flipPageOrientation ? ds.pageSize?.width : ds.pageSize?.height)
+  const background = ds.background?.color
+  const backgroundColor = background && 'color' in background
+    ? rgbCss(background) : rgbCss(ds.background as ColorWrap | undefined)
+  if (ds.documentFormat?.documentMode === 'PAGELESS') return { pageless: true, backgroundColor }
   const layout: DocumentPageLayout = {
-    ...(ptOf(ds.pageSize?.width) !== undefined ? { widthPt: ptOf(ds.pageSize?.width) } : {}),
+    ...(width !== undefined ? { widthPt: width } : {}),
+    ...(height !== undefined ? { heightPt: height } : {}),
     ...(ptOf(ds.marginTop) !== undefined ? { marginTopPt: ptOf(ds.marginTop) } : {}),
     ...(ptOf(ds.marginRight) !== undefined ? { marginRightPt: ptOf(ds.marginRight) } : {}),
     ...(ptOf(ds.marginBottom) !== undefined ? { marginBottomPt: ptOf(ds.marginBottom) } : {}),
     ...(ptOf(ds.marginLeft) !== undefined ? { marginLeftPt: ptOf(ds.marginLeft) } : {}),
-    ...(rgbCss(ds.background) ? { backgroundColor: rgbCss(ds.background) } : {}),
+    ...(backgroundColor ? { backgroundColor } : {}),
   }
   return Object.keys(layout).length ? layout : undefined
 }
