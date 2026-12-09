@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import './style.css'
 import type { Block, DocumentPageLayout, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
-import { DocPaperContent, paperStyleVars } from './doc-render.tsx'
+import { DocPaperContent } from './doc-render.tsx'
 import { PageSetupControl, PageSetupSummary } from './page-setup.tsx'
 import type { PageSetup } from '../core/page-setup.ts'
 import { maxOccurrences } from '../core/docs.ts'
@@ -38,7 +38,7 @@ import { Brand } from './brand-mark.tsx'
 
 type Region = Selection & { id: string; fieldId: string }
 type Field = Occurrence & Region
-type Tab = { id: string; title: string; path: string; page?: DocumentPageLayout; blocks: Block[] }
+type Tab = { id: string; title: string; path: string; page?: DocumentPageLayout; pageBreaks?: number[]; blocks: Block[] }
 type Draft = {
   id: string; today: string; time_zone: string; inputs: [string, FieldInput][]
   mark_data: { revisionId: string; selections: Region[]; fields: FieldDraft[] } | null
@@ -1019,10 +1019,12 @@ function App() {
           </div>}
           <div className="paper-wrap">
             <div className="paper-viewport" tabIndex={0}>
-              <div className={(tab?.page?.widthPt || pageSetups[tabId]) ? 'paper paper-paged' : 'paper'} ref={paper}
-                style={paperStyleVars(pageSetups[tabId] ?? tab?.page)}>
+              <div ref={paper}>
                 {tab && <DocPaperContent
                   blocks={tab.blocks}
+                  page={pageSetups[tabId] ?? tab.page}
+                  pageBreaks={tab.pageBreaks}
+                  pageLabel={number => tr(`Trang ${number}`, `Page ${number}`)}
                   regions={regions.filter(item => item.range.tabId === tabId)}
                   active={active}
                   editing={editing}

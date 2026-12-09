@@ -1,5 +1,6 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { Block, Range } from '../core/docs.ts'
+import type { Block, DocumentPageLayout, Range } from '../core/docs.ts'
 import {
   borderCss,
   computeListMarkers,
@@ -10,8 +11,11 @@ import {
   runTextStyle,
 } from './doc-layout.ts'
 import type { DocRegion } from './doc-layout.ts'
+import { pageStarts, pageUnits } from './doc-pagination.ts'
+import type { PageUnit } from './doc-pagination.ts'
 
-export { paperStyleVars }
+const firstPage = [0]
+const noBreaks: number[] = []
 
 function renderRuns(
   block: Block,
@@ -54,6 +58,9 @@ function renderRuns(
 
 export function DocPaperContent({
   blocks,
+  page,
+  pageBreaks = noBreaks,
+  pageLabel,
   regions,
   active,
   editing,
@@ -63,6 +70,9 @@ export function DocPaperContent({
   onTapBlock,
 }: {
   blocks: Block[]
+  page?: DocumentPageLayout
+  pageBreaks?: number[]
+  pageLabel: (number: number) => string
   regions: DocRegion[]
   active: string
   editing: boolean
@@ -71,15 +81,42 @@ export function DocPaperContent({
   onSelectRegion: (region: DocRegion) => void
   onTapBlock: (block: Block) => void
 }) {
-  const markers = computeListMarkers(blocks)
-  const items = groupDocItems(blocks)
+  const paged = !!page?.widthPt && !!page.heightPt && !page.pageless
+  const markers = useMemo(() => computeListMarkers(blocks), [blocks])
+  const units = useMemo(() => pageUnits(groupDocItems(blocks), paged), [blocks, paged])
+  const grid = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState<{ units: PageUnit[]; starts: number[] }>()
+  const starts = paged && layout?.units === units ? layout.starts : firstPage
 
-  function renderParagraph(block: Block) {
+  useLayoutEffect(() => {
+    const root = grid.current
+    const sheet = root?.firstElementChild
+    if (!paged || !root || !sheet) return
+    const elements = root.querySelectorAll<HTMLElement>('[data-page-unit]')
+    const measure = () => {
+      const box = sheet.getBoundingClientRect()
+      if (!box.width) return
+      const style = getComputedStyle(sheet)
+      const scale = box.width / parseFloat(style.width)
+      const capacity = parseFloat(style.minHeight) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) -
+        parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth)
+      const heights = [...elements].map(element => element.getBoundingClientRect().height / scale)
+      const next = pageStarts(units, pageBreaks, heights, Math.max(1, capacity))
+      if (next.length !== starts.length || next.some((start, i) => start !== starts[i])) setLayout({ units, starts: next })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    elements.forEach(element => observer.observe(element))
+    return () => observer.disconnect()
+  }, [paged, page, pageBreaks, units, starts])
+
+  function renderParagraph(block: Block, unit?: number) {
     const canTap = editing && editable && touchMode && block.selectable && block.runs.some(run => run.text.trim())
     const tap = canTap ? () => onTapBlock(block) : undefined
     const marker = markers.get(block.id)
     return (
-      <div key={block.id} style={paragraphFont(block)}>
+      <div key={block.id} style={paragraphFont(block)} data-page-unit={unit}>
         <p
           data-block={block.id}
           data-doc-start={block.start}
@@ -106,61 +143,80 @@ export function DocPaperContent({
     )
   }
 
-  return (
-    <>
-      {items.map(item => {
-        if (item.kind === 'block') return renderParagraph(item.block)
-        const totalWidth = item.columnWidths?.reduce((sum, w) => sum + w, 0) ?? 0
-        const covered = new Set<string>()
-        return (
-          <table key={item.id} className="doc-table">
-            {totalWidth > 0 && item.columnWidths && (
-              <colgroup>
-                {item.columnWidths.map((width, idx) => (
-                  <col key={idx} style={width > 0 ? { width: `${(width / totalWidth) * 100}%` } : undefined} />
-                ))}
-              </colgroup>
-            )}
-            <tbody>
-              {Array.from({ length: item.rows }, (_, rowIdx) => (
-                <tr key={rowIdx}>
-                  {Array.from({ length: item.cols }, (_, colIdx) => {
-                    const key = `${rowIdx}:${colIdx}`
-                    if (covered.has(key)) return null
-                    const cell = item.cells.get(key)
-                    const cs = cell?.cellStyle
-                    const rowSpan = cs?.rowSpan ?? 1
-                    const colSpan = cs?.columnSpan ?? 1
-                    for (let dr = 0; dr < rowSpan; dr++) {
-                      for (let dc = 0; dc < colSpan; dc++) {
-                        if (dr !== 0 || dc !== 0) covered.add(`${rowIdx + dr}:${colIdx + dc}`)
-                      }
-                    }
-                    const hasAnyBorderSpec = !!(cs?.borderTop || cs?.borderBottom || cs?.borderLeft || cs?.borderRight)
-                    const cellCss: CSSProperties = {
-                      backgroundColor: cs?.backgroundColor,
-                      verticalAlign: cs?.contentAlignment === 'MIDDLE' ? 'middle' : cs?.contentAlignment === 'BOTTOM' ? 'bottom' : 'top',
-                      paddingTop: cs?.paddingTop !== undefined ? `${cs.paddingTop}pt` : '4pt',
-                      paddingBottom: cs?.paddingBottom !== undefined ? `${cs.paddingBottom}pt` : '4pt',
-                      paddingLeft: cs?.paddingLeft !== undefined ? `${cs.paddingLeft}pt` : '6pt',
-                      paddingRight: cs?.paddingRight !== undefined ? `${cs.paddingRight}pt` : '6pt',
-                      borderTop: borderCss(cs?.borderTop, hasAnyBorderSpec),
-                      borderBottom: borderCss(cs?.borderBottom, hasAnyBorderSpec),
-                      borderLeft: borderCss(cs?.borderLeft, hasAnyBorderSpec),
-                      borderRight: borderCss(cs?.borderRight, hasAnyBorderSpec),
-                    }
-                    return (
-                      <td key={colIdx} rowSpan={rowSpan > 1 ? rowSpan : undefined} colSpan={colSpan > 1 ? colSpan : undefined} style={cellCss}>
-                        {cell?.blocks.map(renderParagraph)}
-                      </td>
-                    )
-                  })}
-                </tr>
+  function renderItems(from: number, to: number) {
+    const contents = []
+    for (let index = from; index < to;) {
+      const unit = units[index]
+      const item = unit.item
+      if (item.kind === 'block') {
+        contents.push(renderParagraph(item.block, index++))
+        continue
+      }
+      const firstUnit = index++
+      while (index < to && units[index].item === item) index++
+      const firstRow = unit.row ?? 0
+      const rowCount = unit.row === undefined ? item.rows : index - firstUnit
+      const totalWidth = item.columnWidths?.reduce((sum, w) => sum + w, 0) ?? 0
+      const covered = new Set<string>()
+      contents.push(
+        <table key={item.id + ':' + firstRow} className="doc-table" data-page-unit={unit.row === undefined ? firstUnit : undefined}>
+          {totalWidth > 0 && item.columnWidths && (
+            <colgroup>
+              {item.columnWidths.map((width, idx) => (
+                <col key={idx} style={width > 0 ? { width: `${(width / totalWidth) * 100}%` } : undefined} />
               ))}
-            </tbody>
-          </table>
-        )
-      })}
-    </>
+            </colgroup>
+          )}
+          <tbody>
+            {Array.from({ length: rowCount }, (_, relativeRow) => {
+              const rowIdx = firstRow + relativeRow
+              return <tr key={rowIdx} data-page-unit={unit.row === undefined ? undefined : firstUnit + relativeRow}>
+                {Array.from({ length: item.cols }, (_, colIdx) => {
+                  const key = `${rowIdx}:${colIdx}`
+                  if (covered.has(key)) return null
+                  const cell = item.cells.get(key)
+                  const cs = cell?.cellStyle
+                  const rowSpan = cs?.rowSpan ?? 1
+                  const colSpan = cs?.columnSpan ?? 1
+                  for (let dr = 0; dr < rowSpan; dr++) {
+                    for (let dc = 0; dc < colSpan; dc++) {
+                      if (dr !== 0 || dc !== 0) covered.add(`${rowIdx + dr}:${colIdx + dc}`)
+                    }
+                  }
+                  const hasAnyBorderSpec = !!(cs?.borderTop || cs?.borderBottom || cs?.borderLeft || cs?.borderRight)
+                  const cellCss: CSSProperties = {
+                    backgroundColor: cs?.backgroundColor,
+                    verticalAlign: cs?.contentAlignment === 'MIDDLE' ? 'middle' : cs?.contentAlignment === 'BOTTOM' ? 'bottom' : 'top',
+                    paddingTop: cs?.paddingTop !== undefined ? `${cs.paddingTop}pt` : '4pt',
+                    paddingBottom: cs?.paddingBottom !== undefined ? `${cs.paddingBottom}pt` : '4pt',
+                    paddingLeft: cs?.paddingLeft !== undefined ? `${cs.paddingLeft}pt` : '6pt',
+                    paddingRight: cs?.paddingRight !== undefined ? `${cs.paddingRight}pt` : '6pt',
+                    borderTop: borderCss(cs?.borderTop, hasAnyBorderSpec),
+                    borderBottom: borderCss(cs?.borderBottom, hasAnyBorderSpec),
+                    borderLeft: borderCss(cs?.borderLeft, hasAnyBorderSpec),
+                    borderRight: borderCss(cs?.borderRight, hasAnyBorderSpec),
+                  }
+                  return (
+                    <td key={colIdx} rowSpan={rowSpan > 1 ? rowSpan : undefined} colSpan={colSpan > 1 ? colSpan : undefined} style={cellCss}>
+                      {cell?.blocks.map(block => renderParagraph(block))}
+                    </td>
+                  )
+                })}
+              </tr>
+            })}
+          </tbody>
+        </table>
+      )
+    }
+    return contents
+  }
+
+  return (
+    <div className={paged ? 'paper-pages' : undefined} ref={grid}>
+      {starts.map((start, i) => <div key={i} className={paged ? 'paper paper-paged' : 'paper'}
+        role={paged ? 'group' : undefined} aria-label={paged ? pageLabel(i + 1) : undefined} style={paperStyleVars(page)}>
+        {renderItems(start, starts[i + 1] ?? units.length)}
+      </div>)}
+    </div>
   )
 }

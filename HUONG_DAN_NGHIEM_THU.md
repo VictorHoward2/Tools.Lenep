@@ -129,6 +129,14 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 3. Chọn **Xem trước** (hoặc **Xem trước thiết lập trang** với tài liệu thử chưa đánh dấu). Kiểm tra mục **Thiết lập trang khi lưu**, sau đó chọn **Lưu thành tài liệu mới** và lưu. Mở bản sao từ kết quả, vào **File → Page setup** trong Google Docs. Nếu Google Docs dùng inch, kết quả hiển thị gần **1.18** ở lề trái và **0.79** ở các lề còn lại. Kiểm tra lại tệp nguồn để xác nhận thiết lập gốc còn nguyên.
 4. Trên một tệp thử có quyền chỉnh sửa, làm lại và chọn **Ghi vào tài liệu hiện có**. Tải lại tệp thử trong Google Docs để xác nhận lề mới. Nếu tài liệu có nhiều tab, đối chiếu tab đã chọn và một tab khác.
 
+### Phân trang trong khung tài liệu
+
+1. Tạo tài liệu Google Docs ở chế độ **Pages**, với nhiều đoạn văn đủ vượt quá một trang và một dấu ngắt từ **Insert → Break → Page break**. Mở tài liệu trong LENEP. Cần thấy các tờ giấy riêng khi cuộn, và đoạn sau ngắt thủ công phải bắt đầu ở tờ tiếp theo.
+2. Trong **Thiết lập trang**, đổi sang A4 ngang rồi chọn **Áp dụng**. Kiểm tra nội dung được dàn lại theo khổ mới. Bôi đen một chuỗi có dấu và emoji ở tờ sau; **Phần chữ đã chọn** phải giữ đúng từng ký tự. Với tài liệu đã có mẫu, bấm tên trường và kiểm tra LENEP cuộn đến đúng vị trí, kể cả khi vị trí nằm ở tờ sau.
+3. Thử một bảng nhiều hàng đơn giản và một tài liệu **Pageless**. Bảng cần chuyển sang tờ tiếp theo theo hàng và giữ thứ tự nội dung. Tài liệu **Pageless** hiển thị liền mạch.
+
+Vị trí ngắt tự động của LENEP dựa trên nội dung hiển thị trong trình duyệt. Trên màn hình hẹp chữ được dàn lại để dễ đọc. Một đoạn hoặc khối bảng có ô gộp dọc cao hơn tờ giấy có thể làm tờ đó dài hơn. Khi mở hoặc xuất tệp, Google Docs tự phân trang theo bố cục đầy đủ.
+
 ## 4. Chạy lại bằng lệnh
 
 ~~~bash

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { todayAt } from '../core/calendar.ts'
-import { allTabs, blocksFor, documentLayoutFor, InputError, resolve } from '../core/docs.ts'
+import { allTabs, blocksFor, documentLayoutFor, InputError, pageBreaksFor, resolve } from '../core/docs.ts'
 import type { Occurrence, Selection, Snapshot } from '../core/docs.ts'
 import { compileFields, currentInteger, evaluateFields, fieldDrafts, idFormat, ruleVersion } from '../core/fields.ts'
 import type { Counter, Field, FieldDraft, FieldInput } from '../core/fields.ts'
@@ -116,6 +116,7 @@ function clientDoc(snapshot: Snapshot, doc: DocumentRow, file: FileInfo, version
       return {
         id: tab.tabProperties.tabId, title: tab.tabProperties.title, path,
         ...(page ? { page } : {}),
+        pageBreaks: page?.pageless ? [] : pageBreaksFor(tab),
         blocks: blocksFor(tab),
       }
     }),

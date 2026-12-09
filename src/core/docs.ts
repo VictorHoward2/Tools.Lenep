@@ -29,6 +29,8 @@ type RawParagraphStyle = {
   indentFirstLine?: Dimension
   indentStart?: Dimension
   indentEnd?: Dimension
+  pageBreakBefore?: boolean
+  keepWithNext?: boolean
 }
 type RawCellStyle = {
   rowSpan?: number
@@ -46,6 +48,7 @@ type RawCellStyle = {
 }
 type Style = Record<string, unknown>
 type Element = Indexed & {
+  pageBreak?: object
   textRun?: {
     content: string; textStyle?: Style; suggestedTextStyleChanges?: Record<string, unknown>
     suggestedInsertionIds?: string[]; suggestedDeletionIds?: string[]
@@ -57,6 +60,7 @@ type Element = Indexed & {
 export type Structure = Indexed & {
   sectionBreak?: { sectionStyle?: Pick<DocumentStyle, 'marginTop' | 'marginBottom' | 'marginLeft' | 'marginRight'> & {
     columnProperties?: { width?: Dimension }[]
+    sectionType?: string
   } }
   paragraph?: {
     elements: Element[]
@@ -115,6 +119,8 @@ export type ParagraphStyle = {
   indentFirstLine?: number
   indentStart?: number
   indentEnd?: number
+  pageBreakBefore?: boolean
+  keepWithNext?: boolean
 }
 export type ListBullet = {
   listId?: string
@@ -257,12 +263,23 @@ export function documentLayoutFor(tab: Tab): DocumentPageLayout | undefined {
   return Object.keys(layout).length ? layout : undefined
 }
 
+export function pageBreaksFor(tab: Tab): number[] {
+  return tab.documentTab.body.content.flatMap((item, index) => {
+    if (index && item.sectionBreak?.sectionStyle?.sectionType === 'NEXT_PAGE' && item.endIndex !== undefined) return [item.endIndex]
+    // Docs inserts a newline immediately after a page-break element.
+    return (item.paragraph?.elements ?? []).flatMap(element =>
+      element.pageBreak && element.endIndex !== undefined ? [element.endIndex] : [])
+  })
+}
+
 function paragraphStyleFromRaw(raw?: RawParagraphStyle): ParagraphStyle {
   if (!raw) return {}
   return {
     ...(raw.namedStyleType ? { namedStyleType: raw.namedStyleType } : {}),
     ...(raw.alignment ? { alignment: raw.alignment } : {}),
     ...(typeof raw.lineSpacing === 'number' ? { lineSpacing: raw.lineSpacing } : {}),
+    ...(raw.pageBreakBefore !== undefined ? { pageBreakBefore: raw.pageBreakBefore } : {}),
+    ...(raw.keepWithNext !== undefined ? { keepWithNext: raw.keepWithNext } : {}),
     ...(ptOf(raw.spaceAbove) !== undefined ? { spaceAbove: ptOf(raw.spaceAbove) } : {}),
     ...(ptOf(raw.spaceBelow) !== undefined ? { spaceBelow: ptOf(raw.spaceBelow) } : {}),
     ...(ptOf(raw.indentFirstLine) !== undefined ? { indentFirstLine: ptOf(raw.indentFirstLine) } : {}),
