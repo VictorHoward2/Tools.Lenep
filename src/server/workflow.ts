@@ -3,7 +3,7 @@ import { allTabs, createConfiguration, InputError, ordered, replacementPlan, res
 import type { Occurrence, Range, Selection, Snapshot } from '../core/docs.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
-import { fingerprint, frameFingerprint } from './integrity.ts'
+import { copyFingerprint, fingerprint, frameFingerprint } from './integrity.ts'
 import { maskPageWrites, pageWrites, verifyPageWrites } from './page-setup.ts'
 import type { PageChange, PageWrite } from './page-setup.ts'
 
@@ -120,8 +120,9 @@ export async function savePreview(gateway: Google, preview: Preview, options: {
     }
     options.onCopy?.(targetId)
     target = await gateway.get(targetId)
-    assertSource(await gateway.get(sourceId), preview)
-    if (fingerprint(target) !== preview.fingerprint) {
+    const source = await gateway.get(sourceId)
+    assertSource(source, preview)
+    if (copyFingerprint(target) !== copyFingerprint(source)) {
       throw new InputError('Bản sao khác bản đã xem trước. LENEP giữ bản sao để bạn kiểm tra.', "The copy differs from the preview. LENEP kept it for review.")
     }
   }

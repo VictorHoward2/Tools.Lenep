@@ -122,6 +122,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Thử lại khi lần lưu để lại bản sao chưa cập nhật
+
+1. Mở lại **tài liệu nguồn** trong LENEP. Kiểm tra dữ liệu nháp và bấm **Xem trước**. Cột **Sau** phải hiện các giá trị muốn ghi.
+2. Chọn **Lưu thành tài liệu mới**. Chờ trạng thái **Đã tạo bản sao** rồi mở liên kết trong kết quả lần lưu mới. Kiểm tra đúng giá trị ở vị trí đã đánh dấu, đồng thời đối chiếu phần văn bản ngoài vùng và danh sách còn sử dụng.
+3. Nếu một lần lưu hiện **Dừng vì xung đột**, nút **Xem bản sao chưa cập nhật** mở tệp Drive mà LENEP đã giữ lại trước khi ghi. Xem thời điểm trong lịch sử để phân biệt lần đó với lần lưu thành công.
+
 ### Hiển thị và thiết lập trang Google Docs
 
 1. Tạo tài liệu thử ở chế độ **Pages** trong Google Docs. Thêm một dòng căn đều có nhãn và dãy dấu chấm dài vừa hết chiều ngang trang. Mở cùng tài liệu trong LENEP trên máy tính. Thu hẹp cửa sổ và kiểm tra dòng đó giữ cách xuống hàng khi LENEP thu nhỏ trang.

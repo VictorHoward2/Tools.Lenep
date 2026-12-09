@@ -502,7 +502,8 @@ export function statusText(job: Job, tr: Translate) {
 export function outcomeText(job: Job, tr: Translate) {
   switch (job.outcome) {
     case 'source_conflict': return tr('Tài liệu hoặc cấu hình đã đổi. Hãy duyệt lại bản xem trước.', 'The document or template changed. Review a new preview.')
-    case 'copy_conflict_kept': return tr('Bản sao khác nguồn đã duyệt. LENEP giữ bản sao trên Drive.', 'The copy differs from the approved source. LENEP kept the Drive file.')
+    case 'copy_conflict_kept': return tr('LENEP giữ bản sao trên Drive và dừng trước khi ghi thay đổi. Hãy mở tài liệu nguồn và tạo bản xem trước mới.',
+      'LENEP kept the copy in Drive and stopped before writing changes. Open the source and create a new preview.')
     case 'reconnect_drive': return tr('Kết nối lại đúng tài khoản Google Drive rồi tiếp tục.', 'Reconnect the correct Google Drive account, then resume.')
     case 'cannot_copy': return tr('Google không cho sao chép tài liệu.', 'Google did not allow the document to be copied.')
     case 'cannot_add_to_folder': return tr('Không có quyền tạo tệp trong thư mục đích.', 'You cannot create files in the destination folder.')
@@ -524,7 +525,7 @@ export function History({ jobs, tr, lang, show, reuse, pdf }: {
             item.number + (item.state === 'void' ? tr(' (đã bỏ)', ' (void)') : '')).join(', ')}</small>}
           {job.target && <div className="auth-actions">
             <a className="result-link" href={docsUrl(job.target)} target="_blank" rel="noreferrer">
-              {tr('Mở kết quả', 'Open result')}<ArrowUpRight size={14}/></a>
+              {job.outcome === 'copy_conflict_kept' ? tr('Xem bản sao chưa cập nhật', 'View the unmodified copy') : tr('Mở kết quả', 'Open result')}<ArrowUpRight size={14}/></a>
             {job.state === 'done' && pdf && <button type="button" className="link-button" onClick={() => pdf(job)}>
               <FileDown size={14}/>{tr('Tải PDF', 'Download PDF')}</button>}
           </div>}
@@ -550,7 +551,8 @@ export function JobPanel({ job, tr, resolve, adopt, pdf, close, closeLabel, show
     </div>
     {close && <button className="button subtle job-close" aria-label={closeLabel} onClick={close}>{tr('Đóng', 'Close')}</button>}
     {showTarget && job.target && <div className="auth-actions">
-      <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">{tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>
+      <a href={docsUrl(job.target)} target="_blank" rel="noreferrer">
+        {job.outcome === 'copy_conflict_kept' ? tr('Xem bản sao chưa cập nhật', 'View the unmodified copy') : tr('Mở tệp trên Google Docs', 'Open file in Google Docs')}<ArrowUpRight size={16}/></a>
       {job.state === 'done' && pdf && <button type="button" className="button subtle" onClick={pdf}>
         <FileDown size={16}/>{tr('Tải PDF', 'Download PDF')}</button>}
     </div>}

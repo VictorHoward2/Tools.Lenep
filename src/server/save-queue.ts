@@ -8,7 +8,7 @@ import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
 import { GoogleError } from './google.ts'
 import type { Google } from './google.ts'
-import { fingerprint } from './integrity.ts'
+import { copyFingerprint, fingerprint } from './integrity.ts'
 import type { PageChange } from './page-setup.ts'
 import { assertSource, prepareWrite, revision, verifyWrite } from './workflow.ts'
 import type { WriteProof } from './workflow.ts'
@@ -272,11 +272,12 @@ export async function processJob(db: Database, original: Job, resolveGateway = a
         return wait(db, job, 'copy_identity_mismatch', [], true)
       }
       target = await gateway.get(job.target_id!, pin.source.readOnly && !pin.occurrences.length && !pin.pages?.length)
-      try { assertSource(await gateway.get(run.file_id, pin.source.readOnly), pin) } catch (error) {
+      const source = await gateway.get(run.file_id, pin.source.readOnly)
+      try { assertSource(source, pin) } catch (error) {
         if (error instanceof InputError) return conflict(db, job, 'copy_conflict_kept')
         throw error
       }
-      if (fingerprint(target) !== pin.fingerprint) return conflict(db, job, 'copy_conflict_kept')
+      if (copyFingerprint(target) !== copyFingerprint(source)) return conflict(db, job, 'copy_conflict_kept')
     } else {
       target = await gateway.get(run.file_id)
       assertSource(target, pin)

@@ -16,7 +16,7 @@ const referenceKinds = new Map([
   ['segmentId', 'segment'],
 ])
 
-export function canonicalDocument(doc: Snapshot) {
+export function canonicalDocument(doc: Snapshot, { ignoreUnusedLists = false } = {}) {
   const tabs = allTabs(doc.tabs)
   const tabPaths = new Map(tabs.map(({ tab, path }) => [tab.tabProperties.tabId, path]))
   return tabs.map(({ tab, path }) => {
@@ -42,13 +42,19 @@ export function canonicalDocument(doc: Snapshot) {
           kind && typeof item === 'string' && item ? reference(kind, item) :
           kind && Array.isArray(item) ? item.map(id => reference(kind, id)) : visit(item)
       }
-      for (const [key, item] of entries) {
+      // A copied tab may omit unused list definitions. Visit the other dictionaries first so list
+      // references in headers, footers and footnotes also count before filtering definitions.
+      const dictionaries = ignoreUnusedLists
+        ? entries.toSorted(([a], [b]) => Number(a === 'lists') - Number(b === 'lists')) : entries
+      for (const [key, item] of dictionaries) {
         const kind = dictionaryKinds.get(key)
         if (!kind) continue
         const objects = Object.entries(item)
         const known = refs.get(kind)
         const referenced = objects.filter(([id]) => known?.has(id))
-        const others = objects.filter(([id]) => !known?.has(id))
+        const usedListsOnly = ignoreUnusedLists && key === 'lists'
+        if (usedListsOnly && !referenced.length) continue
+        const others = usedListsOnly ? [] : objects.filter(([id]) => !known?.has(id))
         result[key] = [
           ...referenced.map(([id, object]) => [reference(kind, id), visit(object)])
             .sort(([a], [b]) => String(a).localeCompare(String(b), 'en')),
@@ -64,6 +70,10 @@ export function canonicalDocument(doc: Snapshot) {
 
 export function fingerprint(doc: Snapshot) {
   return createHash('sha256').update(ordered(canonicalDocument(doc))).digest('hex')
+}
+
+export function copyFingerprint(doc: Snapshot) {
+  return createHash('sha256').update(ordered(canonicalDocument(doc, { ignoreUnusedLists: true }))).digest('hex')
 }
 
 export function frameFingerprint(doc: Snapshot, ranges: Range[]) {

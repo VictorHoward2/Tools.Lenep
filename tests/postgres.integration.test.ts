@@ -35,7 +35,7 @@ function mockSnapshot(id: string, value: string, occurrence?: string, appendix =
   }
 }
 
-async function seed(db: Database) {
+async function seed(db: Database, { unusedLists = false } = {}) {
   const user = randomUUID(), series = randomUUID(), source = 'source_' + randomUUID()
   const field = defaultField(randomUUID(), 'Số hợp đồng', 'number_field')
   const fields = compileFields([{ ...field, type:'int', source: {kind:'increment'} }])
@@ -44,6 +44,7 @@ async function seed(db: Database) {
   ], randomUUID)
   const occurrence = config.occurrences[0].id
   const snapshot = mockSnapshot(source, '125', occurrence)
+  if (unusedLists) snapshot.tabs[0].documentTab.lists = { unused: { listProperties: { nestingLevels: [{ glyphType: 'DECIMAL' }] } } }
   await db.query('INSERT INTO app_users(id,email) VALUES ($1,$2)', [user, user + '@example.invalid'])
   await db.query('INSERT INTO documents(user_id,file_id,google_sub,series_id,title) VALUES ($1,$2,$3,$4,$5)',
     [user, source, 'google-sub', series, 'Fixture'])
@@ -187,7 +188,7 @@ test('PostgreSQL: idempotency và hai phiên tranh cùng 126', { skip: !url }, a
 }))
 
 test('PostgreSQL: mất phản hồi copy và Docs; worker mới đối soát và chốt 126 đúng một lần', { skip: !url }, async () => withDb(async db => {
-  const fixture = await seed(db)
+  const fixture = await seed(db, { unusedLists: true })
   const job = await enqueue(db, fixture.user, randomUUID(), {runId:await fixture.run(),mode:'copy',title:'Copy'})
   const remote = fakeDrive(fixture, { loseCopy:true, loseWrite:true, lists:['incomplete','empty','known'] })
   const resolve = async () => remote.gateway

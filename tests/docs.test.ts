@@ -3,7 +3,7 @@ import test from 'node:test'
 import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, replacementPlan, resolve } from '../src/core/docs.ts'
 import type { Range, Snapshot, Tab } from '../src/core/docs.ts'
 import { computeListMarkers, docFontFamily, groupDocItems, runTextStyle } from '../src/web/doc-layout.ts'
-import { fingerprint } from '../src/server/integrity.ts'
+import { copyFingerprint, fingerprint } from '../src/server/integrity.ts'
 import { buildPreview, savePreview } from '../src/server/workflow.ts'
 import type { Google } from '../src/server/google.ts'
 import { GoogleError } from '../src/server/google.ts'
@@ -87,6 +87,30 @@ test('Dấu vân tay bỏ ID sao chép nhưng phát hiện thay đổi ở tab p
   assert.equal(fingerprint(copy), fingerprint(snapshot))
   copy.tabs[1] = tab('tab-2', 'Phụ lục', 'Điều khoản khác\n')
   assert.notEqual(fingerprint(copy), fingerprint(snapshot))
+})
+
+test('Đối chiếu bản sao bỏ danh sách không dùng và vẫn xác minh danh sách ở đầu trang', () => {
+  const snapshot = doc(tab('tab', 'Hợp đồng', 'Văn bản\n'))
+  const source = snapshot.tabs[0].documentTab
+  source.lists = { unused: { listProperties: { nestingLevels: [{ glyphType: 'ALPHA' }] } } }
+  const copy = structuredClone(snapshot)
+  const target = copy.tabs[0].documentTab
+  delete target.lists
+  assert.notEqual(fingerprint(copy), fingerprint(snapshot))
+  assert.equal(copyFingerprint(copy), copyFingerprint(snapshot))
+
+  const style = { listProperties: { nestingLevels: [{ glyphType: 'DECIMAL' }] } }
+  source.headers = { header: { content: tab('header', 'Header', 'Mục\n').documentTab.body.content } }
+  source.headers.header.content[0].paragraph!.bullet = { listId: 'used', nestingLevel: 0 }
+  source.lists.used = style
+  target.headers = structuredClone(source.headers)
+  target.headers.header.content[0].paragraph!.bullet!.listId = 'copied'
+  target.lists = { copied: structuredClone(style) }
+  assert.equal(copyFingerprint(copy), copyFingerprint(snapshot))
+  target.lists.copied.listProperties!.nestingLevels![0].glyphType = 'ROMAN'
+  assert.notEqual(copyFingerprint(copy), copyFingerprint(snapshot))
+  delete target.lists
+  assert.notEqual(copyFingerprint(copy), copyFingerprint(snapshot))
 })
 
 test('Dừng trước khi gọi Google ghi nếu bản xem trước đã cũ', async () => {
