@@ -122,6 +122,11 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Cảnh báo khi bôi đen
+
+1. Trong **Đánh dấu**, kéo chọn chữ qua hai đoạn và giữ chuột một lúc. Tài liệu phải đứng yên và cảnh báo xuất hiện ở góc dưới bên phải sau khi thả chuột.
+2. Bôi đen lại chữ trong một đoạn. Cảnh báo phải biến mất, khung tài liệu giữ nguyên vị trí và **Phần chữ đã chọn** hiện đúng nội dung. Thử thêm ở chiều rộng 390 px hoặc trên điện thoại. Cảnh báo ở cạnh dưới màn hình và khung tài liệu giữ nguyên vị trí khi cảnh báo hiện hoặc tắt.
+
 ### Thử lại khi lần lưu để lại bản sao chưa cập nhật
 
 1. Mở lại **tài liệu nguồn** trong LENEP. Kiểm tra dữ liệu nháp và bấm **Xem trước**. Cột **Sau** phải hiện các giá trị muốn ghi.

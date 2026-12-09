@@ -450,14 +450,46 @@ function App() {
   useEffect(() => {
     if (view !== 'workspace' || !editing || !doc?.editable || preview || touchMode) return
     let timer: number | undefined
-    function selectionChanged() {
+    let pointer: number | undefined
+    let changedWhilePressed = false
+    function scheduleCapture() {
       window.clearTimeout(timer)
       timer = window.setTimeout(capture, 110)
     }
+    function selectionChanged() {
+      if (pointer === undefined) scheduleCapture()
+      else changedWhilePressed = true
+    }
+    function beginSelection(event: PointerEvent) {
+      if (!event.isPrimary || event.button !== 0) return
+      pointer = event.pointerId
+      changedWhilePressed = false
+      window.clearTimeout(timer)
+      if (event.target instanceof Node && paper.current?.contains(event.target)) setSelectionError('')
+    }
+    function endSelection(event: PointerEvent) {
+      if (event.pointerId !== pointer) return
+      pointer = undefined
+      if (changedWhilePressed) scheduleCapture()
+      changedWhilePressed = false
+    }
+    function resetPointer() {
+      pointer = undefined
+      changedWhilePressed = false
+      window.clearTimeout(timer)
+    }
     document.addEventListener('selectionchange', selectionChanged)
+    window.addEventListener('pointerdown', beginSelection, true)
+    window.addEventListener('pointerup', endSelection, true)
+    window.addEventListener('pointercancel', endSelection, true)
+    window.addEventListener('blur', resetPointer)
     return () => {
       document.removeEventListener('selectionchange', selectionChanged)
-      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', beginSelection, true)
+      window.removeEventListener('pointerup', endSelection, true)
+      window.removeEventListener('pointercancel', endSelection, true)
+      window.removeEventListener('blur', resetPointer)
+      resetPointer()
     }
   }, [view, editing, doc?.id, doc?.editable, preview, tabId, touchMode])
 
@@ -584,7 +616,7 @@ function App() {
     event.preventDefault()
     if (!selection) return
     if (edit.regions.some(region => region.id !== adjusting && region.range.tabId !== selection.range.tabId)) {
-      setError(tr('Các vùng của cùng một mẫu phải nằm trong một tab.', 'All marked text in a template must be in one tab.')); return
+      setSelectionError(tr('Các vùng của cùng một mẫu phải nằm trong một tab.', 'All marked text in a template must be in one tab.')); return
     }
     const adjusted = edit.regions.find(region => region.id === adjusting)
     const detected = selection.suggestion.data
@@ -980,7 +1012,9 @@ function App() {
               onClick={() => showPane('fields')}><Highlighter size={17}/>{editing ? selection && pane === 'document'
                 ? tr('Xem phần đã chọn', 'Review selection') : tr('Trường', 'Fields') : tr('Nhập dữ liệu', 'Enter values')}</button>
           </div>
-          {selectionError && <p className="notice error" role="alert">{selectionError}</p>}
+        </div>
+        <div className="selection-feedback" role="status" aria-atomic="true">
+          {selectionError && <p className="notice error">{selectionError}</p>}
         </div>
         <div className={'columns' + (editing && doc.editable ? ' marking-columns' : '')} data-active-pane={pane}>
         <section className="card doc-card" id="document-panel" aria-labelledby="document-title">
