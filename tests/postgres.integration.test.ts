@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import { createConfiguration, documentLayoutFor } from '../src/core/docs.ts'
 import type { Snapshot, Tab } from '../src/core/docs.ts'
+import { googleFileId } from '../src/core/google-file-id.ts'
+import { docxMime, textMime } from '../src/core/document-formats.ts'
 import { compileFields, defaultField, ruleVersion } from '../src/core/fields.ts'
 import { database, migrate, row } from '../src/server/db.ts'
 import type { Database } from '../src/server/db.ts'
@@ -14,6 +16,7 @@ import type { Pin } from '../src/server/save-queue.ts'
 import { driveAccess, upsertDrive } from '../src/server/auth.ts'
 import { enqueueSave, markDocument, newDraft, openDocument, ownedDocument, previewDocument } from '../src/server/document-service.ts'
 import type { DriveAccessFn } from '../src/server/document-service.ts'
+import { importDocument } from '../src/server/document-import.ts'
 import { paperSizes, ptPerCm } from '../src/core/page-setup.ts'
 
 const url = process.env.LENEP_TEST_DATABASE_URL
@@ -112,6 +115,94 @@ async function withDb(run: (db: Database) => Promise<void>) {
   try { await migrate(db); await run(db) }
   finally { await db.end() }
 }
+
+test('Cùng ID cho liên kết Google Docs, trình xem Drive và Google Picker', () => {
+  const id = 'fixture-document_12'
+  for (const link of [id, `https://docs.google.com/document/d/${id}/edit`, `https://drive.google.com/file/d/${id}/view?usp=sharing`,
+    `https://drive.google.com/open?id=${id}`]) {
+    assert.equal(googleFileId(link), id)
+  }
+  for (const link of [`http://drive.google.com/file/d/${id}/view`, `https://drive.google.com.example.invalid/file/d/${id}/view`,
+    `https://drive.google.com/drive/folders/${id}`, `https://drive.google.com/open?id=${id}%2Fother`]) {
+    assert.equal(googleFileId(link), undefined)
+  }
+})
+
+test('PostgreSQL: Link Drive mở tệp Docs đã cấp quyền và hướng dẫn chuyển đổi tệp TXT', { skip: !url }, async () => withDb(async db => {
+  const fixture = await seed(db)
+  const docLink = `https://drive.google.com/file/d/${fixture.source}/view?usp=sharing`
+  const txtId = 'fixture-plain-text'
+  const txtLink = `https://drive.google.com/file/d/${txtId}/view`
+  let authorized = false
+  const reads: string[] = []
+  const gateway = {
+    file: async (id: string) => {
+      if (id === txtId) return { id, name: 'fixture.txt', mimeType: 'text/plain', capabilities: { canEdit: true } }
+      assert.equal(id, fixture.source)
+      if (!authorized) throw new GoogleError(403, 'appNotAuthorizedToFile')
+      return { id, name: fixture.snapshot.title, mimeType: mime, capabilities: { canEdit: false, canCopy: true } }
+    },
+    get: async (id: string, readOnly: boolean) => {
+      assert.equal(readOnly, true)
+      reads.push(id)
+      return fixture.snapshot
+    },
+  } as unknown as Google
+  const access: DriveAccessFn = async () => ({ gateway, subject: 'google-sub' }) as Awaited<ReturnType<DriveAccessFn>>
+  await assert.rejects(openDocument(db, fixture.user, { url: docLink }, access), { reason: 'picker_required' })
+  authorized = true
+  const opened = await openDocument(db, fixture.user, { url: googleFileId(docLink), picker: true }, access)
+  assert.equal(opened.id, fixture.source)
+  assert.equal(opened.editable, false)
+  assert.equal(opened.copyable, true)
+  await assert.rejects(openDocument(db, fixture.user, { url: txtLink }, access), { reason: 'drive_import_supported' })
+  assert.deepEqual(reads, [fixture.source])
+}))
+
+test('PostgreSQL: chuyển TXT/DOCX và tiếp tục phiên tải sau khi mất phản hồi', { skip: !url }, async () => withDb(async db => {
+  const { user } = await seed(db)
+  for (const [extension, mimeType] of [['txt', textMime], ['docx', docxMime]] as const) {
+    const sourceId = 'fixture-source-' + extension
+    const targetId = 'fixture-import-' + extension
+    const session = 'fixture-upload-' + extension
+    const bytes = Buffer.from('Dữ liệu thử')
+    let sessions = 0, writes = 0
+    const gateway = {
+      file: async (id: string) => id === sourceId
+        ? { id, name: 'Mẫu thử.' + extension, mimeType, version: '1', size: String(bytes.length), capabilities: { canDownload: true } }
+        : { id, name: 'Mẫu thử', mimeType: mime },
+      downloadForImport: async (id: string) => { assert.equal(id, sourceId); return bytes },
+      startDocumentImport: async (name: string, type: string, size: number) => {
+        assert.equal(name, 'Mẫu thử')
+        assert.equal(type, mimeType)
+        assert.equal(size, bytes.length)
+        sessions++
+        return session
+      },
+      documentImportStatus: async (saved: string) => {
+        assert.equal(saved, session)
+        return extension === 'txt' ? { id: targetId } : { offset: 3 }
+      },
+      finishDocumentImport: async (saved: string, media: Buffer, offset: number) => {
+        assert.equal(saved, session)
+        assert.deepEqual(media, bytes)
+        if (++writes === 1) {
+          assert.equal(offset, 0)
+          throw new GoogleError(503, 'connection_uncertain')
+        }
+        assert.equal(offset, 3)
+        return { id: targetId }
+      },
+    } as unknown as Google
+    const access: DriveAccessFn = async () => ({ gateway, subject: 'google-sub' }) as Awaited<ReturnType<DriveAccessFn>>
+    const url = `https://drive.google.com/file/d/${sourceId}/view`
+    await assert.rejects(importDocument(db, user, url, access), { reason: 'connection_uncertain' })
+    assert.deepEqual(await importDocument(db, user, url, access), { id: targetId })
+    assert.deepEqual(await importDocument(db, user, url, access), { id: targetId })
+    assert.equal(sessions, 1)
+    assert.equal(writes, extension === 'txt' ? 1 : 2)
+  }
+}))
 
 test('PostgreSQL: lưu và mở lại mẫu sau khi xóa trường cuối, kể cả khi đã mất neo', { skip: !url }, async () => withDb(async db => {
   for (const hasAnchor of [true, false]) {

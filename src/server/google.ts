@@ -1,14 +1,17 @@
 import type { Request, Snapshot } from '../core/docs.ts'
+import { docsMime, maxImportBytes } from '../core/document-formats.ts'
 
 const docs = 'https://docs.googleapis.com/v1/documents'
 const drive = 'https://www.googleapis.com/drive/v3/files'
-const fileFields = 'id,name,mimeType,webViewLink,trashed,appProperties,capabilities(canEdit,canCopy,canAddChildren,canTrash)'
+const uploadDrive = 'https://www.googleapis.com/upload/drive/v3/files'
+const fileFields = 'id,name,mimeType,webViewLink,trashed,appProperties,version,md5Checksum,size,capabilities(canEdit,canCopy,canAddChildren,canTrash,canDownload)'
 export const driveScope = 'https://www.googleapis.com/auth/drive.file'
 
 export type FileInfo = {
   id: string; name: string; mimeType?: string; webViewLink?: string; trashed?: boolean
+  version?: string; md5Checksum?: string; size?: string
   appProperties?: Record<string, string>
-  capabilities?: { canEdit?: boolean; canCopy?: boolean; canAddChildren?: boolean; canTrash?: boolean }
+  capabilities?: { canEdit?: boolean; canCopy?: boolean; canAddChildren?: boolean; canTrash?: boolean; canDownload?: boolean }
 }
 
 export class GoogleError extends Error {
@@ -34,17 +37,29 @@ async function parseGoogleError(response: Response): Promise<never> {
   throw new GoogleError(response.ok ? 502 : response.status, reason, data?.error?.message)
 }
 
-async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  let response: Response
+async function googleFetch(url: string, init?: RequestInit, timeout = 20_000) {
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) })
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) })
   } catch {
     throw new GoogleError(503, 'connection_uncertain')
   }
+}
+
+async function json<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await googleFetch(url, init)
   if (!response.ok) return parseGoogleError(response)
   const data = await response.json().catch(() => null)
   if (!data) throw new GoogleError(502, 'unexpected_response')
   return data as T
+}
+
+function checkedUploadUrl(value: string | null) {
+  const url = value && URL.canParse(value) ? new URL(value) : undefined
+  if (!url || url.origin !== 'https://www.googleapis.com' || url.username || url.password ||
+      url.pathname !== '/upload/drive/v3/files' || !url.searchParams.get('upload_id')) {
+    throw new GoogleError(502, 'unexpected_response')
+  }
+  return url.href
 }
 
 export type Spreadsheet = {
@@ -62,6 +77,24 @@ export function exchange(parameters: Record<string, string>) {
 }
 
 export function google(token: string) {
+  const auth = { Authorization: 'Bearer ' + token }
+  async function uploadStatus(session: string, range: string, media?: Buffer, mimeType?: string): Promise<{ id: string } | { offset: number } | undefined> {
+    const response = await googleFetch(checkedUploadUrl(session), {
+      method: 'PUT', redirect: 'manual',
+      headers: { ...auth, 'Content-Range': range, 'Content-Length': String(media?.length ?? 0), ...(mimeType ? { 'Content-Type': mimeType } : {}) },
+      body: media && new Uint8Array(media),
+    }, 60_000)
+    if (response.status === 404 || response.status === 410) return undefined
+    if (response.status === 308) {
+      const end = response.headers.get('range')?.match(/^bytes=0-(\d+)$/)?.[1]
+      return { offset: end === undefined ? 0 : Number(end) + 1 }
+    }
+    if (!response.ok) return parseGoogleError(response)
+    const result = await response.json().catch(() => null) as FileInfo | null
+    if (!result?.id || result.mimeType !== docsMime) throw new GoogleError(502, 'unexpected_response')
+    return { id: result.id }
+  }
+
   function request<T>(url: string, method = 'GET', body?: unknown) {
     return json<T>(url, {
       method,
@@ -85,6 +118,42 @@ export function google(token: string) {
       }),
     file: (id: string) => request<FileInfo>(drive + '/' + encodeURIComponent(id) +
       '?supportsAllDrives=true&fields=' + fileFields),
+    downloadForImport: async (id: string) => {
+      const response = await googleFetch(drive + '/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true', { headers: auth }, 60_000)
+      if (!response.ok) return parseGoogleError(response)
+      const reader = response.body?.getReader()
+      if (!reader) return Buffer.alloc(0)
+      const chunks: Uint8Array[] = []
+      let size = 0
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          size += value.byteLength
+          if (size > maxImportBytes) {
+            await reader.cancel().catch(() => {})
+            throw new GoogleError(413, 'drive_import_too_large')
+          }
+          chunks.push(value)
+        }
+      } catch (error) {
+        if (error instanceof GoogleError) throw error
+        throw new GoogleError(503, 'connection_uncertain')
+      } finally { reader.releaseLock() }
+      return Buffer.concat(chunks, size)
+    },
+    startDocumentImport: async (name: string, mimeType: string, size: number, marker: string) => {
+      const response = await googleFetch(uploadDrive + '?' + new URLSearchParams({ uploadType: 'resumable', fields: 'id,mimeType' }), {
+        method: 'POST', headers: { ...auth, 'Content-Type': 'application/json', 'X-Upload-Content-Type': mimeType,
+          'X-Upload-Content-Length': String(size) },
+        body: JSON.stringify({ name, mimeType: docsMime, appProperties: { lenepOperation: marker } }),
+      })
+      if (!response.ok) return parseGoogleError(response)
+      return checkedUploadUrl(response.headers.get('location'))
+    },
+    documentImportStatus: (session: string) => uploadStatus(session, 'bytes */*'),
+    finishDocumentImport: (session: string, media: Buffer, offset: number, mimeType: string) =>
+      uploadStatus(session, `bytes ${offset}-${media.length - 1}/${media.length}`, media.subarray(offset), mimeType),
     create: (name: string, mimeType: string, parent?: string) =>
       request<FileInfo>(drive + '?fields=' + fileFields, 'POST', {
         name, mimeType, ...(parent ? { parents: [parent] } : {}),

@@ -122,6 +122,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Mở tài liệu từ liên kết Google Drive
+
+1. Dùng một Google Docs thử đã chia sẻ cho tài khoản Google đang kết nối với LENEP. Dán liên kết dạng `drive.google.com/file/d/.../view` vào **Mở Google Docs**. Nếu LENEP yêu cầu cấp quyền, chọn đúng tệp trong Google Picker. Kết quả đúng là tài liệu mở trong LENEP và các thao tác khả dụng phù hợp với quyền Google cấp cho tài khoản đó.
+2. Dán liên kết Drive của một tệp `.txt` hoặc `.docx`, hoặc chọn tệp qua **Chọn từ Drive**. Sau khi cấp quyền theo tệp, bấm **Chuyển thành Google Docs**. LENEP phải mở bản Google Docs mới để đánh dấu và giữ tệp nguồn ở Drive. Đối chiếu nội dung sau chuyển đổi, đặc biệt với bố cục Word phức tạp.
+3. Mở lại link tệp nguồn chưa sửa và chọn chuyển đổi lần nữa. LENEP phải mở cùng bản Google Docs. Nếu nguồn bị khóa tải xuống, LENEP phải hướng dẫn xin chủ tệp cấp quyền tải xuống.
+
 ### Xóa trường trong bước Đánh dấu
 
 1. Mở mẫu thử có một trường đã mất dấu. Trong bước **Đánh dấu**, chọn trường trong bảng bên phải và bấm **Xóa trường**. Cảnh báo của trường sẽ biến mất. Bấm **Hoàn tác** để kiểm tra trường xuất hiện lại, rồi bấm **Làm lại** để xóa lần nữa.

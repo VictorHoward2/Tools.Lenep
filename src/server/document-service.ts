@@ -5,6 +5,8 @@ import type { Occurrence, Selection, Snapshot } from '../core/docs.ts'
 import { compileFields, currentInteger, evaluateFields, fieldDrafts, idFormat, ruleVersion } from '../core/fields.ts'
 import type { Counter, Field, FieldDraft, FieldInput } from '../core/fields.ts'
 import { number } from '../core/formula.ts'
+import { filePattern, googleFileId } from '../core/google-file-id.ts'
+import { docsMime, importMime } from '../core/document-formats.ts'
 import { driveAccess } from './auth.ts'
 import { row, tx } from './db.ts'
 import type { Database, Query } from './db.ts'
@@ -17,8 +19,6 @@ import type { Intent, Job, Pin, RunRow } from './save-queue.ts'
 import { buildPreview, mark } from './workflow.ts'
 import { uniqueEntryName } from './zip.ts'
 
-export const docsMime = 'application/vnd.google-apps.document'
-export const filePattern = /^[a-zA-Z0-9_-]{5,160}$/
 export type Access = 'readable' | 'editable' | 'unavailable' | 'grant_needed'
 export type DocumentRow = {
   file_id: string; google_sub: string; series_id: string; title: string; display_name: string | null
@@ -33,14 +33,10 @@ export type Draft = {
 export type DriveAccessFn = typeof driveAccess
 
 export function fileId(value: unknown) {
-  if (typeof value !== 'string') throw new InputError('Hãy nhập liên kết Google Docs.', 'Enter a Google Docs link.')
-  if (filePattern.test(value)) return value
-  let url: URL
-  try { url = new URL(value) } catch { throw new InputError('Liên kết Google Docs không hợp lệ.', 'This Google Docs link is invalid.') }
-  const match = url.hostname === 'docs.google.com' && url.protocol === 'https:' &&
-    url.pathname.match(/^\/document\/d\/([A-Za-z0-9_-]+)(?:\/|$)/)
-  if (!match || !filePattern.test(match[1])) throw new InputError('Liên kết Google Docs không hợp lệ.', 'This Google Docs link is invalid.')
-  return match[1]
+  const id = googleFileId(value)
+  if (!id) throw new InputError('Hãy nhập liên kết hợp lệ của tài liệu Google Docs hoặc của tệp trên Google Drive.',
+    'Enter a valid link to a Google Docs document or a Google Drive file.')
+  return id
 }
 
 export function uuid(value: unknown) {
@@ -201,7 +197,11 @@ export async function openDocument(
   const drive = await access(db, userId, existing?.google_sub)
   try {
     const file = await drive.gateway.file(id)
-    if (file.mimeType !== docsMime || file.trashed) throw new InputError('Hãy chọn Google Docs đang hoạt động.', 'Choose an active Google Docs file.')
+    if (file.trashed) throw new InputError('Tệp đang nằm trong thùng rác của Google Drive.', 'This file is in Google Drive trash.')
+    if (file.mimeType !== docsMime) {
+      if (importMime(file)) throw new GoogleError(409, file.capabilities?.canDownload === false ? 'drive_import_download_disabled' : 'drive_import_supported')
+      throw new InputError('Hãy chọn tệp Google Docs, .txt hoặc .docx để mở trong LENEP.', 'Choose a Google Docs, .txt or .docx file to open in LENEP.')
+    }
     const snapshot = await drive.gateway.get(id, !file.capabilities?.canEdit)
     return tx(db, async client => {
       const document = (await upsertDocument(client, userId, drive.subject, file))!

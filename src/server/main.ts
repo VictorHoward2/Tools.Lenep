@@ -70,6 +70,12 @@ app.setErrorHandler((error, request, reply) => {
         'Select the same file in Google Picker to grant file access.'],
       google_read_unavailable: ['Google chưa cho tài khoản này đọc tệp hoặc tệp không tồn tại. Hãy đổi tài khoản, xin quyền hoặc kiểm tra URL.',
         'This Google account cannot read the file, or it no longer exists. Switch accounts, ask for access, or check the URL.'],
+      drive_import_supported: ['Chuyển tệp thành Google Docs để đánh dấu và chỉnh sửa.', 'Convert the file to Google Docs to mark and edit it.'],
+      drive_import_download_disabled: ['Google Drive đang chặn tải xuống tệp này. Hãy xin chủ tệp cho phép tải xuống để chuyển đổi.',
+        'Google Drive blocks downloads for this file. Ask the owner to allow downloads so it can be converted.'],
+      drive_import_too_large: ['Tệp vượt giới hạn chuyển đổi 50 MB của Google Docs.', 'The file exceeds the 50 MB Google Docs conversion limit.'],
+      drive_import_retry: ['Chưa xác nhận được kết quả chuyển đổi. Bấm Chuyển thành Google Docs để kiểm tra và tiếp tục.',
+        'The conversion result is still unconfirmed. Select Convert to Google Docs to check and continue.'],
     }
     const [vi, en] = messages[error.reason] ?? ['Google không hoàn tất yêu cầu. Hãy kiểm tra trạng thái và quyền.',
       'Google could not complete the request. Check the connection and permissions.']

@@ -28,6 +28,7 @@ import { FieldHelp } from './field-help.tsx'
 import { dateInputFormats, parseDateInput } from './date-input-format.ts'
 import type { DateInputOrder } from './date-input-format.ts'
 import { DateValueInput } from './date-value-input.tsx'
+import { googleFileId } from '../core/google-file-id.ts'
 import { inspectMark, matchingMarks, overlaps } from './mark-selection.ts'
 import { suggestField } from './mark-suggestion.ts'
 import { MarkSearch, MatchText, TapMark } from './mark-tools.tsx'
@@ -131,6 +132,7 @@ function App() {
   const [autoMarks, setAutoMarks] = useState<Suggestion[]>()
   const [showDocChooser, setShowDocChooser] = useState(false)
   const [pickerExpected, setPickerExpected] = useState('')
+  const [importSource, setImportSource] = useState('')
   const [tabId, setTab] = useState('')
   const [pageSetups, setPageSetups] = useState<Partial<Record<string, PageSetup>>>({})
   const [edit, setEdit] = useState<Edit>(emptyEdit)
@@ -372,7 +374,7 @@ function App() {
     setDirty(false); setDraftSaved(false); setMode('copy'); setTitle('')
     setShowDocChooser(false)
     if (view !== 'workspace') setViewStack(stack => [...stack.slice(-9), view])
-    setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setView('workspace')
+    setFolder(''); setUrl(docsUrl(item.id)); setPickerExpected(''); setImportSource(''); setView('workspace')
     undo.current = []; redo.current = []
     window.scrollTo({ top: 0 })
   }
@@ -383,13 +385,21 @@ function App() {
 
   async function open(value: string, options: { picker?: boolean; draftId?: string; newDraft?: boolean } = {}) {
     await saveDraft()
+    setImportSource('')
     try {
       const item = await api<Doc>('open', lang, { url: value.trim(), timeZone: zone, ...options })
       setNotice('')
       install(item)
     } catch (failure) {
+      if (failure instanceof ApiError && failure.reason === 'drive_import_supported') {
+        setImportSource(value.trim())
+        setPickerExpected('')
+        setShowDocChooser(true)
+        setView('workspace')
+        return
+      }
       if (failure instanceof ApiError && failure.reason === 'picker_required') {
-        setPickerExpected(value.match(/\/document\/d\/([A-Za-z0-9_-]+)/)?.[1] ?? value)
+        setPickerExpected(googleFileId(value) ?? '')
         setShowDocChooser(true)
         setView('workspace')
       }
@@ -792,6 +802,16 @@ function App() {
     })
   }
 
+  function convertDocument() {
+    task(tr('Đang chuyển thành Google Docs', 'Converting to Google Docs'), async () => {
+      const { id } = await api<{ id: string }>('documents/import', lang, { url: importSource })
+      // Retain the converted ID if the subsequent open needs to be retried.
+      setUrl(docsUrl(id))
+      await open(id)
+      setNotice(tr('Đã chuyển tệp thành Google Docs.', 'File converted to Google Docs.'))
+    })
+  }
+
   function reuse(item: Job) {
     if (!item.source) return
     task(tr('Đang nạp dữ liệu tương thích', 'Loading compatible inputs'), async () => {
@@ -965,7 +985,7 @@ function App() {
           <Library docs={library} tr={tr} lang={lang}
           add={() => task(tr('Đang mở', 'Opening'), async () => {
             await saveDraft(); setDoc(undefined); setPreview(undefined); setView('workspace'); setUrl(''); setDirty(false)
-            setPickerExpected(''); setSaveStatus(undefined); setLibraryResult(undefined); setNotice('')
+            setPickerExpected(''); setImportSource(''); setSaveStatus(undefined); setLibraryResult(undefined); setNotice('')
           })}
           batch={session.premium ? openBatches : () => go('billing')}
           pdf={item => downloadPdf('documents/' + item.file_id + '/pdf', (item.display_name || item.title) + '.pdf')}
@@ -1007,10 +1027,10 @@ function App() {
     return <section className="card chooser-card">
       <div className="document-bar">
         <form onSubmit={event => { event.preventDefault(); task(tr('Đang mở tài liệu', 'Opening document'), () => open(url)) }}>
-          <FileText size={20}/><label className="sr-only" htmlFor="doc-link">{tr('Liên kết Google Docs', 'Google Docs URL')}</label>
+          <FileText size={20}/><label className="sr-only" htmlFor="doc-link">{tr('Liên kết Google Docs hoặc Drive', 'Google Docs or Drive link')}</label>
           <input id="doc-link" value={url} inputMode="url" autoCapitalize="none" spellCheck={false}
-            onChange={event => { setUrl(event.target.value); setPickerExpected('') }}
-            placeholder={tr('Dán liên kết Google Docs', 'Paste a Google Docs link')} required/>
+            onChange={event => { setUrl(event.target.value); setPickerExpected(''); setImportSource('') }}
+            placeholder={tr('Dán liên kết Google Docs hoặc Drive', 'Paste a Google Docs or Drive link')} required/>
           <button className="button primary" disabled={!!busy || !session?.account}>{tr('Mở tài liệu', 'Open document')}</button>
         </form>
         <button type="button" className="button subtle" disabled={!!busy || !session?.account} onClick={() => openPicker(false)}>
@@ -1018,6 +1038,13 @@ function App() {
         {!doc && <button type="button" className="button subtle" disabled={!!busy} onClick={() => go('library')}>
           <FileText size={16}/>{tr('Thư viện mẫu', 'Template library')}</button>}
       </div>
+      {!!importSource && <div className="document-import-actions">
+        <p className="muted">{tr('LENEP sẽ tạo bản Google Docs trong Drive của cậu để đánh dấu và chỉnh sửa.',
+          'LENEP will create a Google Docs copy in your Drive for marking and editing.')}</p>
+        <button type="button" className="button primary" disabled={!!busy} onClick={convertDocument}>
+          <FileText size={16}/>{tr('Chuyển thành Google Docs', 'Convert to Google Docs')}
+        </button>
+      </div>}
       {!doc && session.testMode && <button className="link-button" disabled={!!busy} onClick={() =>
         task(tr('Đang mở hồ sơ thử', 'Opening the test fixture'), async () => {
           const fixture = await api<{url: string}>('fixture', lang)

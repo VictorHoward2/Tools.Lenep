@@ -4,6 +4,7 @@ import { InputError } from '../core/docs.ts'
 import { driveAccess } from './auth.ts'
 import type { auth } from './auth.ts'
 import type { Database } from './db.ts'
+import { importDocument } from './document-import.ts'
 import {
   adoptCopy,
   compatibleInputs,
@@ -77,6 +78,11 @@ export function documentRoutes(
       return saveDraft(db, user.id, request.body)
     },
   )
+
+  app.post<{ Body: { url: unknown } }>('/api/documents/import', async request => {
+    const user = await requireUser(request)
+    return importDocument(db, user.id, request.body?.url, access)
+  })
 
   app.post<{ Body: DraftMark & { id: string; draftId: string } }>('/api/mark', async request => {
     const user = await requireUser(request)

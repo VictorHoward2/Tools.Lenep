@@ -1,3 +1,5 @@
+import { docsMime, docxMime, textMime } from '../core/document-formats.ts'
+
 type PickerResponse = { action: string; docs?: { id: string }[] }
 type PickerBuilder = {
   addView(view: string | PickerView): PickerBuilder
@@ -15,7 +17,7 @@ type PickerView = {
 }
 type PickerWindow = Window & {
   gapi?: { load(name: string, callback: () => void): void }
-  google?: { picker: { PickerBuilder: new () => PickerBuilder; DocsView: new () => PickerView; ViewId: { DOCUMENTS: string } } }
+  google?: { picker: { PickerBuilder: new () => PickerBuilder; DocsView: new () => PickerView } }
 }
 
 let loading: Promise<void> | undefined
@@ -41,7 +43,8 @@ export async function pick(options: { accessToken: string; pickerKey: string; pr
   return new Promise<string | undefined>(resolve => {
     const view = mode === 'folder' ? new picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true)
       .setMimeTypes('application/vnd.google-apps.folder') : mode === 'spreadsheet' ?
-        new picker.DocsView().setMimeTypes('application/vnd.google-apps.spreadsheet') : picker.ViewId.DOCUMENTS
+        new picker.DocsView().setMimeTypes('application/vnd.google-apps.spreadsheet') :
+        new picker.DocsView().setMimeTypes([docsMime, textMime, docxMime].join(','))
     new picker.PickerBuilder().addView(view)
       .setOAuthToken(options.accessToken).setDeveloperKey(options.pickerKey)
       .setAppId(options.project).setOrigin(location.origin)

@@ -1,5 +1,5 @@
 import {
-  createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt, timingSafeEqual,
+  createHash, randomBytes, randomUUID, scrypt, timingSafeEqual,
 } from 'node:crypto'
 import { promisify } from 'node:util'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -12,7 +12,8 @@ import { roleOf } from './admin-access.ts'
 import { hasPremium } from './entitlements.ts'
 import { driveScope, exchange, google, GoogleError } from './google.ts'
 import type { OAuthToken } from './google.ts'
-import { clientId, clientSecret, encryptionKey, pickerKey, project, redirect, refreshTest, testMode, webOrigin } from './settings.ts'
+import { seal, unseal as unsealSecret } from './secret-box.ts'
+import { clientId, clientSecret, pickerKey, project, redirect, refreshTest, testMode, webOrigin } from './settings.ts'
 
 const scryptAsync = promisify(scrypt)
 const issuer = 'https://accounts.google.com'
@@ -57,27 +58,7 @@ async function matchesPassword(password: string, entry?: string) {
   return timingSafeEqual(computed, Buffer.from(hash, 'hex')) && !!entry
 }
 
-function key() {
-  const bytes = Buffer.from(encryptionKey, 'base64url')
-  if (bytes.length !== 32) throw new InputError('Cần cấu hình TOKEN_ENCRYPTION_KEY 32 byte dạng Base64URL.', "Configure TOKEN_ENCRYPTION_KEY with 32 Base64URL-encoded bytes.")
-  return bytes
-}
-
-function seal(userId: string, secret: Secret) {
-  const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', key(), iv)
-  cipher.setAAD(Buffer.from(userId))
-  const encrypted = Buffer.concat([cipher.update(JSON.stringify(secret), 'utf8'), cipher.final()])
-  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url')
-}
-
-function unseal(userId: string, value: string): Secret {
-  const stored = Buffer.from(value, 'base64url')
-  const decipher = createDecipheriv('aes-256-gcm', key(), stored.subarray(0, 12))
-  decipher.setAAD(Buffer.from(userId))
-  decipher.setAuthTag(stored.subarray(12, 28))
-  return JSON.parse(Buffer.concat([decipher.update(stored.subarray(28)), decipher.final()]).toString('utf8'))
-}
+const unseal = unsealSecret<Secret>
 
 export function canUnsealDriveSecret(userId: string, value: string): boolean {
   try {
