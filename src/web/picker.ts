@@ -11,13 +11,15 @@ type PickerBuilder = {
   build(): { setVisible(visible: boolean): void }
 }
 type PickerView = {
+  setFileIds(ids: string): PickerView
+  setMode(mode: string): PickerView
   setIncludeFolders(value: boolean): PickerView
   setSelectFolderEnabled(value: boolean): PickerView
   setMimeTypes(mime: string): PickerView
 }
 type PickerWindow = Window & {
   gapi?: { load(name: string, callback: () => void): void }
-  google?: { picker: { PickerBuilder: new () => PickerBuilder; DocsView: new () => PickerView } }
+  google?: { picker: { PickerBuilder: new () => PickerBuilder; DocsView: new () => PickerView; DocsViewMode: { LIST: string } } }
 }
 
 let loading: Promise<void> | undefined
@@ -35,16 +37,17 @@ function ready() {
 }
 
 export async function pick(options: { accessToken: string; pickerKey: string; project: string },
-  mode: 'document' | 'folder' | 'spreadsheet' = 'document', language: 'vi' | 'en' = 'vi') {
+  mode: 'document' | 'folder' | 'spreadsheet' = 'document', language: 'vi' | 'en' = 'vi', fileId?: string) {
   try { await ready() } catch {
     throw new Error(language === 'en' ? 'Google Picker could not be loaded.' : 'Không tải được Google Picker.')
   }
   const picker = (window as PickerWindow).google!.picker
   return new Promise<string | undefined>(resolve => {
-    const view = mode === 'folder' ? new picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true)
-      .setMimeTypes('application/vnd.google-apps.folder') : mode === 'spreadsheet' ?
-        new picker.DocsView().setMimeTypes('application/vnd.google-apps.spreadsheet') :
-        new picker.DocsView().setMimeTypes([docsMime, textMime, docxMime].join(','))
+    const view = new picker.DocsView()
+    if (mode === 'folder') view.setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes('application/vnd.google-apps.folder')
+    else if (mode === 'spreadsheet') view.setMimeTypes('application/vnd.google-apps.spreadsheet')
+    else if (fileId) view.setFileIds(fileId).setMode(picker.DocsViewMode.LIST)
+    else view.setMimeTypes([docsMime, textMime, docxMime].join(','))
     new picker.PickerBuilder().addView(view)
       .setOAuthToken(options.accessToken).setDeveloperKey(options.pickerKey)
       .setAppId(options.project).setOrigin(location.origin)

@@ -224,7 +224,8 @@ export async function openDocument(
     if (error instanceof GoogleError && ['appNotAuthorizedToFile', 'notFound', 'insufficientFilePermissions', 'PERMISSION_DENIED'].includes(error.reason)) {
       const grant = error.reason === 'appNotAuthorizedToFile' || (error.status === 404 && !body?.picker && !existing)
       await db.query('UPDATE documents SET access=$3 WHERE user_id=$1 AND file_id=$2', [userId, id, grant ? 'grant_needed' : 'unavailable'])
-      throw new GoogleError(error.status, grant ? 'picker_required' : 'google_read_unavailable')
+      const reason = grant ? (body?.picker ? 'picker_grant_missing' : 'picker_required') : 'google_read_unavailable'
+      throw new GoogleError(error.status, reason)
     }
     throw error
   }

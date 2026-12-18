@@ -68,6 +68,8 @@ app.setErrorHandler((error, request, reply) => {
     const messages: Record<string, [string, string]> = {
       picker_required: ['Hãy chọn đúng tệp đã dán trong Google Picker để cấp quyền theo tệp.',
         'Select the same file in Google Picker to grant file access.'],
+      picker_grant_missing: ['Google chưa cấp quyền đọc tệp cho LENEP sau khi chọn. Hãy thử cấp quyền lại bằng tài khoản Drive có thể mở tệp.',
+        'Google has not granted LENEP access after selection. Try granting access again with a Drive account that can open the file.'],
       google_read_unavailable: ['Google chưa cho tài khoản này đọc tệp hoặc tệp không tồn tại. Hãy đổi tài khoản, xin quyền hoặc kiểm tra URL.',
         'This Google account cannot read the file, or it no longer exists. Switch accounts, ask for access, or check the URL.'],
       drive_import_supported: ['Chuyển tệp thành Google Docs để đánh dấu và chỉnh sửa.', 'Convert the file to Google Docs to mark and edit it.'],

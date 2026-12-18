@@ -150,8 +150,9 @@ test('PostgreSQL: Link Drive mở tệp Docs đã cấp quyền và hướng d�
   } as unknown as Google
   const access: DriveAccessFn = async () => ({ gateway, subject: 'google-sub' }) as Awaited<ReturnType<DriveAccessFn>>
   await assert.rejects(openDocument(db, fixture.user, { url: docLink }, access), { reason: 'picker_required' })
+  await assert.rejects(openDocument(db, fixture.user, { url: docLink, picker: true }, access), { reason: 'picker_grant_missing' })
   authorized = true
-  const opened = await openDocument(db, fixture.user, { url: googleFileId(docLink), picker: true }, access)
+  const opened = await openDocument(db, fixture.user, { url: docLink, picker: true }, access)
   assert.equal(opened.id, fixture.source)
   assert.equal(opened.editable, false)
   assert.equal(opened.copyable, true)

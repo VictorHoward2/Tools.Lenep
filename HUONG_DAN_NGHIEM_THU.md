@@ -124,7 +124,7 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 ### Mở tài liệu từ liên kết Google Drive
 
-1. Dùng một Google Docs thử đã chia sẻ cho tài khoản Google đang kết nối với LENEP. Dán liên kết dạng `drive.google.com/file/d/.../view` vào **Mở Google Docs**. Nếu LENEP yêu cầu cấp quyền, chọn đúng tệp trong Google Picker. Kết quả đúng là tài liệu mở trong LENEP và các thao tác khả dụng phù hợp với quyền Google cấp cho tài khoản đó.
+1. Dùng một Google Docs thử đã chia sẻ cho tài khoản Google đang kết nối với LENEP. Dán liên kết dạng `drive.google.com/file/d/.../view` và bấm **Mở tài liệu**. Nếu LENEP chưa có quyền đọc, Google Picker tự mở và hiển thị tệp tương ứng với link khi tài khoản có quyền truy cập. Thử hủy rồi bấm **Cấp quyền cho tệp** để mở lại. Chọn tệp để tiếp tục vào tài liệu trên LENEP. Nếu tệp vắng trong Picker, kiểm tra tài khoản đang kết nối và quyền chia sẻ trực tiếp của tài khoản đó.
 2. Dán liên kết Drive của một tệp `.txt` hoặc `.docx`, hoặc chọn tệp qua **Chọn từ Drive**. Sau khi cấp quyền theo tệp, bấm **Chuyển thành Google Docs**. LENEP phải mở bản Google Docs mới để đánh dấu và giữ tệp nguồn ở Drive. Đối chiếu nội dung sau chuyển đổi, đặc biệt với bố cục Word phức tạp.
 3. Mở lại link tệp nguồn chưa sửa và chọn chuyển đổi lần nữa. LENEP phải mở cùng bản Google Docs. Nếu nguồn bị khóa tải xuống, LENEP phải hướng dẫn xin chủ tệp cấp quyền tải xuống.
 

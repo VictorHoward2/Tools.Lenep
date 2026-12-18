@@ -383,7 +383,9 @@ function App() {
     setDateTexts({})
   }
 
-  async function open(value: string, options: { picker?: boolean; draftId?: string; newDraft?: boolean } = {}) {
+  async function open(value: string, { promptForAccess, ...options }: {
+    picker?: boolean; draftId?: string; newDraft?: boolean; promptForAccess?: boolean
+  } = {}) {
     await saveDraft()
     setImportSource('')
     try {
@@ -399,9 +401,15 @@ function App() {
         return
       }
       if (failure instanceof ApiError && failure.reason === 'picker_required') {
-        setPickerExpected(googleFileId(value) ?? '')
-        setShowDocChooser(true)
-        setView('workspace')
+        const id = googleFileId(value)
+        if (id) {
+          setPickerExpected(id)
+          setUrl(value)
+          setShowDocChooser(true)
+          setView('workspace')
+          if (promptForAccess) await pickLinkedDocument(value, id)
+          return
+        }
       }
       throw failure
     }
@@ -792,12 +800,21 @@ function App() {
     })
   }
 
+  async function pickLinkedDocument(link: string, expected: string) {
+    setBusy(tr('Đang mở Google Picker', 'Opening Google Picker'))
+    const id = await pick(await api('picker', lang, {}), 'document', lang, expected)
+    if (!id) return
+    if (id !== expected) throw new Error(tr('Hãy chọn đúng tệp đã dán.', 'Select the same file you pasted.'))
+    setBusy(tr('Đang mở tài liệu', 'Opening document'))
+    await open(link, { picker: true })
+  }
+
   function openPicker(folderMode: boolean) {
     task(tr('Đang mở Google Picker', 'Opening Google Picker'), async () => {
+      if (!folderMode && pickerExpected) return pickLinkedDocument(url, pickerExpected)
       const id = await pick(await api('picker', lang, {}), folderMode ? 'folder' : 'document', lang)
       if (!id) return
       if (folderMode) { setFolder(id); return }
-      if (pickerExpected && pickerExpected !== id) throw new Error(tr('Hãy chọn đúng tệp đã dán.', 'Select the same document you pasted.'))
       await open(id, { picker: true })
     })
   }
@@ -1026,18 +1043,22 @@ function App() {
     </section>
     return <section className="card chooser-card">
       <div className="document-bar">
-        <form onSubmit={event => { event.preventDefault(); task(tr('Đang mở tài liệu', 'Opening document'), () => open(url)) }}>
+        <form onSubmit={event => { event.preventDefault(); task(tr('Đang mở tài liệu', 'Opening document'), () => open(url, { promptForAccess: true })) }}>
           <FileText size={20}/><label className="sr-only" htmlFor="doc-link">{tr('Liên kết Google Docs hoặc Drive', 'Google Docs or Drive link')}</label>
           <input id="doc-link" value={url} inputMode="url" autoCapitalize="none" spellCheck={false}
             onChange={event => { setUrl(event.target.value); setPickerExpected(''); setImportSource('') }}
-            placeholder={tr('Dán liên kết Google Docs hoặc Drive', 'Paste a Google Docs or Drive link')} required/>
+            placeholder={tr('Dán liên kết Google Docs hoặc Drive', 'Paste a Google Docs or Drive link')} disabled={!!busy} required/>
           <button className="button primary" disabled={!!busy || !session?.account}>{tr('Mở tài liệu', 'Open document')}</button>
         </form>
         <button type="button" className="button subtle" disabled={!!busy || !session?.account} onClick={() => openPicker(false)}>
-          <FolderOpen size={17}/>{pickerExpected ? tr('Chọn đúng tệp trong Picker', 'Select the same file in Picker') : tr('Chọn từ Drive', 'Choose from Drive')}</button>
+          <FolderOpen size={17}/>{pickerExpected ? tr('Cấp quyền cho tệp', 'Grant file access') : tr('Chọn từ Drive', 'Choose from Drive')}</button>
         {!doc && <button type="button" className="button subtle" disabled={!!busy} onClick={() => go('library')}>
           <FileText size={16}/>{tr('Thư viện mẫu', 'Template library')}</button>}
       </div>
+      {!!pickerExpected && <p className="muted document-access-help" role="status">
+        {tr('Chọn tệp trong cửa sổ Google để LENEP được phép đọc. Nếu cửa sổ không hiện tệp, hãy kiểm tra tài khoản Drive đang kết nối hoặc nhờ chủ tệp chia sẻ trực tiếp cho tài khoản đó.',
+          'Select the file in the Google window to let LENEP read it. If the file is missing, check the connected Drive account or ask the owner to share the file directly with it.')}
+      </p>}
       {!!importSource && <div className="document-import-actions">
         <p className="muted">{tr('LENEP sẽ tạo bản Google Docs trong Drive của cậu để đánh dấu và chỉnh sửa.',
           'LENEP will create a Google Docs copy in your Drive for marking and editing.')}</p>
