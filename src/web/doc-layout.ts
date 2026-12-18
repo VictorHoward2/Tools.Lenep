@@ -122,7 +122,7 @@ export function computeListMarkers(blocks: Block[]): Map<string, string> {
       markers.set(block.id, format.replace(/%(\d+)/g, (_, idx: string) => {
         const lvl = Number(idx)
         return formatCounter(perList.get(lvl) ?? 1, types.get(lvl))
-      }))
+      }).trimEnd())
     } else {
       markers.set(block.id, formatCounter(next, block.bullet.glyphType) + '.')
     }
@@ -146,21 +146,26 @@ export function paragraphFont(block: Block): CSSProperties {
 
 export function paragraphCss(block: Block): CSSProperties {
   const ps = block.paragraphStyle
-  const indentStart = ps?.indentStart ?? block.bullet?.indentStart ?? 0
-  const indentFirst = ps?.indentFirstLine ?? block.bullet?.indentFirstLine ?? 0
-  const listStart = block.bullet ? Math.max(24, indentStart) : indentStart
-  const listFirst = block.bullet ? (indentFirst || -18) : indentFirst
+  const indentStart = ps?.indentStart ?? (block.bullet ? 36 : 0)
+  const indentFirst = ps?.indentFirstLine ?? (block.bullet ? indentStart - 18 : indentStart)
+  const spaceAbove = `${ps?.spaceAbove ?? 0}pt`
 
   return {
     textAlign: ps?.alignment ? alignMap[ps.alignment] : undefined,
     // A line-height value expressed in lh uses the parent's normal line height.
     lineHeight: ps?.lineSpacing ? `calc(${ps.lineSpacing / 100} * 1lh)` : undefined,
-    paddingTop: ps?.spaceAbove ? `${ps.spaceAbove}pt` : undefined,
+    paddingTop: spaceAbove,
     paddingBottom: ps?.spaceBelow ? `${ps.spaceBelow}pt` : undefined,
-    paddingInlineStart: listStart ? `${listStart}pt` : undefined,
+    paddingInlineStart: indentStart ? `${indentStart}pt` : undefined,
     paddingInlineEnd: ps?.indentEnd ? `${ps.indentEnd}pt` : undefined,
-    textIndent: listFirst ? `${listFirst}pt` : undefined,
-  }
+    textIndent: block.bullet ? undefined : `${indentFirst - indentStart}pt`,
+    ...(block.bullet && {
+      '--doc-marker-top': spaceAbove,
+      '--doc-marker-text-start': `${indentStart}pt`,
+      '--doc-marker-space': `${Math.max(0, indentStart - Math.max(0, indentFirst) - 4)}pt`,
+      '--doc-marker-align': block.bullet.alignment?.toLowerCase() ?? 'start',
+    }),
+  } as CSSProperties
 }
 
 export function borderCss(spec: BorderSpec | undefined, hasAnyBorderSpec: boolean): string | undefined {

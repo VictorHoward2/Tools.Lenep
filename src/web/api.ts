@@ -29,12 +29,17 @@ function dispositionName(header: string | null, fallback: string) {
   return header.match(/filename="([^"]+)"/i)?.[1] || fallback
 }
 
-export async function download(path: string, language: Language, fallbackName: string): Promise<void> {
-  const response = await fetch('/api/' + path)
+export async function fetchFile(path: string, language: Language, signal?: AbortSignal) {
+  const response = await fetch('/api/' + path, { signal })
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     throw errorMessage(data, language)
   }
+  return response
+}
+
+export async function download(path: string, language: Language, fallbackName: string): Promise<void> {
+  const response = await fetchFile(path, language)
   const blob = await response.blob()
   const filename = dispositionName(response.headers.get('Content-Disposition'), fallbackName)
   const url = URL.createObjectURL(blob)

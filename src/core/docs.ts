@@ -95,6 +95,7 @@ type DocumentTab = {
         glyphType?: string
         glyphFormat?: string
         glyphSymbol?: string
+        bulletAlignment?: 'START' | 'CENTER' | 'END'
         indentFirstLine?: Dimension
         indentStart?: Dimension
         startNumber?: number
@@ -129,6 +130,7 @@ export type ListBullet = {
   glyphType?: string
   glyphFormat?: string
   glyphSymbol?: string
+  alignment?: 'START' | 'CENTER' | 'END'
   startNumber?: number
   indentFirstLine?: number
   indentStart?: number
@@ -304,12 +306,14 @@ export function blocksFor(tab: Tab): Block[] {
   const normalPara = paragraphStyleFromRaw(normalNamed?.paragraphStyle)
   const normalText = normalNamed?.textStyle ?? {}
 
-  function resolveStyles(raw?: RawParagraphStyle) {
+  function resolveStyles(raw?: RawParagraphStyle, bullet?: ListBullet) {
     const type = raw?.namedStyleType || 'NORMAL_TEXT'
     const specific = type !== 'NORMAL_TEXT' ? namedStyles.get(type) : undefined
     const mergedPara: ParagraphStyle = {
       ...normalPara,
       ...paragraphStyleFromRaw(specific?.paragraphStyle),
+      ...(bullet?.indentStart !== undefined ? { indentStart: bullet.indentStart } : {}),
+      ...(bullet?.indentFirstLine !== undefined ? { indentFirstLine: bullet.indentFirstLine } : {}),
       ...paragraphStyleFromRaw(raw),
     }
     const mergedText: Style = {
@@ -337,6 +341,7 @@ export function blocksFor(tab: Tab): Block[] {
       ...(glyphType ? { glyphType } : {}),
       ...(level?.glyphFormat ? { glyphFormat: level.glyphFormat } : {}),
       ...(level?.glyphSymbol ? { glyphSymbol: level.glyphSymbol } : {}),
+      ...(level?.bulletAlignment ? { alignment: level.bulletAlignment } : {}),
       ...(typeof level?.startNumber === 'number' ? { startNumber: level.startNumber } : {}),
       ...(ptOf(level?.indentFirstLine) !== undefined ? { indentFirstLine: ptOf(level?.indentFirstLine) } : {}),
       ...(ptOf(level?.indentStart) !== undefined ? { indentStart: ptOf(level?.indentStart) } : {}),
@@ -364,8 +369,8 @@ export function blocksFor(tab: Tab): Block[] {
             !element.textRun?.suggestedInsertionIds?.length && !element.textRun?.suggestedDeletionIds?.length &&
             !Object.keys(element.textRun?.suggestedTextStyleChanges ?? {}).length &&
             runs[index].text.length === runs[index].end - runs[index].start)
-        const { paragraphStyle, defaultTextStyle } = resolveStyles(item.paragraph.paragraphStyle)
         const bullet = resolveBullet(item.paragraph.bullet)
+        const { paragraphStyle, defaultTextStyle } = resolveStyles(item.paragraph.paragraphStyle, bullet)
         blocks.push({
           id: tabId + ':' + start, tabId, start, end, runs,
           kind: inCell ? 'cell' : bullet ? 'list' : 'paragraph', selectable, table,

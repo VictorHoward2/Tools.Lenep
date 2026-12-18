@@ -128,6 +128,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 2. Dán liên kết Drive của một tệp `.txt` hoặc `.docx`, hoặc chọn tệp qua **Chọn từ Drive**. Sau khi cấp quyền theo tệp, bấm **Chuyển thành Google Docs**. LENEP phải mở bản Google Docs mới để đánh dấu và giữ tệp nguồn ở Drive. Đối chiếu nội dung sau chuyển đổi, đặc biệt với bố cục Word phức tạp.
 3. Mở lại link tệp nguồn chưa sửa và chọn chuyển đổi lần nữa. LENEP phải mở cùng bản Google Docs. Nếu nguồn bị khóa tải xuống, LENEP phải hướng dẫn xin chủ tệp cấp quyền tải xuống.
 
+### Đối chiếu bố cục tài liệu với Google Docs
+
+1. Mở mẫu có danh sách đánh số trong LENEP. Số và dấu chấm nằm cùng dòng với chữ đầu đoạn. Những dòng dài xuống hàng phải bắt đầu tại lề nội dung của mục. Bôi đen một phần chữ trong mục và kiểm tra vùng chọn chỉ chứa chữ cần thay.
+2. Nếu tệp nguồn là `.docx`, bấm **Mở trên Google Docs** trong LENEP để mở đúng bản Google Docs sau chuyển đổi. Đối chiếu riêng với bản Word gốc nếu cần kiểm tra Google đã chuyển đổi như thế nào.
+3. Bấm **Xem bản Google** cạnh tên tài liệu. So sánh PDF trong LENEP với PDF Google xuất từ cùng bản đã lưu, gồm số trang, lề, cách xuống dòng và vị trí từng mục. Đóng hộp thoại rồi xác nhận vùng làm việc vẫn dùng được. Khi Google không cho xuất PDF, vẫn có thể mở tài liệu trực tiếp bằng nút **Mở trên Google Docs**.
+
 ### Xóa trường trong bước Đánh dấu
 
 1. Mở mẫu thử có một trường đã mất dấu. Trong bước **Đánh dấu**, chọn trường trong bảng bên phải và bấm **Xóa trường**. Cảnh báo của trường sẽ biến mất. Bấm **Hoàn tác** để kiểm tra trường xuất hiện lại, rồi bấm **Làm lại** để xóa lần nữa.

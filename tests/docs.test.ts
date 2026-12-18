@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, replacementPlan, resolve } from '../src/core/docs.ts'
 import type { Range, Snapshot, Tab } from '../src/core/docs.ts'
-import { computeListMarkers, docFontFamily, groupDocItems, runTextStyle } from '../src/web/doc-layout.ts'
+import { computeListMarkers, docFontFamily, groupDocItems, paragraphCss, runTextStyle } from '../src/web/doc-layout.ts'
 import { copyFingerprint, fingerprint } from '../src/server/integrity.ts'
 import { buildPreview, savePreview } from '../src/server/workflow.ts'
 import type { Google } from '../src/server/google.ts'
@@ -156,7 +156,7 @@ test('blocksFor và documentLayoutFor trích xuất đúng bố cục, style k�
           {
             namedStyleType: 'NORMAL_TEXT',
             textStyle: { weightedFontFamily: { fontFamily: 'Times New Roman' }, fontSize: { magnitude: 13, unit: 'PT' } },
-            paragraphStyle: { lineSpacing: 115 },
+            paragraphStyle: { lineSpacing: 115, indentStart: { magnitude: 0, unit: 'PT' } },
           },
           {
             namedStyleType: 'HEADING_1',
@@ -168,7 +168,8 @@ test('blocksFor và documentLayoutFor trích xuất đúng bố cục, style k�
       lists: {
         'list-1': {
           listProperties: {
-            nestingLevels: [{ glyphType: 'DECIMAL', glyphFormat: '%0.', indentStart: { magnitude: 36, unit: 'PT' }, indentFirstLine: { magnitude: -18, unit: 'PT' } }],
+            nestingLevels: [{ glyphType: 'DECIMAL', glyphFormat: '%0.\t', bulletAlignment: 'END',
+              indentStart: { magnitude: 36, unit: 'PT' }, indentFirstLine: { magnitude: 18, unit: 'PT' } }],
           },
         },
       },
@@ -184,10 +185,10 @@ test('blocksFor và documentLayoutFor trích xuất đúng bố cục, style k�
           },
           {
             startIndex: 11,
-            endIndex: 20,
+            endIndex: 18,
             paragraph: {
               bullet: { listId: 'list-1', nestingLevel: 0 },
-              elements: [{ startIndex: 11, endIndex: 20, textRun: { content: 'Điều 1\n', textStyle: { italic: true } } }],
+              elements: [{ startIndex: 11, endIndex: 18, textRun: { content: 'Điều 1\n', textStyle: { italic: true } } }],
             },
           },
           {
@@ -226,6 +227,11 @@ test('blocksFor và documentLayoutFor trích xuất đúng bố cục, style k�
 
   const markers = computeListMarkers(blocks)
   assert.equal(markers.get(blocks[1].id), '1.')
+  assert.equal(blocks[1].paragraphStyle?.indentFirstLine, 18)
+  assert.equal(blocks[1].bullet?.alignment, 'END')
+  assert.equal(paragraphCss(blocks[1]).paddingInlineStart, '36pt')
+  assert.equal(paragraphCss(blocks[1]).textIndent, undefined)
+  assert.equal(inspectRange(doc(styledTab), { tabId: 'tab-styled', startIndex: 11, endIndex: 15 }).text, 'Điều')
 
   const grouped = groupDocItems(blocks)
   assert.equal(grouped.length, 3)

@@ -116,6 +116,18 @@ input::placeholder { color: #747286; }
 .icon-link:hover { background: var(--tint); }
 .document-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
 .document-actions .icon-link { margin: 0; }
+.google-preview-trigger { font-size: .82rem; }
+.google-preview-dialog { width: min(72rem, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--border); border-radius: 14px; color: inherit; }
+.google-preview-dialog::backdrop { background: #20193980; }
+.google-preview-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.google-preview-header .auth-actions { flex-wrap: wrap; }
+.google-preview-header h2 { font-size: 1.15rem; }
+.google-preview-header p { font-size: .85rem; }
+.google-preview-dialog iframe { display: block; width: 100%; height: min(72dvh, 720px); border: 1px solid var(--border); border-radius: 6px; }
+.google-preview-dialog > .link-button { margin-top: 8px; }
+@media (max-width: 540px) {
+  .google-preview-trigger > span { display: none; }
+}
 .page-setup-dialog { width: min(36rem, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid var(--border); border-radius: 14px; color: inherit; }
 .page-setup-dialog::backdrop { background: #20193980; }
 .page-setup-dialog form { display: grid; gap: 14px; }
@@ -160,8 +172,13 @@ input::placeholder { color: #747286; }
 .paper p { white-space: pre-wrap; min-height: 1lh; tab-size: 36pt; }
 .marked { background: #eee8ff; color: #3c277e; border-bottom: 1px solid #987ee3; }
 .marked-active { color: #23124f; background: #dccfff; border-bottom: 2px solid var(--violet); }
-.block-list { padding-inline-start: 24pt; }
-.block-list::before { content: attr(data-marker); display: inline-block; width: 18pt; margin-inline-start: -18pt; padding-inline-end: 6pt; text-align: right; user-select: none; }
+.paper [data-marker] { position: relative; }
+.paper [data-marker]::before {
+  content: attr(data-marker); position: absolute; inset-block-start: var(--doc-marker-top);
+  inset-inline-end: calc(100% - var(--doc-marker-text-start) + 4pt);
+  inline-size: max-content; min-inline-size: var(--doc-marker-space); text-align: var(--doc-marker-align);
+  white-space: nowrap; overflow-wrap: normal; user-select: none; pointer-events: none;
+}
 .doc-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 4pt 0; }
 .paper-paged .doc-table { margin-block: 0; }
 .doc-table td { vertical-align: top; overflow-wrap: anywhere; }

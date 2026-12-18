@@ -9,6 +9,7 @@ import {
 import './style.css'
 import type { Block, DocumentPageLayout, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
 import { DocPaperContent } from './doc-render.tsx'
+import { GoogleDocumentPreview } from './google-document-preview.tsx'
 import { PageSetupControl, PageSetupSummary } from './page-setup.tsx'
 import type { PageSetup } from '../core/page-setup.ts'
 import { maxOccurrences } from '../core/docs.ts'
@@ -825,7 +826,8 @@ function App() {
       // Retain the converted ID if the subsequent open needs to be retried.
       setUrl(docsUrl(id))
       await open(id)
-      setNotice(tr('Đã chuyển tệp thành Google Docs.', 'File converted to Google Docs.'))
+      setNotice(tr('Đã tạo bản Google Docs. Dùng nút mở trên Google Docs để đối chiếu cùng bản này.',
+        'Google Docs copy created. Open it in Google Docs to compare the same file.'))
     })
   }
 
@@ -1119,9 +1121,11 @@ function App() {
             <h2 id="document-title">{doc.displayName || doc.title}</h2>
           </div>
             <div className="document-actions">
+              <GoogleDocumentPreview key={doc.id} id={doc.id} title={doc.title} lang={lang} tr={tr}
+                googleUrl={docsUrl(doc.id, tabId)}/>
               {tab && !tab.page?.pageless && (doc.editable || doc.copyable) && <PageSetupControl key={doc.id + ':' + tab.id}
                 page={tab.page} pending={pageSetups[tab.id]} tr={tr} apply={setup => setPageSetups(current => ({ ...current, [tab.id]: setup }))} />}
-              <a className="icon-link" href={docsUrl(doc.id)} target="_blank" rel="noreferrer" aria-label={tr('Mở trên Google Docs','Open in Google Docs')}><ArrowUpRight size={19}/></a>
+              <a className="icon-link" href={docsUrl(doc.id, tabId)} target="_blank" rel="noreferrer" aria-label={tr('Mở trên Google Docs','Open in Google Docs')}><ArrowUpRight size={19}/></a>
             </div>
           </div>
           {doc.tabs.length > 1 && <div className="tabs" role="tablist" aria-label={tr('Các tab tài liệu', 'Document tabs')}>

@@ -24,7 +24,8 @@ export type LibraryDoc = {
   file_id: string; title: string; display_name: string | null; last_used_at: string
   access: string; field_count: number; configured: boolean; connected: boolean
 }
-export const docsUrl = (id: string) => 'https://docs.google.com/document/d/' + id + '/edit'
+export const docsUrl = (id: string, tabId?: string) => 'https://docs.google.com/document/d/' + id + '/edit' +
+  (tabId ? '?tab=' + encodeURIComponent(tabId) : '')
 
 export function AuthPanel({ session, tr, busy, submit, test, initialMode = 'login' }: {
   session: Session; tr: Translate; busy: boolean; submit: (path: string, body: unknown) => void; test: () => void
