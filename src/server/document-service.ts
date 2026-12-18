@@ -260,7 +260,7 @@ export async function markDocument(
   const document = await ownedDocument(db, userId, id)
   const drive = await access(db, userId, document.google_sub)
   const data = checkedMark(body)
-  const fields = compileFields(data.fields)
+  const fields = data.fields.length ? compileFields(data.fields) : []
   const byId = new Map(fields.map(field => [field.id, field]))
   if (new Set(data.selections.map(selection => selection.fieldId)).size !== fields.length ||
       data.selections.some(selection => !byId.has(selection.fieldId!))) {
@@ -273,10 +273,11 @@ export async function markDocument(
     if (snapshot.revisionId !== data.revisionId || doc.active_version !== draft.template_version) {
       throw new InputError('Tài liệu hoặc cấu hình đã đổi. Hãy mở lại trước khi lưu.', 'The document or template changed. Reopen it before saving.')
     }
-    const { marked, occurrences } = await mark(drive.gateway, snapshot,
-      data.selections.map(selection => ({ ...selection, field: byId.get(selection.fieldId!)!.name })))
-    const versionId = await addVersion(client, userId, id, fields, occurrences)
     const old = await versionOf(client, userId, doc)
+    const removed = old?.occurrences.filter(occurrence => !byId.has(occurrence.fieldId!))
+    const { marked, occurrences } = await mark(drive.gateway, snapshot,
+      data.selections.map(selection => ({ ...selection, field: byId.get(selection.fieldId!)!.name })), removed)
+    const versionId = await addVersion(client, userId, id, fields, occurrences)
     const byOld = new Map(old?.fields.map(field => [field.id, field]))
     const inputs = draft.inputs.filter(([key]) => byOld.get(key)?.type === byId.get(key)?.type && byId.has(key))
     await client.query('UPDATE update_drafts SET template_version=$2,mark_data=NULL,candidates=$3,inputs=$4,updated_at=now() WHERE id=$1',
@@ -424,7 +425,7 @@ export async function adoptCopy(db: Database, userId: string, rawId: unknown, ac
     if (doc.active_version && doc.series_id !== run.series_id) throw new InputError('Bản sao đã được cấu hình cho mẫu khác.', 'The copy was configured for a different template.')
     if (!doc.active_version) {
       await client.query('UPDATE documents SET series_id=$3 WHERE user_id=$1 AND file_id=$2', [userId, file.id, run.series_id])
-      if (run.payload.fields.length) await addVersion(client, userId, file.id, run.payload.fields, occurrences, run.payload.ruleVersion)
+      if (run.template_version) await addVersion(client, userId, file.id, run.payload.fields, occurrences, run.payload.ruleVersion)
     }
   })
   return { id: file.id }

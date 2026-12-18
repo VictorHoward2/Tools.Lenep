@@ -13,13 +13,19 @@ export function revision(doc: Snapshot) {
 }
 
 export async function mark(gateway: Google, doc: Snapshot, selections: Selection[], previous: Occurrence[] = []) {
-  const { requests, occurrences } = createConfiguration(doc, selections, randomUUID)
+  const revisionId = revision(doc)
+  const { requests, occurrences } = selections.length ? createConfiguration(doc, selections, randomUUID) : { requests: [], occurrences: [] }
   const old = new Set(previous.map(item => 'lenep_' + item.id))
   const remove = allTabs(doc.tabs).flatMap(({tab}) => Object.keys(tab.documentTab.namedRanges ?? {})
     .filter(name => old.has(name))
     .map(name => ({ deleteNamedRange: { name, tabsCriteria: { tabIds: [tab.tabProperties.tabId] } } })))
-  await gateway.batch(doc.documentId, revision(doc), [...remove, ...requests])
+  const changes = [...remove, ...requests]
+  if (!changes.length) return { marked: doc, occurrences }
+  await gateway.batch(doc.documentId, revisionId, changes)
   const marked = await gateway.get(doc.documentId)
+  if (allTabs(marked.tabs).some(({ tab }) => Object.keys(tab.documentTab.namedRanges ?? {}).some(name => old.has(name)))) {
+    throw new InputError('Google Docs vẫn còn vị trí đánh dấu đã xóa.', 'Google Docs still contains a removed marked range.')
+  }
   occurrences.forEach(occurrence => resolve(marked, occurrence))
   return { marked, occurrences }
 }

@@ -666,11 +666,21 @@ function App() {
     })
   }
 
+  function deleteField(fieldId: string) {
+    const fields = edit.fields.filter(field => field.id !== fieldId)
+    changeEdit({ fields, regions: edit.regions.filter(region => region.fieldId !== fieldId) })
+    if (edit.regions.some(region => region.id === active && region.fieldId === fieldId)) setActive('')
+    if (activeField?.id === fieldId) setInspect(fields[0]?.id ?? '')
+  }
+
   function deleteRegion(target: Region) {
-    const remaining = edit.regions.filter(region => region.id !== target.id)
-    const fields = edit.fields.filter(field => field.id !== target.fieldId || remaining.some(region => region.fieldId === field.id))
-    changeEdit({ regions: remaining, fields })
-    if (!fields.some(field => field.id === inspect)) setInspect(fields[0]?.id ?? '')
+    const regions = edit.regions.filter(region => region.id !== target.id)
+    if (!regions.some(region => region.fieldId === target.fieldId)) {
+      deleteField(target.fieldId)
+      return
+    }
+    changeEdit({ regions, fields: edit.fields })
+    if (active === target.id) setActive('')
   }
 
   function unlink(target: Region) {
@@ -1019,6 +1029,9 @@ function App() {
   function workspace() {
     if (!doc) return documentChooser()
     const markInProgress = autoMarks || selection || adjusting || touchBlock
+    const markedFields = new Set(edit.regions.map(region => region.fieldId))
+    const hasUnmarkedFields = edit.fields.some(field => !markedFields.has(field.id))
+    const missing = editing ? doc.missing.filter(item => !item.fieldId || edit.fields.some(field => field.id === item.fieldId)) : doc.missing
     const showMarkHistory = editing && doc.editable && !markInProgress &&
       (undo.current.length > 0 || redo.current.length > 0)
     const fieldPanelTitle = autoMarks ? tr('Gợi ý đánh dấu', 'Suggested marks') :
@@ -1035,8 +1048,8 @@ function App() {
         })}
       </ol>
       {showDocChooser && documentChooser()}
-      {doc?.missing.length ? <div className="notice error" role="alert">
-        {tr('Vị trí cần đánh dấu lại: ', 'Occurrences to mark again: ')}{doc.missing.map(item => item.name).join(', ')}
+      {missing.length ? <div className="notice error" role="alert">
+        {tr('Vị trí cần đánh dấu lại: ', 'Occurrences to mark again: ')}{missing.map(item => item.name).join(', ')}
       </div> : null}
       {preview ? previewPanel() : <>
         <div className="pane-controls">
@@ -1156,14 +1169,14 @@ function App() {
               setSelectionError(tr('Bạn có thể bôi đen lại để đổi phần đã chọn.', 'Select different text to change the highlighted selection.'))
             }}/> : editing ? markPanel() : fillPanel()}
           </div>
-          {(!editing || !markInProgress && (edit.regions.length > 0 || doc.version && !doc.missing.length)) && <div className="card-foot">
+          {(!editing || doc.editable && !markInProgress) && <div className="card-foot">
             <span className="draft-status" role="status">{dirty ? tr('Đang lưu nháp…', 'Saving draft…') :
               draftSaved ? tr('Đã lưu nháp', 'Draft saved') : ''}</span>
             {editing ? <>
             {doc.version && !doc.missing.length && <button className="button subtle" onClick={() => task(tr('Đang lưu nháp', 'Saving draft'), async () => {
               await saveDraft(); setEditing(false); setPane('fields'); cancelSelection(); setDirty(false)
             })}>{tr('Dùng mẫu đã lưu', 'Use saved template')}</button>}
-            {doc.editable && <button className="button primary" disabled={!!busy || !edit.regions.length} onClick={() => task(tr('Đang lưu mẫu', 'Saving template'), async () => {
+            {doc.editable && <button className="button primary" disabled={!!busy || hasUnmarkedFields} onClick={() => task(tr('Đang lưu mẫu', 'Saving template'), async () => {
               await saveDraft()
               const item = await api<Doc>('mark', lang, {
                 id: doc.id, draftId: doc.draft.id, revisionId: doc.revisionId, selections: edit.regions, fields: edit.fields,
@@ -1279,6 +1292,11 @@ function App() {
             <p>{fieldValues[0] ?? tr('Chưa có nội dung đã đánh dấu.', 'No marked content yet.')}</p>}
         </div>
         <FieldEditor field={activeField} fields={edit.fields} onChange={fieldEdit} tr={tr}/>
+        <div className="mark-field-actions">
+          <button className="button subtle" type="button" disabled={!!busy} onClick={() => deleteField(activeField.id)}>
+            <Trash2 size={16}/>{tr('Xóa trường', 'Delete field')}
+          </button>
+        </div>
         {!!fieldRegions.length && <details className="disclosure mark-disclosure">
           <summary>{tr('Vị trí của trường này', 'Locations for this field')} · {fieldRegions.length}</summary>
           <div className="disclosure-body">

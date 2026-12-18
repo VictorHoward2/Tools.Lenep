@@ -12,7 +12,8 @@ import { fingerprint } from '../src/server/integrity.ts'
 import { claim, enqueue, getJob, processJob, publicStatus, resolveManually } from '../src/server/save-queue.ts'
 import type { Pin } from '../src/server/save-queue.ts'
 import { driveAccess, upsertDrive } from '../src/server/auth.ts'
-import { enqueueSave, newDraft, ownedDocument, previewDocument } from '../src/server/document-service.ts'
+import { enqueueSave, markDocument, newDraft, openDocument, ownedDocument, previewDocument } from '../src/server/document-service.ts'
+import type { DriveAccessFn } from '../src/server/document-service.ts'
 import { paperSizes, ptPerCm } from '../src/core/page-setup.ts'
 
 const url = process.env.LENEP_TEST_DATABASE_URL
@@ -111,6 +112,49 @@ async function withDb(run: (db: Database) => Promise<void>) {
   try { await migrate(db); await run(db) }
   finally { await db.end() }
 }
+
+test('PostgreSQL: lưu và mở lại mẫu sau khi xóa trường cuối, kể cả khi đã mất neo', { skip: !url }, async () => withDb(async db => {
+  for (const hasAnchor of [true, false]) {
+    const fixture = await seed(db)
+    const snapshot = fixture.snapshot
+    const name = 'lenep_' + fixture.occurrence
+    const tab = snapshot.tabs[0].documentTab
+    const ranges = tab.namedRanges!
+    ranges.unrelated = structuredClone(ranges[name])
+    if (!hasAnchor) delete ranges[name]
+    const body = structuredClone(tab.body)
+    let batches = 0
+    const gateway = {
+      get: async () => structuredClone(snapshot),
+      file: async () => ({ id: fixture.source, name: snapshot.title, mimeType: mime, capabilities: { canEdit: true, canCopy: true } }),
+      batch: async (id: string, revision: string, changes: unknown[]) => {
+        assert.equal(id, fixture.source)
+        assert.equal(revision, snapshot.revisionId)
+        assert.deepEqual(changes, [{ deleteNamedRange: { name, tabsCriteria: { tabIds: ['body'] } } }])
+        delete ranges[name]
+        snapshot.revisionId += ':removed'
+        batches++
+      },
+    } as unknown as Google
+    const access: DriveAccessFn = async () => ({ gateway, subject: 'google-sub' }) as Awaited<ReturnType<DriveAccessFn>>
+    const before = await openDocument(db, fixture.user, { url: fixture.source }, access)
+    assert.equal(before.definitions.length, 1)
+    assert.equal(before.missing.length, hasAnchor ? 0 : 1)
+    const saved = await markDocument(db, fixture.user, { id: fixture.source, draftId: before.draft.id,
+      revisionId: snapshot.revisionId!, fields: [], selections: [] }, access)
+    assert.ok(saved.version && saved.version !== before.version)
+    assert.equal(batches, hasAnchor ? 1 : 0)
+    assert.deepEqual(tab.body, body)
+    assert.deepEqual(Object.keys(ranges), ['unrelated'])
+    const reopened = await openDocument(db, fixture.user, { url: fixture.source }, access)
+    assert.equal(reopened.version, saved.version)
+    assert.deepEqual(reopened.definitions, [])
+    assert.deepEqual(reopened.missing, [])
+    assert.deepEqual(reopened.fields, [])
+    const preview = await previewDocument(db, fixture.user, { id: fixture.source, draftId: reopened.draft.id }, access)
+    assert.deepEqual(preview.rows, [])
+  }
+}))
 
 test('PostgreSQL: chốt thiết lập trang và đối soát sau khi mất phản hồi ghi Docs', { skip: !url }, async () => withDb(async db => {
   for (const mode of ['existing', 'copy'] as const) {

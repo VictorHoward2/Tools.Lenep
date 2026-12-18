@@ -122,6 +122,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Xóa trường trong bước Đánh dấu
+
+1. Mở mẫu thử có một trường đã mất dấu. Trong bước **Đánh dấu**, chọn trường trong bảng bên phải và bấm **Xóa trường**. Cảnh báo của trường sẽ biến mất. Bấm **Hoàn tác** để kiểm tra trường xuất hiện lại, rồi bấm **Làm lại** để xóa lần nữa.
+2. Khi còn **0 trường**, bấm **Lưu mẫu**. Mở lại từ thư viện và xác nhận LENEP vào bước **Nhập dữ liệu** với **0 trường**. Đối chiếu nội dung trên Google Docs để kiểm tra chữ gốc vẫn còn.
+3. Thử xóa một trường có nhiều vị trí khi mẫu còn trường khác. Tất cả vị trí của trường đã xóa phải biến mất khỏi LENEP. Nếu một trường khác dùng nó trong công thức hoặc tham chiếu, chỉnh quy tắc của trường đó trước khi lưu.
+
 ### Cảnh báo khi bôi đen
 
 1. Trong **Đánh dấu**, kéo chọn chữ qua hai đoạn và giữ chuột một lúc. Tài liệu phải đứng yên và cảnh báo xuất hiện ở góc dưới bên phải sau khi thả chuột.
