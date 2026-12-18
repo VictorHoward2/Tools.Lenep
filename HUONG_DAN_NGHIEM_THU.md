@@ -133,6 +133,7 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 1. Mở mẫu có danh sách đánh số trong LENEP. Số và dấu chấm nằm cùng dòng với chữ đầu đoạn. Những dòng dài xuống hàng phải bắt đầu tại lề nội dung của mục. Bôi đen một phần chữ trong mục và kiểm tra vùng chọn chỉ chứa chữ cần thay.
 2. Nếu tệp nguồn là `.docx`, bấm **Mở trên Google Docs** trong LENEP để mở đúng bản Google Docs sau chuyển đổi. Đối chiếu riêng với bản Word gốc nếu cần kiểm tra Google đã chuyển đổi như thế nào.
 3. Bấm **Xem bản Google** cạnh tên tài liệu. So sánh PDF trong LENEP với PDF Google xuất từ cùng bản đã lưu, gồm số trang, lề, cách xuống dòng và vị trí từng mục. Đóng hộp thoại rồi xác nhận vùng làm việc vẫn dùng được. Khi Google không cho xuất PDF, vẫn có thể mở tài liệu trực tiếp bằng nút **Mở trên Google Docs**.
+4. Trong **Tìm chữ**, tìm một cụm từ chỉ xuất hiện ở ô gộp rồi tìm một cụm từ trong ô đơn. Ô gộp phải hiện lý do vùng đó chưa hỗ trợ đánh dấu. Ô đơn phải cho chọn kết quả và lưu bản sao. Mẫu Word Short Form Contract của GOV.UK có thể thử lần lượt với `contract reference number` và `The Services are:` sau khi chuyển thành Google Docs.
 
 ### Xóa trường trong bước Đánh dấu
 

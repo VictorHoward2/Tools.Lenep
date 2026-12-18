@@ -19,6 +19,8 @@ export function MarkSearch({ blocks, occupied, tr, choose }: {
   const [visible, setVisible] = useState(12)
   const search = useRef<HTMLDetailsElement>(null)
   const matches = useMemo(() => matchingMarks(blocks, submitted, occupied), [blocks, submitted, occupied])
+  const unsupported = !!submitted && !matches.length && blocks.some(block =>
+    !block.selectable && blockText(block).includes(submitted))
   return <details className="disclosure mark-search" ref={search}>
     <summary><Search size={16}/>{tr('Tìm chữ', 'Find text')}</summary>
     <div className="disclosure-body">
@@ -35,8 +37,11 @@ export function MarkSearch({ blocks, occupied, tr, choose }: {
       </form>
       {submitted && <p className="muted" role="status">{matches.length
         ? tr(`Có ${matches.length} vị trí khớp trong tab này.`, `${matches.length} matches in this tab.`)
-        : tr('Không có vị trí phù hợp chưa đánh dấu. Kiểm tra dấu và chữ hoa, chữ thường.',
-          'No matching unmarked locations. Check capitalization and accents.')}</p>}
+        : unsupported
+          ? tr('Tìm thấy chữ trong vùng chưa hỗ trợ đánh dấu, chẳng hạn ô gộp hoặc bảng lồng.',
+            'Text found in an area that cannot be marked, such as a merged cell or nested table.')
+          : tr('Không có vị trí phù hợp chưa đánh dấu. Kiểm tra dấu và chữ hoa, chữ thường.',
+            'No matching unmarked locations. Check capitalization and accents.')}</p>}
       {!!matches.length && <ul className="mark-matches">
         {matches.slice(0, visible).map(match => <li key={match.range.startIndex}>
           <button className="button subtle" type="button" onClick={() => {
