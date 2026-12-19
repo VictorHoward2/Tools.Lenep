@@ -122,6 +122,12 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 
 Đã kiểm tra cả hai cách chọn ở 390 px, thử chọn chữ trực tiếp ở màn hình rộng, và đọc lại bản sao Google Docs thử để đối chiếu hai vị trí đã chọn. Còn chờ thao tác cảm ứng thật trong Safari hoặc Chrome trên điện thoại.
 
+### Thử với hợp đồng mẫu
+
+1. Kết nối Google Drive, mở màn hình **Mở Google Docs** rồi bấm **Tạo hợp đồng mẫu để thử**. LENEP mở tài liệu **LENEP · Hợp đồng dịch vụ mẫu** trong bước **Đánh dấu**. Mở lại bằng nút này dùng cùng mẫu trong Drive hiện tại.
+2. Đánh dấu `DV-001` và `Nguyễn Minh An` thành hai trường văn bản, rồi lưu mẫu. Nhập `DV-002` và `Trần Minh Hà` ở bước **Nhập dữ liệu**.
+3. Bấm **Xem trước**, kiểm tra hai thay đổi rồi chọn **Tạo bản sao**. Mở bản sao trong Google Docs và kiểm tra hai giá trị mới. Mở mẫu nguồn và kiểm tra hai giá trị gốc cùng phần phí dịch vụ.
+
 ### Mở tài liệu từ liên kết Google Drive
 
 1. Dùng một Google Docs thử đã chia sẻ cho tài khoản Google đang kết nối với LENEP. Dán liên kết dạng `drive.google.com/file/d/.../view` và bấm **Mở tài liệu**. Nếu LENEP chưa có quyền đọc, Google Picker tự mở và hiển thị tệp tương ứng với link khi tài khoản có quyền truy cập. Thử hủy rồi bấm **Cấp quyền cho tệp** để mở lại. Chọn tệp để tiếp tục vào tài liệu trên LENEP. Nếu tệp vắng trong Picker, kiểm tra tài khoản đang kết nối và quyền chia sẻ trực tiếp của tài khoản đó.

@@ -4,7 +4,7 @@ import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, replac
 import type { Range, Snapshot, Tab } from '../src/core/docs.ts'
 import { computeListMarkers, docFontFamily, groupDocItems, paragraphCss, runTextStyle } from '../src/web/doc-layout.ts'
 import { copyFingerprint, fingerprint } from '../src/server/integrity.ts'
-import { buildPreview, savePreview } from '../src/server/workflow.ts'
+import { buildPreview, prepareWrite, savePreview, verifyWrite } from '../src/server/workflow.ts'
 import type { Google } from '../src/server/google.ts'
 import { GoogleError } from '../src/server/google.ts'
 
@@ -26,6 +26,33 @@ function doc(...tabs: Tab[]): Snapshot {
 }
 
 const range = (startIndex: number, endIndex: number): Range => ({ tabId: 'tab', startIndex, endIndex })
+
+test('Đối soát chấp nhận kiểu mặc định được kế thừa sau ghi và vẫn phát hiện đổi kiểu chữ', () => {
+  const original = tab('tab', 'Mẫu', 'Mã: DV-001\n')
+  const normal = { bold: false, fontSize: { magnitude: 11, unit: 'PT' } }
+  original.documentTab.namedStyles = { styles: [{ namedStyleType: 'NORMAL_TEXT', textStyle: normal }] }
+  const before = original.documentTab.body.content[0].paragraph!
+  before.elements[0].textRun!.textStyle = normal
+  const source = doc(original)
+  const selected = range(5, 11)
+  const { occurrences } = createConfiguration(source, [{ field: 'Mã hợp đồng', range: selected }], () => 'code')
+  original.documentTab.namedRanges = { lenep_code: { namedRanges: [{ namedRangeId: 'code', ranges: [selected] }] } }
+  const { proof } = prepareWrite(source, occurrences, new Map([['Mã hợp đồng', 'DV-002']]))
+
+  const after = structuredClone(source)
+  const paragraph = after.tabs[0].documentTab.body.content[0].paragraph!
+  paragraph.elements = [
+    { startIndex: 1, endIndex: 5, textRun: { content: 'Mã: ', textStyle: normal } },
+    { startIndex: 5, endIndex: 11, textRun: { content: 'DV-002', textStyle: {} } },
+    { startIndex: 11, endIndex: 12, textRun: { content: '\n', textStyle: {} } },
+  ]
+  assert.doesNotThrow(() => verifyWrite(after, proof))
+  paragraph.elements[1].textRun!.textStyle = { bold: true }
+  assert.throws(() => verifyWrite(after, proof), /kiểu chữ/)
+  paragraph.elements[1].textRun!.textStyle = {}
+  paragraph.elements[0].textRun!.textStyle = { bold: true }
+  assert.throws(() => verifyWrite(after, proof), /Phần khung/)
+})
 
 function marked() {
   const snapshot = doc(tab('tab', 'Hợp đồng', 'XY 125 125\n'))

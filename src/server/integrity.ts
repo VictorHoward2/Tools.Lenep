@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { allTabs, ordered } from '../core/docs.ts'
-import type { Range, Snapshot } from '../core/docs.ts'
+import type { Range, Snapshot, Structure } from '../core/docs.ts'
 
 const volatile = new Set(['contentUri', 'namedRangeId'])
 const dictionaryKinds = new Map([
@@ -76,12 +76,14 @@ export function copyFingerprint(doc: Snapshot) {
   return createHash('sha256').update(ordered(canonicalDocument(doc, { ignoreUnusedLists: true }))).digest('hex')
 }
 
-export function frameFingerprint(doc: Snapshot, ranges: Range[]) {
+export function frameFingerprint(doc: Snapshot, ranges: Range[], inheritTextStyles = false) {
   const rawTabs = allTabs(doc.tabs)
   const frame = canonicalDocument(doc).map((tab, index) => {
-    const tabId = rawTabs[index].tab.tabProperties.tabId
-    const approved = ranges.filter(range => range.tabId === tabId && range.startIndex < range.endIndex)
-    function trim(value: unknown, mainBody: boolean): unknown {
+    const { tabProperties: { tabId }, documentTab } = rawTabs[index].tab
+    const namedStyles = new Map(documentTab.namedStyles?.styles?.map(style => [style.namedStyleType, style.textStyle]))
+    const tabRanges = ranges.filter(range => range.tabId === tabId)
+    const approved = tabRanges.filter(range => range.startIndex < range.endIndex)
+    function trim(value: unknown, mainBody: boolean, inherited?: Record<string, unknown>): unknown {
       if (Array.isArray(value)) {
         const result: unknown[] = []
         for (const item of value) {
@@ -95,19 +97,35 @@ export function frameFingerprint(doc: Snapshot, ranges: Range[]) {
                 remaining.slice(Math.min(end, range.endIndex) - start)
             }
             if (!remaining) continue
-            const properties = trim({ ...item, textRun: { ...run, content: '' } }, mainBody)
+            const textRun = { ...run, content: '' }
+            if (inherited) textRun.textStyle = { ...inherited, ...run.textStyle }
+            const properties = trim({ ...item, textRun }, mainBody)
             if (last && typeof last === 'object' && 'properties' in last &&
                 'text' in last && ordered(last.properties) === ordered(properties)) {
               last.text = String(last.text) + remaining
             } else result.push({ properties, text: remaining })
-          } else result.push(trim(item, mainBody))
+          } else result.push(trim(item, mainBody, inherited))
         }
         return result
       }
       if (!value || typeof value !== 'object') return value
       return Object.fromEntries(Object.entries(value)
         .filter(([key]) => !['namedRanges', 'startIndex', 'endIndex'].includes(key))
-        .map(([key, item]) => [key, trim(item, mainBody || key === 'body')]))
+        .map(([key, item]) => {
+          if (inheritTextStyles && mainBody && key === 'paragraph') {
+            const paragraph = item as NonNullable<Structure['paragraph']>
+            const start = paragraph.elements[0]?.startIndex
+            const end = paragraph.elements.at(-1)?.endIndex
+            if (start != null && end != null && tabRanges.some(range =>
+              (start < range.endIndex || start === range.startIndex) && end > range.startIndex)) {
+              return [key, trim(item, mainBody, {
+                ...namedStyles.get('NORMAL_TEXT'),
+                ...namedStyles.get(paragraph.paragraphStyle?.namedStyleType),
+              })]
+            }
+          }
+          return [key, trim(item, mainBody || key === 'body', inherited)]
+        }))
     }
     return trim(tab, false)
   })

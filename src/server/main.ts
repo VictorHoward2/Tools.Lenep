@@ -78,6 +78,8 @@ app.setErrorHandler((error, request, reply) => {
       drive_import_too_large: ['Tệp vượt giới hạn chuyển đổi 50 MB của Google Docs.', 'The file exceeds the 50 MB Google Docs conversion limit.'],
       drive_import_retry: ['Chưa xác nhận được kết quả chuyển đổi. Bấm Chuyển thành Google Docs để kiểm tra và tiếp tục.',
         'The conversion result is still unconfirmed. Select Convert to Google Docs to check and continue.'],
+      drive_sample_retry: ['Mẫu đang được tạo hoặc chờ xác minh. Hãy bấm lại để mở hợp đồng mẫu.',
+        'The sample is being created or verified. Try the sample button again to open it.'],
     }
     const [vi, en] = messages[error.reason] ?? ['Google không hoàn tất yêu cầu. Hãy kiểm tra trạng thái và quyền.',
       'Google could not complete the request. Check the connection and permissions.']

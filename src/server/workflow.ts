@@ -48,6 +48,7 @@ export type WriteProof = {
   frame: string
   expected: Array<[string, Range]>
   styles: Array<[string, Record<string, unknown>]>
+  inheritTextStyles?: boolean
   next: Occurrence[]
   pageWrites?: PageWrite[]
 }
@@ -58,8 +59,8 @@ export function prepareWrite(target: Snapshot, occurrences: Occurrence[], values
   const pageProof = updates.map(update => update.proof)
   const frameTarget = pageProof.length ? maskPageWrites(target, pageProof) : target
   const proof: WriteProof = {
-    before: fingerprint(target), frame: frameFingerprint(frameTarget, plan.oldRanges),
-    expected: [...plan.expected], styles: [...plan.styles], next: plan.next,
+    before: fingerprint(target), frame: frameFingerprint(frameTarget, plan.oldRanges, true),
+    expected: [...plan.expected], styles: [...plan.styles], next: plan.next, inheritTextStyles: true,
     ...(pageProof.length ? { pageWrites: pageProof } : {}),
   }
   return { ...plan, requests: [...plan.requests, ...updates.map(update => update.request)], proof }
@@ -76,17 +77,23 @@ export function verifyWrite(result: Snapshot, proof: WriteProof) {
       }
       continue
     }
-    const { range, style, mixedStyle } = resolve(result, occurrence)
+    const { range, style, mixedStyle, block } = resolve(result, occurrence)
     const target = expected.get(occurrence.id)!
+    const expectedStyle = styles.get(occurrence.id)
+    // Docs can omit overrides that match the paragraph's inherited text style.
+    const styleChanged = expectedStyle && (proof.inheritTextStyles
+      ? block.runs.some(run => run.start < range.endIndex && run.end > range.startIndex &&
+        ordered({ ...block.defaultTextStyle, ...run.style }) !== ordered({ ...block.defaultTextStyle, ...expectedStyle }))
+      : mixedStyle || ordered(style) !== ordered(expectedStyle))
     if (range.tabId !== target.tabId || range.startIndex !== target.startIndex || range.endIndex !== target.endIndex ||
-        (styles.has(occurrence.id) && (mixedStyle || ordered(style) !== ordered(styles.get(occurrence.id))))) {
+        styleChanged) {
       throw new InputError('Vị trí hoặc kiểu chữ sau cập nhật khác bản đã duyệt.', "The written position or formatting differs from the approved preview.")
     }
   }
   const pageProof = proof.pageWrites
   if (pageProof) verifyPageWrites(result, pageProof)
   const frameResult = pageProof ? maskPageWrites(result, pageProof) : result
-  if (frameFingerprint(frameResult, [...expected.values()]) !== proof.frame) {
+  if (frameFingerprint(frameResult, [...expected.values()], proof.inheritTextStyles) !== proof.frame) {
     throw new InputError('Phần khung sau khi ghi khác bản đã duyệt. Cần đối soát kết quả.', "Content outside the approved ranges changed. The result requires verification.")
   }
 }

@@ -16,7 +16,7 @@ import type { Pin } from '../src/server/save-queue.ts'
 import { driveAccess, upsertDrive } from '../src/server/auth.ts'
 import { enqueueSave, markDocument, newDraft, openDocument, ownedDocument, previewDocument } from '../src/server/document-service.ts'
 import type { DriveAccessFn } from '../src/server/document-service.ts'
-import { importDocument } from '../src/server/document-import.ts'
+import { importDocument, openSampleDocument } from '../src/server/document-import.ts'
 import { paperSizes, ptPerCm } from '../src/core/page-setup.ts'
 
 const url = process.env.LENEP_TEST_DATABASE_URL
@@ -203,6 +203,42 @@ test('PostgreSQL: chuyển TXT/DOCX và tiếp tục phiên tải sau khi mất 
     assert.equal(sessions, 1)
     assert.equal(writes, extension === 'txt' ? 1 : 2)
   }
+}))
+
+test('PostgreSQL: tạo hợp đồng mẫu một lần khi bấm đồng thời hoặc mất phản hồi', { skip: !url }, async () => withDb(async db => {
+  const { user } = await seed(db)
+  const uploadStarted = Promise.withResolvers<void>()
+  const uploadFinished = Promise.withResolvers<void>()
+  let uploads = 0
+  const gateway = {
+    file: async (id: string) => ({ id, mimeType: mime }),
+    startDocumentImport: async (name: string, type: string) => {
+      assert.equal(name, 'LENEP · Hợp đồng dịch vụ mẫu')
+      assert.equal(type, textMime)
+      uploads++
+      return 'sample-upload'
+    },
+    finishDocumentImport: async (_session: string, media: Buffer) => {
+      assert.match(media.toString(), /DV-001/)
+      assert.match(media.toString(), /Nguyễn Minh An/)
+      uploadStarted.resolve()
+      await uploadFinished.promise
+      throw new GoogleError(503, 'connection_uncertain')
+    },
+    documentImportStatus: async () => ({ id: 'sample-result' }),
+  } as unknown as Google
+  const access: DriveAccessFn = async () => ({ gateway, subject: 'google-sub' }) as Awaited<ReturnType<DriveAccessFn>>
+  const first = assert.rejects(openSampleDocument(db, user, access), { reason: 'connection_uncertain' })
+  await Promise.race([uploadStarted.promise, first])
+  try {
+    await assert.rejects(openSampleDocument(db, user, access), { reason: 'drive_sample_retry' })
+  } finally {
+    uploadFinished.resolve()
+    await first
+  }
+  assert.deepEqual(await openSampleDocument(db, user, access), { id: 'sample-result' })
+  assert.deepEqual(await openSampleDocument(db, user, access), { id: 'sample-result' })
+  assert.equal(uploads, 1)
 }))
 
 test('PostgreSQL: lưu và mở lại mẫu sau khi xóa trường cuối, kể cả khi đã mất neo', { skip: !url }, async () => withDb(async db => {

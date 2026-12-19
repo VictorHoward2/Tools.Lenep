@@ -831,6 +831,14 @@ function App() {
     })
   }
 
+  function startSampleDocument() {
+    task(tr('Đang mở hợp đồng mẫu', 'Opening sample contract'), async () => {
+      const { id } = await api<{ id: string }>('documents/sample', lang, {})
+      setUrl(docsUrl(id))
+      await open(id)
+    })
+  }
+
   function reuse(item: Job) {
     if (!item.source) return
     task(tr('Đang nạp dữ liệu tương thích', 'Loading compatible inputs'), async () => {
@@ -1061,7 +1069,13 @@ function App() {
         {tr('Chọn tệp trong cửa sổ Google để LENEP được phép đọc. Nếu cửa sổ không hiện tệp, hãy kiểm tra tài khoản Drive đang kết nối hoặc nhờ chủ tệp chia sẻ trực tiếp cho tài khoản đó.',
           'Select the file in the Google window to let LENEP read it. If the file is missing, check the connected Drive account or ask the owner to share the file directly with it.')}
       </p>}
-      {!!importSource && <div className="document-import-actions">
+      {!pickerExpected && !importSource && <div className="document-chooser-actions">
+        <p className="muted">{tr('Thử đánh dấu và điền trên một hợp đồng giả trong Drive của cậu.',
+          'Practice marking and filling fields on a sample contract in your Drive.')}</p>
+        <button type="button" className="button subtle" disabled={!!busy} onClick={startSampleDocument}>
+          <Plus size={16}/>{tr('Tạo hợp đồng mẫu để thử', 'Create a sample contract')}</button>
+      </div>}
+      {!!importSource && <div className="document-chooser-actions">
         <p className="muted">{tr('LENEP sẽ tạo bản Google Docs trong Drive của cậu để đánh dấu và chỉnh sửa.',
           'LENEP will create a Google Docs copy in your Drive for marking and editing.')}</p>
         <button type="button" className="button primary" disabled={!!busy} onClick={convertDocument}>
