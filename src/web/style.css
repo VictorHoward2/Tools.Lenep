@@ -123,7 +123,10 @@ input::placeholder { color: #747286; }
 .google-preview-header .auth-actions { flex-wrap: wrap; }
 .google-preview-header h2 { font-size: 1.15rem; }
 .google-preview-header p { font-size: .85rem; }
-.google-preview-dialog iframe { display: block; width: 100%; height: min(72dvh, 720px); border: 1px solid var(--border); border-radius: 6px; }
+.google-pdf-preview { border: 1px solid var(--border); border-radius: 6px; background: #f5f5f9; }
+.google-pdf-navigation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 8px; }
+.google-pdf-page { max-height: min(67dvh, 680px); overflow: auto; padding: 0 8px 8px; text-align: center; }
+.google-pdf-page canvas { max-width: min(100%, 840px); height: auto; vertical-align: top; background: white; }
 .google-preview-dialog > .link-button { margin-top: 8px; }
 @media (max-width: 540px) {
   .google-preview-trigger > span { display: none; }

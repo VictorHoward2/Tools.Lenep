@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { ArrowUpRight, Eye } from 'lucide-react'
 import type { Language } from '../core/words.ts'
 import { fetchFile } from './api.ts'
 
 type Props = { id: string; title: string; googleUrl: string; lang: Language; tr: (vi: string, en: string) => string }
+const PdfPreview = lazy(() => import('./pdf-preview.tsx'))
 
 export function GoogleDocumentPreview(props: Props) {
   const [open, setOpen] = useState(false)
@@ -47,7 +48,7 @@ function GooglePreviewDialog({ id, title, googleUrl, lang, tr, close }: Props & 
   }, [id, lang])
 
   const pdfUrl = result && 'url' in result ? result.url : undefined
-  const canDisplay = navigator.pdfViewerEnabled !== false
+  const loading = <p role="status">{tr('Đang tải bản in từ Google…', 'Loading the Google print layout…')}</p>
   return <dialog ref={dialog} onClose={close} className="google-preview-dialog" aria-labelledby={heading}>
     <div className="google-preview-header">
       <div>
@@ -60,9 +61,9 @@ function GooglePreviewDialog({ id, title, googleUrl, lang, tr, close }: Props & 
         <button type="button" className="button subtle" autoFocus onClick={() => dialog.current?.close()}>{tr('Đóng', 'Close')}</button>
       </div>
     </div>
-    {!result && <p role="status">{tr('Đang tải bản in từ Google…', 'Loading the Google print layout…')}</p>}
+    {!result && loading}
     {result && 'error' in result && <p className="notice error" role="alert">{result.error}</p>}
-    {pdfUrl && canDisplay && <iframe title={tr('Bản in của ', 'Print layout of ') + title} src={pdfUrl}/>}
+    {pdfUrl && <Suspense fallback={loading}><PdfPreview key={pdfUrl} url={pdfUrl} tr={tr}/></Suspense>}
     {pdfUrl && <a className="link-button" href={pdfUrl} download={title + '.pdf'}>{tr('Tải bản PDF', 'Download PDF')}</a>}
   </dialog>
 }
