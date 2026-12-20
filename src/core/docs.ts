@@ -10,11 +10,19 @@ type Dimension = { magnitude?: number; unit?: string }
 type RgbColor = { red?: number; green?: number; blue?: number }
 type ColorWrap = { color?: { rgbColor?: RgbColor } }
 type TableBorder = { color?: ColorWrap; width?: Dimension; dashStyle?: string }
-type DocumentStyle = {
+type HeaderFooterStyle = {
+  defaultHeaderId?: string
+  defaultFooterId?: string
+  useFirstPageHeaderFooter?: boolean
+}
+type DocumentStyle = HeaderFooterStyle & {
   pageSize?: { width?: Dimension; height?: Dimension }
   marginTop?: Dimension
   marginBottom?: Dimension
   marginLeft?: Dimension
+  marginHeader?: Dimension
+  marginFooter?: Dimension
+  useEvenPageHeaderFooter?: boolean
   marginRight?: Dimension
   background?: { color?: ColorWrap['color'] | ColorWrap }
   flipPageOrientation?: boolean
@@ -58,7 +66,7 @@ type Element = Indexed & {
 }
 
 export type Structure = Indexed & {
-  sectionBreak?: { sectionStyle?: Pick<DocumentStyle, 'marginTop' | 'marginBottom' | 'marginLeft' | 'marginRight'> & {
+  sectionBreak?: { sectionStyle?: HeaderFooterStyle & Pick<DocumentStyle, 'marginTop' | 'marginBottom' | 'marginLeft' | 'marginRight' | 'marginHeader' | 'marginFooter'> & {
     columnProperties?: { width?: Dimension }[]
     sectionType?: string
   } }
@@ -172,6 +180,7 @@ export type DocumentPageLayout = {
   marginLeftPt?: number
   backgroundColor?: string
 }
+export type DocumentPageText = { blocks: Block[]; offsetPt: number }
 type Context = { before: string; after: string }
 export type Occurrence = { id: string; field: string; fieldId?: string; tabPath: string; text: string; context: Context; needsMark?: boolean }
 export type Selection = { field: string; fieldId?: string; range: Range }
@@ -272,6 +281,39 @@ export function pageBreaksFor(tab: Tab): number[] {
     return (item.paragraph?.elements ?? []).flatMap(element =>
       element.pageBreak && element.endIndex !== undefined ? [element.endIndex] : [])
   })
+}
+
+export function pageTextFor(tab: Tab): { header?: DocumentPageText; footer?: DocumentPageText } {
+  const { documentTab } = tab
+  const style = documentTab.documentStyle
+  if (!style || style.documentFormat?.documentMode === 'PAGELESS') return {}
+  const sections = documentTab.body.content.filter(item => item.sectionBreak)
+  if (sections.length > 1) return {}
+  const section = sections[0]?.sectionBreak?.sectionStyle
+  if (style.useEvenPageHeaderFooter || style.useFirstPageHeaderFooter || section?.useFirstPageHeaderFooter) return {}
+
+  function textFor(content: Structure[] | undefined, margin: Dimension | undefined) {
+    // Google may omit the first run's zero start index in these read-only segments.
+    if (!content?.length || content.some(item => !item.paragraph || item.paragraph.bullet ||
+        item.paragraph.positionedObjectIds?.length || item.paragraph.elements.some(element => !element.textRun))) return undefined
+    const paragraphs = content.map(item => ({
+      ...item,
+      paragraph: {
+        ...item.paragraph!,
+        elements: item.paragraph!.elements.map(element => ({ ...element, startIndex: element.startIndex ?? 0 })),
+      },
+    }))
+    const blocks = blocksFor({ ...tab, documentTab: { ...documentTab, body: { content: paragraphs } } })
+    if (!blocks.some(block => block.runs.some(run => run.text.trim()))) return undefined
+    return { blocks: blocks.map(block => ({ ...block, selectable: false })), offsetPt: ptOf(margin) ?? 36 }
+  }
+
+  const headerId = section?.defaultHeaderId ?? style.defaultHeaderId
+  const footerId = section?.defaultFooterId ?? style.defaultFooterId
+  return {
+    header: headerId ? textFor(documentTab.headers?.[headerId]?.content, section?.marginHeader ?? style.marginHeader) : undefined,
+    footer: footerId ? textFor(documentTab.footers?.[footerId]?.content, section?.marginFooter ?? style.marginFooter) : undefined,
+  }
 }
 
 function paragraphStyleFromRaw(raw?: RawParagraphStyle): ParagraphStyle {

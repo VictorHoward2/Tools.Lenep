@@ -176,6 +176,7 @@ Nếu SMTP đã được cấu hình, đăng xuất rồi chọn **Quên mật k
 1. Tạo tài liệu Google Docs ở chế độ **Pages**, với nhiều đoạn văn đủ vượt quá một trang và một dấu ngắt từ **Insert → Break → Page break**. Mở tài liệu trong LENEP. Cần thấy các tờ giấy riêng khi cuộn, và đoạn sau ngắt thủ công phải bắt đầu ở tờ tiếp theo.
 2. Trong **Thiết lập trang**, đổi sang A4 ngang rồi chọn **Áp dụng**. Kiểm tra nội dung được dàn lại theo khổ mới. Bôi đen một chuỗi có dấu và emoji ở tờ sau; **Phần chữ đã chọn** phải giữ đúng từng ký tự. Với tài liệu đã có mẫu, bấm tên trường và kiểm tra LENEP cuộn đến đúng vị trí, kể cả khi vị trí nằm ở tờ sau.
 3. Thử một bảng nhiều hàng đơn giản và một tài liệu **Pageless**. Bảng cần chuyển sang tờ tiếp theo theo hàng và giữ thứ tự nội dung. Tài liệu **Pageless** hiển thị liền mạch.
+4. Mở một tài liệu hai trang có đầu trang và chân trang chung dạng văn bản. Mỗi tờ trong khung LENEP cần hiện cùng đầu và chân trang. Tìm chữ chỉ có ở đầu trang để xác nhận LENEP tiếp tục đánh dấu trong nội dung chính. Chọn **Xem bản Google** để đối chiếu bố cục in, kể cả đầu và chân trang khác nhau theo trang hoặc phần.
 
 Vị trí ngắt tự động của LENEP dựa trên nội dung hiển thị trong trình duyệt. Trên màn hình hẹp chữ được dàn lại để dễ đọc. Một đoạn hoặc khối bảng có ô gộp dọc cao hơn tờ giấy có thể làm tờ đó dài hơn. Khi mở hoặc xuất tệp, Google Docs tự phân trang theo bố cục đầy đủ.
 

@@ -7,7 +7,7 @@ import {
   Sparkles, Trash2, Undo2, Unlink,
 } from 'lucide-react'
 import './style.css'
-import type { Block, DocumentPageLayout, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
+import type { Block, DocumentPageLayout, DocumentPageText, Occurrence, PreviewRow, Range, Selection } from '../core/docs.ts'
 import { DocPaperContent } from './doc-render.tsx'
 import { GoogleDocumentPreview } from './google-document-preview.tsx'
 import { PageSetupControl, PageSetupSummary } from './page-setup.tsx'
@@ -43,7 +43,10 @@ import { Brand } from './brand-mark.tsx'
 
 type Region = Selection & { id: string; fieldId: string }
 type Field = Occurrence & Region
-type Tab = { id: string; title: string; path: string; page?: DocumentPageLayout; pageBreaks?: number[]; blocks: Block[] }
+type Tab = {
+  id: string; title: string; path: string; page?: DocumentPageLayout; pageBreaks?: number[]; blocks: Block[]
+  header?: DocumentPageText; footer?: DocumentPageText
+}
 type Draft = {
   id: string; today: string; time_zone: string; inputs: [string, FieldInput][]
   mark_data: { revisionId: string; selections: Region[]; fields: FieldDraft[] } | null
@@ -1173,6 +1176,8 @@ function App() {
                   blocks={tab.blocks}
                   page={pageSetups[tabId] ?? tab.page}
                   pageBreaks={tab.pageBreaks}
+                  header={tab.header}
+                  footer={tab.footer}
                   pageLabel={number => tr(`Trang ${number}`, `Page ${number}`)}
                   regions={regions.filter(item => item.range.tabId === tabId)}
                   active={active}

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { Block, DocumentPageLayout, Range } from '../core/docs.ts'
+import type { Block, DocumentPageLayout, DocumentPageText, Range } from '../core/docs.ts'
 import {
   borderCss,
   computeListMarkers,
@@ -16,6 +16,18 @@ import type { PageUnit } from './doc-pagination.ts'
 
 const firstPage = [0]
 const noBreaks: number[] = []
+
+function PageText({ text, edge }: { text: DocumentPageText; edge: 'header' | 'footer' }) {
+  return <div className={'paper-page-text paper-' + edge} style={{ '--doc-edge-offset': `${text.offsetPt}pt` } as CSSProperties}>
+    {text.blocks.map(block => <div key={block.id} style={paragraphFont(block)}>
+      <p style={paragraphCss(block)}>
+        {block.runs.map(run => <span key={run.start} style={runTextStyle({ ...block.defaultTextStyle, ...run.style }, false)}>
+          {run.text}
+        </span>)}
+      </p>
+    </div>)}
+  </div>
+}
 
 function renderRuns(
   block: Block,
@@ -60,6 +72,8 @@ export function DocPaperContent({
   blocks,
   page,
   pageBreaks = noBreaks,
+  header,
+  footer,
   pageLabel,
   regions,
   active,
@@ -72,6 +86,8 @@ export function DocPaperContent({
   blocks: Block[]
   page?: DocumentPageLayout
   pageBreaks?: number[]
+  header?: DocumentPageText
+  footer?: DocumentPageText
   pageLabel: (number: number) => string
   regions: DocRegion[]
   active: string
@@ -215,7 +231,9 @@ export function DocPaperContent({
     <div className={paged ? 'paper-pages' : undefined} ref={grid}>
       {starts.map((start, i) => <div key={i} className={paged ? 'paper paper-paged' : 'paper'}
         role={paged ? 'group' : undefined} aria-label={paged ? pageLabel(i + 1) : undefined} style={paperStyleVars(page)}>
+        {paged && header && <PageText text={header} edge="header" />}
         {renderItems(start, starts[i + 1] ?? units.length)}
+        {paged && footer && <PageText text={footer} edge="footer" />}
       </div>)}
     </div>
   )

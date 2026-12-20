@@ -153,7 +153,11 @@ input::placeholder { color: #747286; }
   min-height: 430px;
   width: 100%; max-width: var(--doc-page-width, 816px); margin: 0 auto;
   border: 1px solid #e7e6ed; border-radius: 4px; background: white;
-  padding: min(var(--doc-pad-top, 48px), 5.5vw) min(var(--doc-pad-right, 54px), 5.5vw) min(var(--doc-pad-bottom, 48px), 5.5vw) min(var(--doc-pad-left, 54px), 5.5vw);
+  --doc-page-pad-top: min(var(--doc-pad-top, 48px), 5.5vw);
+  --doc-page-pad-right: min(var(--doc-pad-right, 54px), 5.5vw);
+  --doc-page-pad-bottom: min(var(--doc-pad-bottom, 48px), 5.5vw);
+  --doc-page-pad-left: min(var(--doc-pad-left, 54px), 5.5vw);
+  padding: var(--doc-page-pad-top) var(--doc-page-pad-right) var(--doc-page-pad-bottom) var(--doc-page-pad-left);
   box-shadow: 0 2px 6px #2d2a4710;
   font-family: "Times New Roman", "Tinos", "Lora", serif;
   font-size: 11pt; line-height: normal; color: #000000;
@@ -165,12 +169,25 @@ input::placeholder { color: #747286; }
     /* Lay out text at the source width before fitting the whole page to the viewport. */
     width: var(--doc-page-width);
     min-height: var(--doc-page-height, 430px);
-    padding: var(--doc-pad-top, 48px) var(--doc-pad-right, 54px) var(--doc-pad-bottom, 48px) var(--doc-pad-left, 54px);
+    --doc-page-pad-top: var(--doc-pad-top, 48px);
+    --doc-page-pad-right: var(--doc-pad-right, 54px);
+    --doc-page-pad-bottom: var(--doc-pad-bottom, 48px);
+    --doc-page-pad-left: var(--doc-pad-left, 54px);
     border: 0;
     box-shadow: inset 0 0 0 1px #e7e6ed;
     zoom: min(1, calc(100cqw / var(--doc-page-width)));
   }
 }
+.paper-paged { position: relative; }
+.paper-page-text {
+  --doc-edge-position: clamp(0px, var(--doc-edge-offset), calc(var(--doc-edge-margin) - 1.3lh));
+  position: absolute;
+  left: var(--doc-page-pad-left); right: var(--doc-page-pad-right);
+  max-height: max(0px, calc(var(--doc-edge-margin) - var(--doc-edge-position)));
+  overflow: hidden; user-select: none;
+}
+.paper-header { --doc-edge-margin: var(--doc-page-pad-top); top: var(--doc-edge-position); }
+.paper-footer { --doc-edge-margin: var(--doc-page-pad-bottom); bottom: var(--doc-edge-position); }
 .paper ::selection { color: #251459; background: #d8cdff; }
 .paper p { white-space: pre-wrap; min-height: 1lh; tab-size: 36pt; }
 .marked { background: #eee8ff; color: #3c277e; border-bottom: 1px solid #987ee3; }

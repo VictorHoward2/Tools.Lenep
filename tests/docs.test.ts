@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, replacementPlan, resolve } from '../src/core/docs.ts'
+import { blocksFor, createConfiguration, documentLayoutFor, inspectRange, pageTextFor, replacementPlan, resolve } from '../src/core/docs.ts'
 import type { Range, Snapshot, Tab } from '../src/core/docs.ts'
 import { computeListMarkers, docFontFamily, groupDocItems, paragraphCss, runTextStyle } from '../src/web/doc-layout.ts'
 import { copyFingerprint, fingerprint } from '../src/server/integrity.ts'
@@ -26,6 +26,32 @@ function doc(...tabs: Tab[]): Snapshot {
 }
 
 const range = (startIndex: number, endIndex: number): Range => ({ tabId: 'tab', startIndex, endIndex })
+
+test('Đọc đầu và chân trang chung của bản Word đã chuyển với chỉ số bắt đầu bị lược bỏ', () => {
+  const source = tab('tab', 'Mẫu', 'Nội dung hợp đồng\n')
+  const segment = (content: string) => ({
+    content: [{ endIndex: content.length, paragraph: {
+      elements: [{ endIndex: content.length, textRun: { content } }],
+    } }],
+  })
+  source.documentTab.documentStyle = {
+    documentFormat: { documentMode: 'PAGES' },
+    defaultHeaderId: 'header',
+    defaultFooterId: 'footer',
+    marginHeader: { magnitude: 30, unit: 'PT' },
+  }
+  source.documentTab.headers = { header: segment('Hợp đồng mẫu\n') }
+  source.documentTab.footers = { footer: segment('Dữ liệu thử\n') }
+  const { header, footer } = pageTextFor(source)
+  assert.equal(header?.blocks[0].runs[0].text, 'Hợp đồng mẫu\n')
+  assert.equal(header?.blocks[0].selectable, false)
+  assert.equal(footer?.blocks[0].runs[0].text, 'Dữ liệu thử\n')
+  assert.equal(header?.offsetPt, 30)
+  assert.equal(footer?.offsetPt, 36)
+  assert.equal(blocksFor(source).length, 1)
+  source.documentTab.documentStyle.useEvenPageHeaderFooter = true
+  assert.deepEqual(pageTextFor(source), {})
+})
 
 test('Đối soát chấp nhận kiểu mặc định được kế thừa sau ghi và vẫn phát hiện đổi kiểu chữ', () => {
   const original = tab('tab', 'Mẫu', 'Mã: DV-001\n')
