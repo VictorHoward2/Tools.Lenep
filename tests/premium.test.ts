@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchingColumn, normalizedInput, parseCsv, sheetDate } from '../src/core/batch.ts'
+import { batchCsvTemplate, batchCsvTemplateColumns, matchingColumn, normalizedInput, parseCsv, sheetDate } from '../src/core/batch.ts'
 import type { Block } from '../src/core/docs.ts'
 import { google, GoogleError } from '../src/server/google.ts'
 import { scanMarks } from '../src/web/auto-mark.ts'
@@ -63,4 +63,20 @@ test('Google Sheets phân biệt API bị tắt với thiếu quyền đọc t�
     status: 'PERMISSION_DENIED', errors: [{ reason: 'appNotAuthorizedToFile' }],
   } }, { status: 403 }))
   await assert.rejects(gateway.spreadsheet('fixture'), error => error instanceof GoogleError && error.reason === 'appNotAuthorizedToFile')
+})
+
+test('CSV mẫu chỉ chứa mã nhập tay và ghép chính xác các mã gần giống nhau', () => {
+  const fields = [
+    { code: 'don_gia', source: { kind: 'manual' } },
+    { code: 'don__gia', source: { kind: 'manual' } },
+    { code: 'thanh_tien', source: { kind: 'formula', expression: 'don_gia * don__gia' } },
+  ] as const
+  const csv = batchCsvTemplate([...fields])
+  assert.equal(csv, '\uFEFFdon_gia,don__gia\r\n')
+  assert.equal(batchCsvTemplate([fields[2]]), '')
+  const [headers, first, second] = parseCsv(csv + '12,3\r\n15,2\r\n', ',')
+  const columns = headers.map((name, i) => ({ id: String(i), name }))
+  assert.deepEqual([first, second], [['12', '3'], ['15', '2']])
+  assert.equal(batchCsvTemplateColumns([...fields], columns.toReversed())?.get('don__gia'), '1')
+  assert.equal(batchCsvTemplateColumns([...fields], [{ id: '1', name: 'don_gia' }, { id: '2', name: 'don_gia' }]), undefined)
 })

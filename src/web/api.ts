@@ -42,6 +42,10 @@ export async function download(path: string, language: Language, fallbackName: s
   const response = await fetchFile(path, language)
   const blob = await response.blob()
   const filename = dispositionName(response.headers.get('Content-Disposition'), fallbackName)
+  downloadBlob(blob, filename)
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

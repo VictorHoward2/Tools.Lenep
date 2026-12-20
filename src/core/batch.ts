@@ -100,3 +100,15 @@ export function matchingColumn(name: string, columns: Column[]) {
   const matches = key ? columns.filter(column => columnLabel(column.name) === key) : []
   return matches.length === 1 ? matches[0].id : undefined
 }
+
+export function batchCsvTemplate(fields: Pick<FieldDraft, 'code' | 'source'>[]) {
+  const codes = fields.filter(field => field.source.kind === 'manual').map(field => field.code)
+  return codes.length ? '\uFEFF' + codes.join(',') + '\r\n' : ''
+}
+
+export function batchCsvTemplateColumns(fields: Pick<FieldDraft, 'code' | 'source'>[], columns: Column[]) {
+  const manual = fields.filter(field => field.source.kind === 'manual')
+  const byCode = new Map(columns.map(column => [column.name, column.id]))
+  // Codes are unique as written. Normalizing them can collapse distinct fields such as a_b and a__b.
+  return columns.length === manual.length && manual.every(field => byCode.has(field.code)) ? byCode : undefined
+}

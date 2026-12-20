@@ -3,10 +3,10 @@ import {
   ArrowLeft, ArrowRight, Check, Copy, FileDown, FileSpreadsheet, FolderOpen, Plus,
   RefreshCw, Save, Table2, Trash2, Upload,
 } from 'lucide-react'
-import { cellText, columnLabel, matchingColumn, maxBatchColumns, maxBatchRows, parseCsv } from '../core/batch.ts'
+import { batchCsvTemplate, batchCsvTemplateColumns, cellText, columnLabel, matchingColumn, maxBatchColumns, maxBatchRows, parseCsv } from '../core/batch.ts'
 import type { BatchDraft, BatchReview, BatchRow, Binding, Cell, Column } from '../core/batch.ts'
 import type { Language } from '../core/words.ts'
-import { api, ApiError, download } from './api.ts'
+import { api, ApiError, download, downloadBlob } from './api.ts'
 import { sourceLabel } from './field-editor.tsx'
 import type { Translate } from './field-editor.tsx'
 import { pick } from './picker.ts'
@@ -75,8 +75,14 @@ function importGrid(draft: BatchDraft, grid: Cell[][], source: 'csv' | 'sheets',
     return { id: old?.id ?? crypto.randomUUID(), cells: columns.map((_, i) => cells[i] ?? ''), skip: old?.skip }
   })
   const bindings: BatchDraft['bindings'] = {}, aliases = { ...draft.aliases }
+  const templateColumns = source === 'csv' && header ? batchCsvTemplateColumns(draft.fields, columns) : undefined
   for (const field of draft.fields.filter(field => field.source.kind === 'manual')) {
     const current = draft.bindings[field.id] ?? {}
+    if (templateColumns) {
+      bindings[field.id] = { ...current, column: templateColumns.get(field.code), constant: undefined }
+      aliases[field.id] = field.code
+      continue
+    }
     const oldColumn = draft.columns.find(column => column.id === current.column)
     if (oldColumn?.name && matchingColumn(oldColumn.name, draft.columns)) aliases[field.id] = oldColumn.name
     const names = oldColumn && draft.source !== 'web' ? [aliases[field.id]] : [aliases[field.id], field.code, field.name]
@@ -457,7 +463,15 @@ export function BatchPanel({ file, lang, zone, tr, premium, upgrade, openLibrary
               })
             }}/>
           </label>
+          {!!manual.length && <button type="button" className="button subtle" onClick={() =>
+            downloadBlob(new Blob([batchCsvTemplate(draft.fields)], { type: 'text/csv;charset=utf-8' }), 'lenep-batch-template.csv')}>
+            <FileDown size={16}/>{tr('Tải CSV mẫu', 'Download CSV template')}
+          </button>}
         </div>
+        {!!manual.length && <small className="muted">
+          {tr('Điền mỗi tài liệu vào một dòng CSV và giữ nguyên mã ở dòng tiêu đề.',
+            'Use one CSV row per document and keep the field codes in the header.')}
+        </small>}
 
         <div className="batch-sheet-link">
           <input aria-label={tr('Liên kết Google Sheets', 'Google Sheets link')}
