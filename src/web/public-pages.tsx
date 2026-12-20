@@ -227,12 +227,13 @@ function ContractComparisonSheet({
   )
 }
 
-function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
+function DemoSection({ lang, tr, signedIn, openAuth, enterApp, serviceContract = false }: {
   lang: Language
   tr: Translate
   signedIn: boolean
   openAuth: (mode: 'login' | 'register') => void
   enterApp: () => void
+  serviceContract?: boolean
 }) {
   const [demoTab, setDemoTab] = useState<'docs' | 'sheets'>('docs')
   const [contractNo, setContractNo] = useState('126')
@@ -316,7 +317,8 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
   return (
     <section className="stack" aria-labelledby="demo-heading">
       <div className="public-page-head">
-        <h2 id="demo-heading">{tr('Demo tương tác bằng Docs và Sheets giả', 'Interactive demo with sample Docs & Sheets')}</h2>
+        <h2 id="demo-heading">{serviceContract ? tr('Thử điền hợp đồng', 'Try filling the contract') :
+          tr('Demo tương tác bằng Docs và Sheets giả', 'Interactive demo with sample Docs & Sheets')}</h2>
         <p className="muted">
           {tr(
             'Dữ liệu mẫu dưới đây chạy trực tiếp bằng bộ tính Decimal và đọc tiền VI/EN của LENEP trên trình duyệt, không cần kết nối tài khoản Google.',
@@ -325,7 +327,7 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
         </p>
       </div>
 
-      <div className="demo-tabs" role="tablist" aria-label={tr('Chế độ demo', 'Demo mode')}>
+      {!serviceContract && <div className="demo-tabs" role="tablist" aria-label={tr('Chế độ demo', 'Demo mode')}>
         <button type="button" role="tab" aria-selected={demoTab === 'docs'} onClick={() => setDemoTab('docs')}>
           <FileText size={16} style={{ marginInlineEnd: 6, verticalAlign: '-2px' }} aria-hidden="true" />
           {tr('Demo Google Docs giả (1 tài liệu)', 'Sample Google Docs (single copy)')}
@@ -334,7 +336,7 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp }: {
           <FileSpreadsheet size={16} style={{ marginInlineEnd: 6, verticalAlign: '-2px' }} aria-hidden="true" />
           {tr('Demo Sheets / CSV giả (Xuất hàng loạt)', 'Sample Sheets / CSV (batch export)')}
         </button>
-      </div>
+      </div>}
 
       {demoTab === 'docs' ? (
         <div className="stack">
@@ -912,9 +914,34 @@ export function PublicPages({
           </ol>
         </section>
 
+        <Link href="/mau-hop-dong-dich-vu" navigate={navigate} className="link-button">
+          {tr('Thử riêng mẫu hợp đồng dịch vụ', 'Try the service contract template')}
+        </Link>
         <DemoSection lang={lang} tr={tr} signedIn={signedIn} openAuth={openAuth} enterApp={enterApp} />
       </>
     )
+  }
+
+  function renderServiceContract() {
+    return <>
+      <div className="public-page-head">
+        <h1>{tr('Mẫu hợp đồng dịch vụ Google Docs', 'Google Docs service contract template')}</h1>
+        <p className="muted">{tr(
+          'Đổi tên khách hàng một lần, xem cả hai vị trí trong hợp đồng cập nhật. Thử thêm số hợp đồng, ngày ký, đơn giá và số lượng bằng dữ liệu mẫu.',
+          'Change a client name once and see both occurrences update. Try a contract number, signing date, rate, and quantity using sample data.',
+        )}</p>
+      </div>
+      <DemoSection key="service-contract" lang={lang} tr={tr} signedIn={signedIn} openAuth={openAuth} enterApp={enterApp} serviceContract />
+      <section className="card public-card">
+        <h2>{tr('Dùng với tài liệu Google Docs của bạn', 'Use the same workflow with your Google Doc')}</h2>
+        <ol>
+          <li>{tr('Kết nối Drive rồi mở tài liệu có sẵn hoặc chọn Tạo hợp đồng mẫu để thử.', 'Connect Drive, open an existing document, or choose Create a sample contract.')}</li>
+          <li>{tr('Đánh dấu các chỗ cần điền rồi lưu mẫu để dùng cho khách hàng tiếp theo.', 'Mark the fields to fill and save the template for the next client.')}</li>
+          <li>{tr('Nhập giá trị, kiểm tra trước và sau, rồi tạo bản sao để giữ nguyên nội dung mẫu nguồn.', 'Enter values, check the before and after, and save a copy to preserve the source text.')}</li>
+        </ol>
+        <Link href="/bang-gia" navigate={navigate} className="link-button">{tr('Xem bảng giá nếu cần xuất hàng loạt', 'See pricing for batch export')}</Link>
+      </section>
+    </>
   }
 
   function renderSupport() {
@@ -1456,6 +1483,7 @@ export function PublicPages({
         {(path === '/' || path === '/gioi-thieu') && renderHome()}
         {path === '/bang-gia' && renderPricing()}
         {path === '/huong-dan' && renderGuide()}
+        {path === '/mau-hop-dong-dich-vu' && renderServiceContract()}
         {path === '/ho-tro' && renderSupport()}
         {path === '/dieu-khoan' && renderTerms()}
         {path === '/rieng-tu' && renderPrivacy()}

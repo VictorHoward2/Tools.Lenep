@@ -349,7 +349,20 @@ function pageHeadingAndBody(path: PublicPath, plan?: PublicPlanSummary): { h1: s
           <ol>
             ${GUIDE_STEPS.map(step => `<li><strong>${escapeHtml(step.name)}:</strong> ${escapeHtml(step.text)}</li>`).join('\n            ')}
           </ol>
-          <p>Trang này cung cấp demo tương tác với hợp đồng Google Docs giả và bảng Google Sheets / CSV giả ngay trên trình duyệt. <a href="/bang-gia">Xem bảng giá</a></p>`,
+          <p>Trang này cung cấp demo tương tác với hợp đồng Google Docs giả và bảng Google Sheets / CSV giả ngay trên trình duyệt. <a href="/mau-hop-dong-dich-vu">Thử riêng mẫu hợp đồng dịch vụ</a> · <a href="/bang-gia">Xem bảng giá</a></p>`,
+      }
+    case '/mau-hop-dong-dich-vu':
+      return {
+        h1: 'Mẫu hợp đồng dịch vụ Google Docs',
+        bodyHtml: `
+          <p>Thử đổi tên khách hàng, số hợp đồng, ngày ký, đơn giá và số lượng. Demo minh họa cách điền một lần vào nhiều vị trí và xem trước thành tiền ngay trên trình duyệt.</p>
+          <h2>Dùng lại mẫu với tài liệu của bạn</h2>
+          <ol>
+            <li>Kết nối Google Drive và mở tài liệu hoặc tạo hợp đồng mẫu để thử.</li>
+            <li>Đánh dấu các trường cần điền rồi lưu mẫu.</li>
+            <li>Nhập giá trị, đối chiếu trước và sau, rồi lưu thành bản sao để giữ nguyên nội dung mẫu nguồn.</li>
+          </ol>
+          <p><a href="/dang-nhap?mode=register">Dùng thử miễn phí</a> · <a href="/bang-gia">Xem bảng giá xuất hàng loạt</a></p>`,
       }
     case '/ho-tro':
       return {

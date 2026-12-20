@@ -64,6 +64,10 @@ test('SEO HTML injects unique metadata, canonical URL, readable body content, an
   const overviewAlias = renderSeoHtml(sampleIndex, '/gioi-thieu', origin)
   assert.match(overviewAlias, /<link rel="canonical" href="https:\/\/lenep\.svg-2m\.com\/" \/>/)
 
+  const contract = renderSeoHtml(sampleIndex, '/mau-hop-dong-dich-vu', origin)
+  assert.match(contract, /<link rel="canonical" href="https:\/\/lenep\.svg-2m\.com\/mau-hop-dong-dich-vu" \/>/)
+  assert.match(contract, /<h1>Mẫu hợp đồng dịch vụ Google Docs<\/h1>/)
+
   const pricing = renderSeoHtml(sampleIndex, '/bang-gia', origin, {
     pilot: true,
     checkout: false,

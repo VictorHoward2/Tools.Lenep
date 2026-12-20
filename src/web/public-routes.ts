@@ -3,6 +3,7 @@ export type PublicPath =
   | '/gioi-thieu'
   | '/bang-gia'
   | '/huong-dan'
+  | '/mau-hop-dong-dich-vu'
   | '/ho-tro'
   | '/dieu-khoan'
   | '/rieng-tu'
@@ -13,6 +14,7 @@ export const INDEXABLE_PUBLIC_PATHS: readonly PublicPath[] = [
   '/',
   '/bang-gia',
   '/huong-dan',
+  '/mau-hop-dong-dich-vu',
   '/ho-tro',
   '/dieu-khoan',
   '/rieng-tu',
@@ -23,6 +25,7 @@ export const PUBLIC_SPA_PATHS: readonly PublicPath[] = [
   '/gioi-thieu',
   '/bang-gia',
   '/huong-dan',
+  '/mau-hop-dong-dich-vu',
   '/ho-tro',
   '/dieu-khoan',
   '/rieng-tu',
@@ -65,6 +68,12 @@ export const PUBLIC_META: Record<PublicPath, PublicMeta> = {
     titleEn: 'Guide & Demo · LENEP',
     descriptionVi: 'Xem hướng dẫn 4 bước và thử demo tương tác bằng dữ liệu Docs và Sheets giả ngay trên trình duyệt.',
     descriptionEn: 'Follow the 4-step guide and try an interactive demo with sample Docs and Sheets data right in your browser.',
+  },
+  '/mau-hop-dong-dich-vu': {
+    titleVi: 'Mẫu hợp đồng dịch vụ Google Docs dùng thử · LENEP',
+    titleEn: 'Interactive Google Docs Service Contract Template · LENEP',
+    descriptionVi: 'Thử điền mẫu hợp đồng dịch vụ, đổi tên khách hàng và xem trước kết quả ngay trong trình duyệt. Dữ liệu minh họa, không cần đăng nhập.',
+    descriptionEn: 'Try filling a service contract template, update the client name, and preview the result in your browser. Sample data with no sign-in required.',
   },
   '/ho-tro': {
     titleVi: 'Hỗ trợ · LENEP',
