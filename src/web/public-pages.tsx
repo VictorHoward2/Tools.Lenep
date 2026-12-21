@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from 'react'
-import { ArrowLeftRight, ArrowRight, Check, FileSpreadsheet, FileText, Menu } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowLeftRight, ArrowRight, Check, FileSpreadsheet, FileText, Menu, Printer } from 'lucide-react'
 import { NumberValue } from '../core/formula.ts'
 import { words } from '../core/words.ts'
 import type { Language } from '../core/words.ts'
@@ -313,6 +314,31 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp, serviceContract =
 
   const validRows = batchRows.filter(row => row.contractNo.trim() && row.customer.trim() && /^\d+(\.\d+)?$/.test(row.amount.trim()))
   const invalidCount = batchRows.length - validRows.length
+  const contractPreview = <>
+    <p>
+      <strong>{tr('HỢP ĐỒNG DỊCH VỤ SỐ', 'SERVICE CONTRACT NO.')}</strong>{' '}
+      <span className={markClass('contract')}>{contractNo || '125'}</span>
+    </p>
+    <p>
+      {tr('Ngày ký:', 'Date:')} <span className={markClass('date')}>{formattedDate}</span>
+    </p>
+    <p>
+      {tr('Bên A (Khách hàng):', 'Client:')} <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
+    </p>
+    <p>
+      {tr('Giá trị hợp đồng:', 'Contract total:')}{' '}
+      <span className={markClass('amount')}>{parsedCalculation.formattedTotal} VND</span>{' '}
+      ({tr('Bằng chữ:', 'In words:')} <span className={markClass('amount')}>{parsedCalculation.spelled}</span>)
+    </p>
+    <p>
+      {tr('Đại diện Bên A:', 'Client representative:')}{' '}
+      <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
+    </p>
+    <p className="muted">
+      {tr('Ghi chú tĩnh (không đánh dấu nên giữ nguyên):', 'Unmarked text (preserved untouched):')}{' '}
+      <span className="demo-static-note">{tr('125 · Phụ lục tiêu chuẩn', '125 · Standard appendix')}</span>
+    </p>
+  </>
 
   return (
     <section className="stack" aria-labelledby="demo-heading">
@@ -380,31 +406,19 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp, serviceContract =
 
           <div className="card public-card">
             <h3>{tr('2. Bản xem trước Google Docs giả', '2. Sample Google Docs preview')}</h3>
-            <div className="demo-doc-preview">
-              <p>
-                <strong>{tr('HỢP ĐỒNG DỊCH VỤ SỐ', 'SERVICE CONTRACT NO.')}</strong>{' '}
-                <span className={markClass('contract')}>{contractNo || '125'}</span>
-              </p>
-              <p>
-                {tr('Ngày ký:', 'Date:')} <span className={markClass('date')}>{formattedDate}</span>
-              </p>
-              <p>
-                {tr('Bên A (Khách hàng):', 'Client:')} <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
-              </p>
-              <p>
-                {tr('Giá trị hợp đồng:', 'Contract total:')}{' '}
-                <span className={markClass('amount')}>{parsedCalculation.formattedTotal} VND</span>{' '}
-                ({tr('Bằng chữ:', 'In words:')} <span className={markClass('amount')}>{parsedCalculation.spelled}</span>)
-              </p>
-              <p>
-                {tr('Đại diện Bên A:', 'Client representative:')}{' '}
-                <span className={markClass('customer')}>{customerName || tr('(trống)', '(blank)')}</span>
-              </p>
-              <p className="muted">
-                {tr('Ghi chú tĩnh (không đánh dấu nên giữ nguyên):', 'Unmarked text (preserved untouched):')}{' '}
-                <span className="demo-static-note">125 · Phụ lục tiêu chuẩn</span>
-              </p>
-            </div>
+            <div className="demo-doc-preview">{contractPreview}</div>
+            {serviceContract && <div className="auth-actions">
+              <button type="button" className="button subtle" disabled={!parsedCalculation.ok} onClick={() => window.print()}>
+                <Printer size={16} aria-hidden="true" />{tr('In hoặc lưu PDF bản thử', 'Print or save sample as PDF')}
+              </button>
+            </div>}
+            {serviceContract && parsedCalculation.ok && createPortal(
+              <article className="service-contract-print">
+                <p className="service-contract-print-label">{tr('Bản dùng thử', 'Sample copy')}</p>
+                {contractPreview}
+              </article>,
+              document.body,
+            )}
             <div className="table-wrap">
               <table className="review-table">
                 <thead>

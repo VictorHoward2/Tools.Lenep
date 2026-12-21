@@ -531,6 +531,36 @@
   font-weight: 600;
 }
 
+.service-contract-print { display: none; }
+
+@media print {
+  @page service-contract-sample { size: A4; margin: 20mm; }
+
+  html:has(.service-contract-print), body:has(> .service-contract-print) {
+    background: #fff;
+    color: #111;
+  }
+
+  body:has(> .service-contract-print) > :not(.service-contract-print) { display: none; }
+
+  .service-contract-print {
+    display: block;
+    page: service-contract-sample;
+    font: 12pt/1.55 Arial, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  .service-contract-print p { margin: 0 0 10pt; break-inside: avoid; }
+  .service-contract-print .service-contract-print-label { margin-bottom: 18pt; font: bold 11pt system-ui, sans-serif; }
+  .service-contract-print .demo-mark, .service-contract-print .demo-static-note {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    animation: none;
+  }
+}
+
 .demo-mark {
   padding: 1px 5px;
   border-radius: 4px;
