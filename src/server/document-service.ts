@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { todayAt } from '../core/calendar.ts'
 import { allTabs, blocksFor, documentLayoutFor, InputError, pageBreaksFor, pageTextFor, resolve } from '../core/docs.ts'
 import type { Occurrence, Selection, Snapshot } from '../core/docs.ts'
@@ -187,6 +188,22 @@ export async function removeDocument(db: Query, userId: string, rawId: unknown) 
   return { ok: true }
 }
 
+async function readForOpen<T>(read: () => Promise<T>): Promise<T> {
+  const retryDelays = [1_000, 2_000]
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read()
+    } catch (error) {
+      if (!(error instanceof GoogleError) || !([429, 500, 502, 503, 504].includes(error.status) ||
+        ['rateLimitExceeded', 'userRateLimitExceeded'].includes(error.reason))) throw error
+      if (attempt === retryDelays.length || error.reason === 'connection_uncertain') {
+        throw new GoogleError(error.status, 'google_open_retry')
+      }
+      await delay(retryDelays[attempt] + Math.floor(Math.random() * 250))
+    }
+  }
+}
+
 export async function openDocument(
   db: Database,
   userId: string,
@@ -197,13 +214,13 @@ export async function openDocument(
   const existing = await documentRow(db, userId, id)
   const drive = await access(db, userId, existing?.google_sub)
   try {
-    const file = await drive.gateway.file(id)
+    const file = await readForOpen(() => drive.gateway.file(id))
     if (file.trashed) throw new InputError('Tệp đang nằm trong thùng rác của Google Drive.', 'This file is in Google Drive trash.')
     if (file.mimeType !== docsMime) {
       if (importMime(file)) throw new GoogleError(409, file.capabilities?.canDownload === false ? 'drive_import_download_disabled' : 'drive_import_supported')
       throw new InputError('Hãy chọn tệp Google Docs, .txt hoặc .docx để mở trong LENEP.', 'Choose a Google Docs, .txt or .docx file to open in LENEP.')
     }
-    const snapshot = await drive.gateway.get(id, !file.capabilities?.canEdit)
+    const snapshot = await readForOpen(() => drive.gateway.get(id, !file.capabilities?.canEdit))
     return tx(db, async client => {
       const document = (await upsertDocument(client, userId, drive.subject, file))!
       const version = await versionOf(client, userId, document)

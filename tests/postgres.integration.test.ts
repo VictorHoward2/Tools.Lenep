@@ -134,17 +134,27 @@ test('PostgreSQL: Link Drive mở tệp Docs đã cấp quyền và hướng d�
   const txtId = 'fixture-plain-text'
   const txtLink = `https://drive.google.com/file/d/${txtId}/view`
   let authorized = false
+  let temporaryFileError = false
+  let temporaryDocsError = false
   const reads: string[] = []
   const gateway = {
     file: async (id: string) => {
       if (id === txtId) return { id, name: 'fixture.txt', mimeType: 'text/plain', capabilities: { canEdit: true } }
       assert.equal(id, fixture.source)
       if (!authorized) throw new GoogleError(403, 'appNotAuthorizedToFile')
+      if (temporaryFileError) {
+        temporaryFileError = false
+        throw new GoogleError(403, 'userRateLimitExceeded')
+      }
       return { id, name: fixture.snapshot.title, mimeType: mime, capabilities: { canEdit: false, canCopy: true } }
     },
     get: async (id: string, readOnly: boolean) => {
       assert.equal(readOnly, true)
       reads.push(id)
+      if (temporaryDocsError) {
+        temporaryDocsError = false
+        throw new GoogleError(503, 'backendError')
+      }
       return fixture.snapshot
     },
   } as unknown as Google
@@ -152,12 +162,14 @@ test('PostgreSQL: Link Drive mở tệp Docs đã cấp quyền và hướng d�
   await assert.rejects(openDocument(db, fixture.user, { url: docLink }, access), { reason: 'picker_required' })
   await assert.rejects(openDocument(db, fixture.user, { url: docLink, picker: true }, access), { reason: 'picker_grant_missing' })
   authorized = true
+  temporaryFileError = true
+  temporaryDocsError = true
   const opened = await openDocument(db, fixture.user, { url: docLink, picker: true }, access)
   assert.equal(opened.id, fixture.source)
   assert.equal(opened.editable, false)
   assert.equal(opened.copyable, true)
   await assert.rejects(openDocument(db, fixture.user, { url: txtLink }, access), { reason: 'drive_import_supported' })
-  assert.deepEqual(reads, [fixture.source])
+  assert.deepEqual(reads, [fixture.source, fixture.source])
 }))
 
 test('PostgreSQL: chuyển TXT/DOCX và tiếp tục phiên tải sau khi mất phản hồi', { skip: !url }, async () => withDb(async db => {

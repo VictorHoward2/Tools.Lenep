@@ -72,6 +72,8 @@ app.setErrorHandler((error, request, reply) => {
         'Google has not granted LENEP access after selection. Try granting access again with a Drive account that can open the file.'],
       google_read_unavailable: ['Google chưa cho tài khoản này đọc tệp hoặc tệp không tồn tại. Hãy đổi tài khoản, xin quyền hoặc kiểm tra URL.',
         'This Google account cannot read the file, or it no longer exists. Switch accounts, ask for access, or check the URL.'],
+      google_open_retry: ['Google tạm thời chưa phản hồi. Hãy thử mở tài liệu lại sau ít giây.',
+        'Google is temporarily unavailable. Try opening the document again in a few seconds.'],
       drive_import_supported: ['Chuyển tệp thành Google Docs để đánh dấu và chỉnh sửa.', 'Convert the file to Google Docs to mark and edit it.'],
       drive_import_download_disabled: ['Google Drive đang chặn tải xuống tệp này. Hãy xin chủ tệp cho phép tải xuống để chuyển đổi.',
         'Google Drive blocks downloads for this file. Ask the owner to allow downloads so it can be converted.'],
