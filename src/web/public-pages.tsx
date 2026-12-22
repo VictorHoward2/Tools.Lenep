@@ -236,7 +236,10 @@ function DemoSection({ lang, tr, signedIn, openAuth, enterApp, serviceContract =
   enterApp: () => void
   serviceContract?: boolean
 }) {
-  const [demoTab, setDemoTab] = useState<'docs' | 'sheets'>('docs')
+  const [demoTab, setDemoTab] = useState<'docs' | 'sheets'>(() => {
+    const demo = new URLSearchParams(window.location.search).get('demo')
+    return !serviceContract && demo === 'csv' ? 'sheets' : 'docs'
+  })
   const [contractNo, setContractNo] = useState('126')
   const [customerName, setCustomerName] = useState('Công ty TNHH An Khang')
   const [unitPrice, setUnitPrice] = useState('1250000')
